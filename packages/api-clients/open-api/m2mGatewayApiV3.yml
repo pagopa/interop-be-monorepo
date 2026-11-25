@@ -13979,7 +13979,7 @@ components:
         rejectionReason:
           type: string
           minLength: 1
-          maxLength: 2000
+          maxLength: 250
       required:
         - rejectionReason
     DelegationSeed:
