@@ -398,3 +398,13 @@ export function tenantContactRequiresEventsV3(
     title: "Tenant contact requires tenant events V3",
   });
 }
+
+export function tenantLegacyMailsNotMigrated(
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Tenant ${tenantId} still has legacy mails, which V3 events cannot carry: the tenant must be migrated to a contact first`,
+    code: "tenantLegacyMailsNotMigrated",
+    title: "Tenant legacy mails not migrated",
+  });
+}

@@ -39,4 +39,5 @@ export const tenantErrorCodes = {
   tenantContactNotFound: "0038",
   tenantMailsNotAllowed: "0039",
   tenantContactRequiresEventsV3: "0040",
+  tenantLegacyMailsNotMigrated: "0041",
 };
