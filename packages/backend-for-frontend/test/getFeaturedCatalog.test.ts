@@ -19,7 +19,6 @@ import type {
 
 import { config } from "../src/config/config.js";
 import { catalogServiceBuilder } from "../src/services/catalogService.js";
-import { mockTenantContacts } from "./mockTenantContacts.js";
 import { getMockCatalogApiEService } from "./mockUtils.js";
 import { fileManager, getBffMockContext } from "./utils.js";
 
@@ -56,7 +55,6 @@ describe("getFeaturedCatalog", () => {
   const filterUnreadNotifications = vi.fn();
 
   const catalogService = catalogServiceBuilder(
-    mockTenantContacts,
     { queryEServices } as unknown as catalogApi.CatalogProcessClient,
     {
       tenant: {

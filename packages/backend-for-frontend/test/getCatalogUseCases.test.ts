@@ -24,7 +24,6 @@ import type {
 import { config } from "../src/config/config.js";
 import { UserFacingLanguage } from "../src/model/types.js";
 import { catalogServiceBuilder } from "../src/services/catalogService.js";
-import { mockTenantContacts } from "./mockTenantContacts.js";
 import {
   getMockCatalogApiEService,
   getMockCatalogApiEServiceDescriptor,
@@ -75,7 +74,6 @@ describe("getCatalogUseCases", () => {
   );
 
   const catalogService = catalogServiceBuilder(
-    mockTenantContacts,
     { getEServices } as unknown as catalogApi.CatalogProcessClient,
     {
       tenant: { getTenant },
