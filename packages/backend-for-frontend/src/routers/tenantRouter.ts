@@ -7,7 +7,7 @@ import {
   ExpressContext,
   WithLogger,
   ZodiosContext,
-  zodiosValidationErrorToApiProblem,
+  tenantValidationErrorToApiProblem,
 } from "pagopa-interop-commons";
 import {
   AgreementId,
@@ -32,7 +32,7 @@ const tenantRouter = (
   tenantService: TenantService
 ): ZodiosRouter<ZodiosEndpointDefinitions, ExpressContext> => {
   const tenantRouter = ctx.router(bffApi.tenantsApi.api, {
-    validationErrorHandler: zodiosValidationErrorToApiProblem,
+    validationErrorHandler: tenantValidationErrorToApiProblem,
   });
 
   const commonTenantPlaceholderMapper = async (
