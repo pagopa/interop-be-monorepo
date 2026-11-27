@@ -1,4 +1,4 @@
-import { bffApi, purposeApi } from "pagopa-interop-api-clients";
+import { bffApi, catalogApi, purposeApi } from "pagopa-interop-api-clients";
 
 export function toBffApiRiskAnalysisForm(
   riskAnalysisForm: purposeApi.RiskAnalysisForm
@@ -130,5 +130,36 @@ export function toBffProducerEServiceMonitoringConsumerPurposes(
       hasPendingQuotaChange: result.hasPendingQuotaChange,
     })),
     pagination: consumerPurposes.pagination,
+  };
+}
+
+export function toBffProducerEServiceMonitoring(
+  purposes: purposeApi.ProducerEServiceMonitoringPurposes,
+  agreements: catalogApi.ProducerEServiceMonitoringAgreements
+): bffApi.ProducerEServiceMonitoring {
+  return {
+    approvedDailyCalls: purposes.approvedDailyCalls,
+    dailyCallsTotal: purposes.dailyCallsTotal,
+    percentage: purposes.percentage,
+    waitingForApprovalNewPurposes: purposes.waitingForApprovalNewPurposes,
+    waitingForApprovalQuotaChanges: purposes.waitingForApprovalQuotaChanges,
+    consumersByVersion: {
+      total: agreements.consumersByVersion.total,
+      versions: agreements.consumersByVersion.versions.map((v) => ({
+        descriptorId: v.descriptorId,
+        version: v.version,
+        consumersCount: v.consumersCount,
+      })),
+      olderVersionsConsumersCount:
+        agreements.consumersByVersion.olderVersionsConsumersCount,
+      medianUpgradeDays: agreements.consumersByVersion.medianUpgradeDays,
+    },
+    consumersByKind: {
+      total: agreements.consumersByKind.total,
+      pa: agreements.consumersByKind.pa,
+      gspScp: agreements.consumersByKind.gspScp,
+      private: agreements.consumersByKind.private,
+    },
+    pendingAgreements: agreements.pendingAgreements,
   };
 }

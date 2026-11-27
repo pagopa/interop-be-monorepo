@@ -10,6 +10,7 @@ import {
 import {
   toBffProducerDashboardConsumers,
   toBffProducerDashboardSaturation,
+  toBffProducerEServiceMonitoring,
   toBffProducerEServiceMonitoringConsumerPurposes,
   toBffProducerEServiceMonitoringSaturation,
 } from "../api/purposeApiConverter.js";
@@ -158,6 +159,30 @@ export function producerDashboardServiceBuilder({
         );
 
       return toBffProducerEServiceMonitoringConsumerPurposes(result);
+    },
+    async getProducerEServiceMonitoring(
+      eserviceId: string,
+      descriptorId: string,
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<bffApi.ProducerEServiceMonitoring> {
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      logger.info(
+        `Retrieving e-service monitoring for e-service ${eserviceId}, descriptor ${descriptorId}`
+      );
+
+      const [purposes, agreements] = await Promise.all([
+        purposeProcessClient.getProducerEServiceMonitoringPurposes({
+          params: { eserviceId, descriptorId },
+          headers,
+        }),
+        catalogProcessClient.getProducerEServiceMonitoringAgreements({
+          params: { eserviceId },
+          headers,
+        }),
+      ]);
+
+      return toBffProducerEServiceMonitoring(purposes, agreements);
     },
   };
 }

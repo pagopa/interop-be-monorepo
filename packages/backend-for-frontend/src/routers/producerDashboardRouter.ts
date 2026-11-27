@@ -15,6 +15,7 @@ import {
   getProducerDashboardConsumerErrorMapper,
   getProducerDashboardSaturationErrorMapper,
   getProducerEServiceMonitoringArchivingErrorMapper,
+  getProducerEServiceMonitoringErrorMapper,
 } from "../utilities/errorMappers.js";
 
 const producerDashboardRouter = (
@@ -188,6 +189,34 @@ const producerDashboardRouter = (
           emptyErrorMapper,
           ctx,
           `Error retrieving purposes of consumer ${req.params.consumerId} for e-service ${req.params.eserviceId}, descriptor ${req.params.descriptorId}, q ${req.query.q}, sortBy ${req.query.sortBy}, states ${req.query.states}, includeArchived ${req.query.includeArchived}, offset ${req.query.offset}, limit ${req.query.limit}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    }
+  );
+
+  producerDashboardRouter.get(
+    "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring",
+    async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+
+      try {
+        const result =
+          await producerDashboardService.getProducerEServiceMonitoring(
+            req.params.eserviceId,
+            req.params.descriptorId,
+            ctx
+          );
+
+        return res
+          .status(200)
+          .send(bffApi.ProducerEServiceMonitoring.parse(result));
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getProducerEServiceMonitoringErrorMapper,
+          ctx,
+          `Error retrieving e-service monitoring for e-service ${req.params.eserviceId}, descriptor ${req.params.descriptorId}`
         );
         return res.status(errorRes.status).send(errorRes);
       }
