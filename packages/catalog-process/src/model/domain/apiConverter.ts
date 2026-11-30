@@ -18,7 +18,7 @@ import {
 } from "pagopa-interop-models";
 import { match } from "ts-pattern";
 
-import { ArchivingRow } from "./models.js";
+import { ArchivingRow, CatalogQueryResult } from "./models.js";
 
 export function technologyToApiTechnology(
   input: Technology
@@ -290,3 +290,26 @@ export function archivingRowToApiMonitoringArchivingRow(
     archivableOn: row.archivableOn.toJSON(),
   };
 }
+
+export const catalogQueryResultToApiCatalogQueryResult = (
+  result: CatalogQueryResult
+): catalogApi.CatalogQueryResult =>
+  match(result)
+    .with(
+      { resultType: "eservice" },
+      (eservice): catalogApi.CatalogEServiceQueryResult => ({
+        ...eServiceToApiEService(eservice),
+        resultType: "eservice",
+      })
+    )
+    .with(
+      { resultType: "template" },
+      (group): catalogApi.CatalogTemplateInstancesGroupQueryResult => ({
+        id: group.id,
+        name: group.name,
+        description: group.description,
+        numInstances: group.numInstances,
+        resultType: "template",
+      })
+    )
+    .exhaustive();
