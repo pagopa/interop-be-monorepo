@@ -87,7 +87,7 @@ import {
 } from "../model/domain/errors.js";
 import {
   ApiGetTenantsFilters,
-  TenantHierarchy,
+  TenantWithHierarchy,
 } from "../model/domain/models.js";
 import {
   toCreateEventTenantVerifiedAttributeExpirationUpdated,
@@ -2233,7 +2233,7 @@ export function tenantServiceBuilder(
         limit: number;
       },
       { logger }: WithLogger<AppContext<UIAuthData>>
-    ): Promise<ListResult<Tenant & TenantHierarchy>> {
+    ): Promise<ListResult<TenantWithHierarchy>> {
       logger.info(
         `Retrieving Producers with name = ${producerName}, limit = ${limit}, offset = ${offset}`
       );
@@ -2250,7 +2250,7 @@ export function tenantServiceBuilder(
         limit: number;
       },
       { logger, authData }: WithLogger<AppContext<UIAuthData>>
-    ): Promise<ListResult<Tenant & TenantHierarchy>> {
+    ): Promise<ListResult<TenantWithHierarchy>> {
       logger.info(
         `Retrieving Consumers with name = ${consumerName}, limit = ${limit}, offset = ${offset}`
       );
@@ -2266,7 +2266,7 @@ export function tenantServiceBuilder(
       {
         logger,
       }: WithLogger<AppContext<UIAuthData | M2MAuthData | M2MAdminAuthData>>
-    ): Promise<ListResult<Tenant & TenantHierarchy>> {
+    ): Promise<ListResult<TenantWithHierarchy>> {
       logger.info(
         `Retrieving Tenants with name = ${query.name}, features = ${query.features}, externalIdOrigin = ${query.externalIdOrigin}, externalIdValue = ${query.externalIdValue}, limit = ${query.limit}, offset = ${query.offset}`
       );
