@@ -97,6 +97,10 @@ describe("GET /tenants route test", () => {
     },
     {
       ...mockResponse,
+      results: [{ ...mockResponse.results[0], parentTenants: [] }],
+    },
+    {
+      ...mockResponse,
       results: [
         {
           ...mockResponse.results[0],
