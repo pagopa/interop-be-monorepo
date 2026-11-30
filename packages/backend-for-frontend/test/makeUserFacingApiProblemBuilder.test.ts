@@ -186,7 +186,7 @@ describe("makeUserFacingApiProblemBuilder", () => {
     "should correctly show the localised user messages with replaced values with Accept-Language header %s",
     async (acceptLanguageHeader, expectedLocale) => {
       const mockEServiceBody: bffApi.UpdateEServiceTemplateInstanceSeed = {
-        instanceLabel: "instanceLableName",
+        instanceLabel: "name-inst",
       };
 
       const token = generateToken(authRole.ADMIN_ROLE);
