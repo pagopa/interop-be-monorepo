@@ -1932,7 +1932,7 @@ paths:
       tags:
         - clients
       summary: Partially update a Consumer Client
-      description: Partially update the name and/or description of a Consumer Client by its ID. API Clients are not supported.
+      description: Partially update the name and/or description of a Consumer Client by its ID.
       operationId: patchUpdateClient
       requestBody:
         required: true
@@ -5056,7 +5056,7 @@ paths:
       responses:
         "200":
           description: E-Service Descriptors Certified Discrete Attributes retrieved
-          content: 
+          content:
             application/json:
               schema:
                 $ref: "#/components/schemas/EServiceDescriptorCertifiedDiscreteAttributes"
@@ -5271,9 +5271,11 @@ paths:
     post:
       tags:
         - eservices
-      summary: Assign E-Service Descriptor Certified Discrete Attributes to a specific
+      summary:
+        Assign E-Service Descriptor Certified Discrete Attributes to a specific
         Attribute Group
-      description: Assign a set of Certified Discrete Attributes to the indicated Attribute
+      description:
+        Assign a set of Certified Discrete Attributes to the indicated Attribute
         Group (identified by groupIndex) of an E-Service Descriptor
       operationId: assignEServiceDescriptorCertifiedDiscreteAttributesToGroup
       requestBody:
@@ -5284,7 +5286,8 @@ paths:
               $ref: "#/components/schemas/EServiceDescriptorCertifiedDiscreteAttributesGroupSeed"
       responses:
         "200":
-          description: E-Service Descriptor Certified Discrete Attribute assigned to the
+          description:
+            E-Service Descriptor Certified Discrete Attribute assigned to the
             Attribute Group
           content:
             application/json:
@@ -5593,7 +5596,8 @@ paths:
     delete:
       tags:
         - eservices
-      summary: Delete an E-Service Descriptor Certified Discrete Attribute from a specific
+      summary:
+        Delete an E-Service Descriptor Certified Discrete Attribute from a specific
         Attribute Group
       description: |
         Delete a specific Certified Discrete Attribute from the indicated Attribute Group (identified by groupIndex) of an E-Service Descriptor.
@@ -5830,7 +5834,8 @@ paths:
       tags:
         - eservices
       summary: Create a Certified Discrete Attributes Group for an E-Service Descriptor
-      description: Create a new group of Certified Discrete Attributes for an E-Service
+      description:
+        Create a new group of Certified Discrete Attributes for an E-Service
         Descriptor in Draft state
       operationId: createEServiceDescriptorCertifiedDiscreteAttributesGroup
       requestBody:
@@ -6925,7 +6930,8 @@ paths:
       operationId: downloadEServiceTemplateVersionInterface
       responses:
         "200":
-          description: E-Service Template Version interface retrieved, a multipart
+          description:
+            E-Service Template Version interface retrieved, a multipart
             containing the file and its metadata
           content:
             multipart/form-data:
@@ -7474,9 +7480,11 @@ paths:
     post:
       tags:
         - eserviceTemplates
-      summary: Assign E-Service Template Version Certified Discrete Attribute to a specific
+      summary:
+        Assign E-Service Template Version Certified Discrete Attribute to a specific
         Attribute Group
-      description: Assign a set of Certified Discrete Attributes to the indicated Attribute
+      description:
+        Assign a set of Certified Discrete Attributes to the indicated Attribute
         Group (identified by groupIndex) of an E-Service Template Version
       operationId: assignEServiceTemplateVersionCertifiedDiscreteAttributesToGroup
       requestBody:
@@ -7487,7 +7495,8 @@ paths:
               $ref: "#/components/schemas/EServiceTemplateVersionCertifiedDiscreteAttributesGroupSeed"
       responses:
         "200":
-          description: E-Service Template Version Certified Discrete Attribute assigned to the 
+          description:
+            E-Service Template Version Certified Discrete Attribute assigned to the
             Attribute Group
           content:
             application/json:
@@ -7758,7 +7767,8 @@ paths:
     delete:
       tags:
         - eserviceTemplates
-      summary: Delete an E-Service Template Certified Discrete Attribute from a specific
+      summary:
+        Delete an E-Service Template Certified Discrete Attribute from a specific
         Attribute Group
       description: |
         Delete a specific Certified Discrete Attribute from the indicated Attribute Group (identified by groupIndex) of an E-Service Template Version.
@@ -7766,7 +7776,8 @@ paths:
       operationId: deleteEServiceTemplateVersionCertifiedDiscreteAttributeFromGroup
       responses:
         "200":
-          description: E-Service Template Version Certified Discrete Attribute deleted from
+          description:
+            E-Service Template Version Certified Discrete Attribute deleted from
             Attribute Group
           content:
             application/json:
@@ -8004,7 +8015,8 @@ paths:
       tags:
         - eserviceTemplates
       summary: Create Certified Discrete Attributes Group for E-Service Template Version
-      description: Create a new group of Certified Discrete Attributes for an E-Service
+      description:
+        Create a new group of Certified Discrete Attributes for an E-Service
         Template Version in Draft state
       operationId: createEServiceTemplateVersionCertifiedDiscreteAttributesGroup
       requestBody:
@@ -13035,7 +13047,8 @@ components:
         - attribute
     EServiceTemplateVersionCertifiedDiscreteAttribute:
       type: object
-      description: Represents an E-Service Template Version Certified Discrete attribute with
+      description:
+        Represents an E-Service Template Version Certified Discrete attribute with
         the index of its attribute group.
       properties:
         groupIndex:
@@ -13050,7 +13063,8 @@ components:
         - attribute
     EServiceDescriptorCertifiedDiscreteAttribute:
       type: object
-      description: Represents an E-Service Descriptor Certified Discrete attribute with the
+      description:
+        Represents an E-Service Descriptor Certified Discrete attribute with the
         index of its attribute group.
       properties:
         groupIndex:
@@ -13677,7 +13691,7 @@ components:
               $ref: "#/components/schemas/ClientName"
             description:
               $ref: "#/components/schemas/ClientDescription"
-          required: 
+          required:
             - name
         - type: object
           additionalProperties: false
@@ -13686,7 +13700,7 @@ components:
               $ref: "#/components/schemas/ClientName"
             description:
               $ref: "#/components/schemas/ClientDescription"
-          required: 
+          required:
             - description
     ClientName:
       type: string
@@ -13786,7 +13800,7 @@ components:
               $ref: "#/components/schemas/ProducerKeychainName"
             description:
               $ref: "#/components/schemas/ProducerKeychainDescription"
-          required: 
+          required:
             - name
         - type: object
           additionalProperties: false
