@@ -1747,9 +1747,7 @@ export function readModelServiceBuilderSQL(
               ]),
               or(
                 eq(eservice.producerId, requesterId),
-                requesterDelegationRolesFilter(readmodelDB, requesterId, [
-                  "DELEGATE",
-                ])
+                requesterIsActiveDelegateFilter(readmodelDB, requesterId)
               )
             )
           )
