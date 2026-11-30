@@ -454,7 +454,7 @@ paths:
         - purposeTemplate
       summary: Link E-Service Templates to Purpose Template
       operationId: linkEServiceTemplatesToPurposeTemplate
-      description: Link E-Service Templates to a purpose template (in Draft or Active state)
+      description: Link E-Service Templates in DELIVER mode to a purpose template (in Draft or Active state)
       requestBody:
         content:
           application/json:

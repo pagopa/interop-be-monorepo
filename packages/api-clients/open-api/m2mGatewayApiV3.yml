@@ -13973,6 +13973,7 @@ components:
       properties:
         rejectionReason:
           type: string
+          minLength: 1
       required:
         - rejectionReason
     DelegationSeed:
@@ -14911,6 +14912,7 @@ components:
           $ref: "#/components/schemas/KeyUse"
         alg:
           type: string
+          maxLength: 20
           description: The algorithm type of the key.
         name:
           type: string
