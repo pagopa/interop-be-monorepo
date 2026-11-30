@@ -88,6 +88,7 @@ import {
   missingAsyncExchangeProperties,
   missingAsyncExchangeCallbackInterface,
   asyncExchangeBulkNotAllowedForSoap,
+  missingTemplateVersionDescription,
 } from "../model/domain/errors.js";
 import {
   toCreateEventEServiceTemplateVersionActivated,
@@ -565,6 +566,13 @@ export function eserviceTemplateServiceBuilder(
 
       if (eserviceTemplate.data.personalData === undefined) {
         throw missingPersonalDataFlag(
+          eserviceTemplateId,
+          eserviceTemplateVersionId
+        );
+      }
+
+      if (!eserviceTemplateVersion.description) {
+        throw missingTemplateVersionDescription(
           eserviceTemplateId,
           eserviceTemplateVersionId
         );
