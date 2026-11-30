@@ -274,7 +274,7 @@ export function readModelServiceBuilderSQL(
       producerId: string;
       offset: number;
       limit: number;
-    }): Promise<ListResult<Tenant & TenantHierarchy>> {
+    }): Promise<ListResult<TenantWithHierarchy>> {
       return await readModelDB.transaction(async (tx) => {
         const queryResult = await tx
           .select({
