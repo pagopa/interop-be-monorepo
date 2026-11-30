@@ -1,8 +1,14 @@
-import { ParentTenants, TenantFeatureType } from "pagopa-interop-models";
+import {
+  ParentTenants,
+  Tenant,
+  TenantFeatureType,
+} from "pagopa-interop-models";
 
-export type TenantHierarchy = {
+type TenantHierarchy = {
   parentTenants?: ParentTenants;
 };
+
+export type TenantWithHierarchy = Tenant & TenantHierarchy;
 
 export type ApiGetTenantsFilters = {
   name: string | undefined;
