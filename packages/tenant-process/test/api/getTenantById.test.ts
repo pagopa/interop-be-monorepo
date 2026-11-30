@@ -8,7 +8,7 @@ import {
 } from "pagopa-interop-commons-test";
 import {
   generateId,
-  ParentTenant,
+  ParentTenants,
   Tenant,
   TenantId,
   tenantUnitType,
@@ -24,7 +24,7 @@ describe("API GET /tenants/{id} test", () => {
   const remoteIdAssignmentTimestamp = new Date();
   const parentTenantId = generateId<TenantId>();
   const rootTenantId = generateId<TenantId>();
-  const parentTenants: ParentTenant[] = [
+  const parentTenants: ParentTenants = [
     { id: parentTenantId, name: "Tenant AOO", subUnitType: tenantUnitType.AOO },
     { id: rootTenantId, name: "Tenant root" },
   ];
