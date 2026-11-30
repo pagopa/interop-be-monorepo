@@ -1,9 +1,19 @@
 import { describe, it, expect } from "vitest";
 
 import {
+  buildAttributeLink,
   viewAllSentDelegationsLink,
   viewAllReceivedDelegationsLink,
 } from "../src/services/deeplinkBuilder.js";
+
+describe("deeplinkBuilder - attribute links", () => {
+  it("should include attribute ID and selfcare ID", () => {
+    const url = new URL(buildAttributeLink("attributeId", "selfcareId"));
+    expect(url.pathname).toBe("/emailDeepLink/attribute");
+    expect(url.searchParams.get("entityId")).toBe("attributeId");
+    expect(url.searchParams.get("selfcareId")).toBe("selfcareId");
+  });
+});
 
 describe("deeplinkBuilder - delegation links", () => {
   const selfcareId = "test-selfcare-id";

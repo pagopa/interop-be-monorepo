@@ -15,6 +15,7 @@ import {
   buildEserviceTemplateLinkToInstantiator,
   buildEserviceTemplateLinkToCreator,
   buildDelegationLink,
+  buildAttributeLink,
 } from "../services/deeplinkBuilder.js";
 import {
   ApprovedRiskAnalysisDigest,
@@ -505,7 +506,8 @@ export function receivedPurposesToBaseDigest(
  */
 export async function verifiedAttributeToDigest(
   data: VerifiedAttribute[],
-  readModelService: ReadModelService
+  readModelService: ReadModelService,
+  selfcareId: string | null
 ): Promise<AttributeDigest> {
   if (data.length === 0) {
     return { items: [], totalCount: 0 };
@@ -523,7 +525,7 @@ export async function verifiedAttributeToDigest(
     items: enrichedItems.map((attr) => ({
       name: attr.attributeName,
       producerName: attr.entityProducerName,
-      link: "",
+      link: buildAttributeLink(attr.attributeId, selfcareId),
       attributeKind: "verified" as const,
       attributeKindLabel: "(verificato)",
     })),
@@ -536,7 +538,8 @@ export async function verifiedAttributeToDigest(
  * Uses the certifier name resolved from the attribute's origin via the tenant_feature table.
  */
 export function certifiedAttributeToDigest(
-  data: CertifiedAttribute[]
+  data: CertifiedAttribute[],
+  selfcareId: string | null
 ): AttributeDigest {
   if (data.length === 0) {
     return { items: [], totalCount: 0 };
@@ -546,7 +549,7 @@ export function certifiedAttributeToDigest(
     items: data.map((attr) => ({
       name: attr.attributeName,
       producerName: attr.certifierName,
-      link: "#",
+      link: buildAttributeLink(attr.attributeId, selfcareId),
       attributeKind: "certified" as const,
       attributeKindLabel: "(certificato)",
     })),

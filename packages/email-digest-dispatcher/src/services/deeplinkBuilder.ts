@@ -120,6 +120,16 @@ export function buildDelegationLink(selfcareId: string | null): string {
   return buildDeeplinkUrl("delegation", { selfcareId });
 }
 
+/**
+ * Builds a link for an attribute item.
+ */
+export function buildAttributeLink(
+  attributeId: string,
+  selfcareId: string | null
+): string {
+  return buildDeeplinkUrl("attribute", { entityId: attributeId, selfcareId });
+}
+
 // "View all" link builders for digest email sections
 export function viewAllNewUpdatedEservicesLink(
   selfcareId: string | null
