@@ -5241,6 +5241,9 @@ importers:
         specifier: 'catalog:'
         version: 3.23.8
     devDependencies:
+      '@aws-sdk/client-s3':
+        specifier: 'catalog:'
+        version: 3.842.0
       '@types/express':
         specifier: 'catalog:'
         version: 4.17.21

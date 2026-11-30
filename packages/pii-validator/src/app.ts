@@ -9,9 +9,14 @@ import {
   contextMiddleware,
   errorsToApiProblemsMiddleware,
   healthRouter,
+  initFileManager,
+  logger,
   zodiosCtx,
 } from "pagopa-interop-commons";
-import { serviceName as modelsServiceName } from "pagopa-interop-models";
+import {
+  serviceName as modelsServiceName,
+  CorrelationId,
+} from "pagopa-interop-models";
 
 import { config } from "./config/config.js";
 import { privacySafeJsonErrorMiddleware } from "./middleware/privacySafeJsonErrorMiddleware.js";
@@ -21,6 +26,10 @@ import {
 } from "./middleware/privacySafeLoggerMiddleware.js";
 import detectionRouter from "./routers/detectionRouter.js";
 import { DetectionService } from "./services/detectionService.js";
+import {
+  createPiiSuspectsStore,
+  PiiSuspectsStore,
+} from "./services/piiSuspectsStore.js";
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 export async function createApp(
@@ -29,10 +38,24 @@ export async function createApp(
     requestLogSink?: PrivacySafeRequestLogSink;
     auditBeginMiddleware?: RequestHandler;
     auditEndMiddleware?: RequestHandler;
+    piiSuspectsStore?: PiiSuspectsStore;
+    detectionEventSink?: (correlationId: CorrelationId, code: string) => void;
   } = {}
 ) {
   const serviceName = modelsServiceName.PII_VALIDATOR;
-  const router = detectionRouter(zodiosCtx, service);
+  const piiSuspectsStore =
+    options.piiSuspectsStore ??
+    createPiiSuspectsStore(
+      config.PII_DETECTIONS_S3_BUCKET,
+      initFileManager({ ...config, logLevel: "info" }),
+      logger({ serviceName })
+    );
+  const router = detectionRouter(
+    zodiosCtx,
+    service,
+    piiSuspectsStore,
+    options.detectionEventSink
+  );
   const app = zodiosCtx.app(undefined, {
     enableJsonBodyParser: false,
   }) as unknown as express.Express;

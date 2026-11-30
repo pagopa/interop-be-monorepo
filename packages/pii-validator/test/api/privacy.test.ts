@@ -29,6 +29,7 @@ import {
   DetectionService,
   detectionServiceBuilder,
 } from "../../src/services/detectionService.js";
+import { PiiSuspectsStore } from "../../src/services/piiSuspectsStore.js";
 import { italianDriverLicensePatterns } from "../../src/services/regexRules.js";
 import { auditCapture } from "../auditCapture.js";
 import { logCapture } from "../logCapture.js";
@@ -50,7 +51,10 @@ const authenticatedRequest = (api: Application, path = "/detect") =>
     .set("X-Correlation-Id", correlationId)
     .set("Authorization", `Bearer ${token}`);
 
-const createPrivacyApp = async (service = detectionServiceBuilder()) => {
+const createPrivacyApp = async (
+  service = detectionServiceBuilder(),
+  piiSuspectsStore: PiiSuspectsStore = { save: async () => undefined }
+) => {
   const [auditBeginMiddleware, auditEndMiddleware] = await Promise.all([
     applicationAuditBeginMiddleware(serviceName.PII_VALIDATOR, config),
     applicationAuditEndMiddleware(serviceName.PII_VALIDATOR, config),
@@ -59,6 +63,7 @@ const createPrivacyApp = async (service = detectionServiceBuilder()) => {
   return createApp(service, {
     auditBeginMiddleware,
     auditEndMiddleware,
+    piiSuspectsStore,
   });
 };
 
@@ -449,6 +454,7 @@ describe("privacy-safe HTTP boundary", () => {
           applicationAuditEndMiddleware(serviceName.PII_VALIDATOR, config),
         ]);
         const api = await currentCreateApp(service, {
+          piiSuspectsStore: { save: async () => undefined },
           auditBeginMiddleware,
           auditEndMiddleware,
         });
@@ -480,6 +486,41 @@ describe("privacy-safe HTTP boundary", () => {
       { fieldId: "title", detectedCategories: ["EMAIL_ADDRESS"] },
     ]);
     await assertPrivacyBoundary(response);
+  });
+
+  it("keeps storage failures and field IDs out of logs and audit", async () => {
+    const secretText = "private-sample@example.com";
+    const privateFieldId = "field-id-private-sentinel";
+    const save = vi.fn(async () => {
+      throw new Error(`S3 failure: ${secretText}, ${privateFieldId}`);
+    });
+    const api = await createPrivacyApp(
+      {
+        detect: async () => ({
+          results: [
+            { fieldId: privateFieldId, detectedCategories: ["EMAIL_ADDRESS"] },
+          ],
+        }),
+      },
+      { save }
+    );
+    const response = await authenticatedRequest(api).send({
+      fields: [{ fieldId: privateFieldId, text: secretText }],
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(response.status).toBe(200);
+    expect(response.body.results[0].fieldId).toBe(privateFieldId);
+    expect(save).toHaveBeenCalledWith({
+      correlationId,
+      fields: [{ text: secretText, detectedCategories: ["EMAIL_ADDRESS"] }],
+    });
+    const diagnostics = JSON.stringify([
+      logCapture.entries,
+      auditCapture.entries,
+    ]);
+    expect(diagnostics).toContain("STORAGE_FAILED");
+    expect(diagnostics).not.toContain(secretText);
+    expect(diagnostics).not.toContain(privateFieldId);
   });
 
   it("redacts the request text from production success logs and real audit payloads", async () => {
