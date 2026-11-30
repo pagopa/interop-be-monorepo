@@ -70,7 +70,6 @@ vi.mock("../src/services/openDataService.js", () => ({
 vi.mock("../src/services/ipaCertifiedAttributesImporterService.js", () => ({
   buildTenantsIndex: vi.fn(() => new Map()),
   createTenantProcessClient: vi.fn(),
-  buildTenantsIndex: vi.fn(() => ({})),
   getTenantParentUpdates: vi.fn(() => []),
   updateTenantsParent: vi.fn(async () => 0),
   enableSubunitPropagation: enableSubunitPropagationMock,
@@ -82,8 +81,6 @@ vi.mock("../src/services/ipaCertifiedAttributesImporterService.js", () => ({
   assignNewAttributes: vi.fn(async () => 0),
   getAttributesToRevoke: vi.fn(async () => []),
   revokeAttributes: vi.fn(async () => 0),
-  getTenantParentUpdates: vi.fn(() => []),
-  updateTenantsParent: vi.fn(async () => 0),
 }));
 
 describe("Forced subunit propagation", () => {
