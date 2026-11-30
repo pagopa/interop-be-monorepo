@@ -69,9 +69,9 @@ describe("API POST /catalog", () => {
     const producerId = generateId<TenantId>();
     const parentTenantId = generateId<TenantId>();
     const rootTenantId = generateId<TenantId>();
-    const eservice = {
+    const eservice: bffApi.CatalogEServiceQueryResult = {
       ...getMockBffApiCatalogEService(),
-      resultType: "eservice" as const,
+      resultType: "eservice",
       producer: {
         id: producerId,
         name: "Tenant UO",

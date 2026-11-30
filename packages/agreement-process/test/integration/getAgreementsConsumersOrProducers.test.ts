@@ -8,6 +8,7 @@ import {
   getMockContext,
 } from "pagopa-interop-commons-test";
 import {
+  Agreement,
   EServiceId,
   Tenant,
   delegationKind,
@@ -587,7 +588,7 @@ describe("get agreements consumers / producers", () => {
   it.each(["producer", "consumer"] as const)(
     "should return the parent and root tenants when available for agreements %s",
     async (kind) => {
-      const rootTenant = { ...getMockTenant(), name: "Tenant root" };
+      const rootTenant: Tenant = { ...getMockTenant(), name: "Tenant root" };
       const parentTenant: Tenant = {
         ...getMockTenant(),
         name: "Tenant AOO",
@@ -619,7 +620,7 @@ describe("get agreements consumers / producers", () => {
       ]) {
         await addOneTenant(tenant);
       }
-      const agreement = {
+      const agreement: Agreement = {
         ...getMockAgreement(),
         producerId: kind === "producer" ? targetTenant.id : requesterTenant.id,
         consumerId: kind === "consumer" ? targetTenant.id : requesterTenant.id,
@@ -728,7 +729,7 @@ describe("get agreements consumers / producers", () => {
   )(
     "should search by composed name without duplicating ancestors: %j",
     async ({ kind, direct, query, matches }) => {
-      const rootTenant = { ...getMockTenant(), name: "Tenant root" };
+      const rootTenant: Tenant = { ...getMockTenant(), name: "Tenant root" };
       const parentTenant: Tenant = {
         ...getMockTenant(),
         name: "Tenant AOO",
@@ -769,7 +770,7 @@ describe("get agreements consumers / producers", () => {
   it.each(["producer", "consumer"] as const)(
     "should apply agreements %s name search before pagination and total count",
     async (kind) => {
-      const rootTenant = { ...getMockTenant(), name: "Tenant root" };
+      const rootTenant: Tenant = { ...getMockTenant(), name: "Tenant root" };
       const targetTenant: Tenant = {
         ...getMockTenant(),
         name: "Tenant UO 1",
@@ -786,7 +787,7 @@ describe("get agreements consumers / producers", () => {
         await addOneTenant(tenant);
       }
       for (const tenant of [targetTenant, secondTenant]) {
-        const agreement = {
+        const agreement: Agreement = {
           ...getMockAgreement(),
           producerId: kind === "producer" ? tenant.id : tenant1.id,
           consumerId: kind === "consumer" ? tenant.id : tenant1.id,
