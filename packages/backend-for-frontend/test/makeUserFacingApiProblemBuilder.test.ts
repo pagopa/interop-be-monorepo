@@ -185,7 +185,9 @@ describe("makeUserFacingApiProblemBuilder", () => {
   ] as [string | undefined, "it" | "en"][])(
     "should correctly show the localised user messages with replaced values with Accept-Language header %s",
     async (acceptLanguageHeader, expectedLocale) => {
-      const mockEServiceBody: bffApi.UpdateEServiceTemplateInstanceSeed = {};
+      const mockEServiceBody: bffApi.UpdateEServiceTemplateInstanceSeed = {
+        instanceLabel: "instanceLableName",
+      };
 
       const token = generateToken(authRole.ADMIN_ROLE);
       clients.catalogProcessClient.updateEServiceTemplateInstanceById = vi
@@ -224,8 +226,8 @@ describe("makeUserFacingApiProblemBuilder", () => {
       const res = await makeRequest();
       const body = res.body;
       expect(body).toHaveProperty("userMessage");
-      const itMessage = `Esiste già un e-service con la parola identificativa ${mockApiProducerEServiceDetails.name}. Scegli un'altra parola identificativa.`;
-      const enMessage = `There is already an e-service with the identifying word ${mockApiProducerEServiceDetails.name}. Choose a different identifying word.`;
+      const itMessage = `Esiste già un e-service con la parola identificativa ${mockEServiceBody.instanceLabel}. Scegli un'altra parola identificativa.`;
+      const enMessage = `There is already an e-service with the identifying word ${mockEServiceBody.instanceLabel}. Choose a different identifying word.`;
       const expectedDetailMessage =
         expectedLocale === "it" ? itMessage : enMessage;
       expect(body.userMessage).toEqual(expectedDetailMessage);
