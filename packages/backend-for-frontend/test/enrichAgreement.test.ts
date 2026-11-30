@@ -142,7 +142,7 @@ describe("enrichAgreement", () => {
       subUnitType: tenantUnitType.UO,
       parentTenants,
     };
-    const delegation = {
+    const delegation: delegationApi.Delegation = {
       ...getMockDelegationApiDelegation(),
       delegateId: delegate.id,
       delegatorId: consumerId,
@@ -372,16 +372,16 @@ describe("enrichAgreement", () => {
       subUnitType: tenantUnitType.UO,
       parentTenants,
     };
-    const descriptor = {
+    const descriptor: catalogApi.EServiceDescriptor = {
       ...getMockCatalogApiEServiceDescriptor(),
       attributes: { certified: [], declared: [], verified: [] },
     };
-    const eservice = {
+    const eservice: catalogApi.EService = {
       ...getMockCatalogApiEService(),
       producerId: producer.id,
       descriptors: [descriptor],
     };
-    const agreement = {
+    const agreement: agreementApi.Agreement = {
       ...getMockedApiAgreement({
         eserviceId: eservice.id,
         descriptorId: descriptor.id,
@@ -395,7 +395,7 @@ describe("enrichAgreement", () => {
       verifiedAttributes: [],
       declaredAttributes: [],
     };
-    const delegation = {
+    const delegation: delegationApi.Delegation = {
       ...getMockDelegationApiDelegation(),
       delegateId: delegate.id,
       delegatorId: consumer.id,
