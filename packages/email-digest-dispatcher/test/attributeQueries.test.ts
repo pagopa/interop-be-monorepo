@@ -489,6 +489,29 @@ describe("ReadModelService - getCertifiedAssignedAttributes", () => {
       ]);
     });
 
+    test("should order certified assigned attributes by date desc", async () => {
+      const tenantId = generateId<TenantId>();
+
+      await createCertifiedAssignedAttributeScenario({
+        tenantId,
+        attributeName: "Older Certified Assigned",
+        assignmentDaysAgo: 3,
+      });
+      await createCertifiedDiscreteAttributeScenario({
+        tenantId,
+        attributeName: "Newer Discrete Certified Assigned",
+        assignmentDaysAgo: 1,
+      });
+
+      const result =
+        await readModelService.getCertifiedAssignedAttributes(tenantId);
+
+      expect(result.map(({ attributeName }) => attributeName)).toEqual([
+        "New Certified Assigned",
+        "Old Certified Assigned",
+      ]);
+    });
+
     test("should not return certified attributes assigned more than 7 days ago", async () => {
       const tenantId = generateId<TenantId>();
 
@@ -601,6 +624,31 @@ describe("ReadModelService - getCertifiedRevokedAttributes", () => {
           state: "revoked",
           totalCount: 1,
         },
+      ]);
+    });
+
+    test("should order certified revoked attributes by date desc", async () => {
+      const tenantId = generateId<TenantId>();
+
+      await createCertifiedRevokedAttributeScenario({
+        tenantId,
+        attributeName: "Old Certified Revoked",
+        assignmentDaysAgo: TEST_TIME_WINDOWS.OUTSIDE_RANGE,
+        revocationDaysAgo: 3,
+      });
+      await createCertifiedDiscreteAttributeScenario({
+        tenantId,
+        attributeName: "New Certified Revoked",
+        assignmentDaysAgo: TEST_TIME_WINDOWS.OUTSIDE_RANGE,
+        revocationDaysAgo: 1,
+      });
+
+      const result =
+        await readModelService.getCertifiedRevokedAttributes(tenantId);
+
+      expect(result.map(({ attributeName }) => attributeName)).toEqual([
+        "New Certified Revoked",
+        "Old Certified Revoked",
       ]);
     });
 
