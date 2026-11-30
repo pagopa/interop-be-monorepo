@@ -5633,7 +5633,7 @@ paths:
       tags:
         - purposes
       operationId: createPurpose
-      description: Creates the Purpose
+      description: Creates a purpose for an e-service in DELIVER mode
       responses:
         "200":
           description: Purpose created
