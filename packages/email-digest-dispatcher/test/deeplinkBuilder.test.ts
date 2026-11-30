@@ -4,6 +4,7 @@ import {
   viewAllSentDelegationsLink,
   viewAllReceivedDelegationsLink,
   viewAllReviewerRiskAnalysesLink,
+  buildReviewerRiskAnalysisLink,
 } from "../src/services/deeplinkBuilder.js";
 
 describe("deeplinkBuilder - delegation links", () => {
@@ -50,5 +51,23 @@ describe("deeplinkBuilder - reviewer links", () => {
       expect(url.searchParams.get("selfcareId")).toBe("test-selfcare-id");
       expect(url.searchParams.has("states")).toBe(false);
     });
+  });
+
+  describe("buildReviewerRiskAnalysisLink", () => {
+    it.each([
+      ["approval", "purpose-id/approvazione"],
+      ["infoCompile", "purpose-id"],
+      ["details", "purpose-id/dettaglio"],
+    ] as const)(
+      "should point the %s page to the reviewer risk analysis route",
+      (page, expectedEntityId) => {
+        const url = new URL(
+          buildReviewerRiskAnalysisLink("purpose-id", page, "test-selfcare-id")
+        );
+        expect(url.pathname).toBe("/emailDeepLink/riskAnalysisToReviewer");
+        expect(url.searchParams.get("entityId")).toBe(expectedEntityId);
+        expect(url.searchParams.get("selfcareId")).toBe("test-selfcare-id");
+      }
+    );
   });
 });

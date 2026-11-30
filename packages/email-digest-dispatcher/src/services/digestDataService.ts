@@ -493,19 +493,23 @@ export function digestDataServiceBuilder(
           await reviewerRiskAnalysesWithEserviceLinkToDigest(
             riskAnalysesToApproveRows,
             selfcareId,
+            "approval",
             readModelService
           ),
         riskAnalysesToFill: reviewerRiskAnalysesToDigest(
           riskAnalysesToFillRows,
-          selfcareId
+          selfcareId,
+          "infoCompile"
         ),
         publishedReviewerPurposes: reviewerRiskAnalysesToDigest(
           publishedReviewerPurposesRows,
-          selfcareId
+          selfcareId,
+          "details"
         ),
         riskAnalysesSignedByOtherReviewer: reviewerRiskAnalysesToDigest(
           riskAnalysesSignedByOtherReviewerRows,
-          selfcareId
+          selfcareId,
+          "details"
         ),
       };
     },
