@@ -18060,6 +18060,7 @@ components:
           $ref: "#/components/schemas/TenantUnitType"
         parentTenants:
           type: array
+          minItems: 1
           maxItems: 2
           description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
           items:
