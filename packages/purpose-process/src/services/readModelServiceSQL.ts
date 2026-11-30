@@ -1087,8 +1087,8 @@ export function readModelServiceBuilderSQL({
         };
       }
 
-      // Window counts are absent when the requested page has no rows. Compute
-      // the unfiltered summary and filtered result count independently.
+      // The summary is embedded in the query results,
+      // so we need to evaluate it independently when the filtered result set is empty.
       const [emptyPageSummary] = await readModelDB
         .with(scope, load)
         .select({
