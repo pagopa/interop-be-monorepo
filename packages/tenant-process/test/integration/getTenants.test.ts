@@ -706,6 +706,24 @@ describe("getTenants", () => {
         .with("missing root", () => [parentTenantSummary])
         .otherwise(() => [parentTenantSummary, rootTenantSummary]);
       const select = vi.spyOn(readModelDB, "select");
+      const originalTransaction = readModelDB.transaction.bind(readModelDB);
+      const transaction = vi
+        .spyOn(readModelDB, "transaction")
+        .mockImplementation((callback, config) =>
+          originalTransaction(async (tx) => {
+            const transactionSelect = vi.spyOn(tx, "select");
+            const transactionSelectDistinct = vi.spyOn(tx, "selectDistinct");
+            try {
+              const result = await callback(tx);
+              expect(transactionSelectDistinct).toHaveBeenCalledTimes(1);
+              expect(transactionSelect).toHaveBeenCalledTimes(10);
+              return result;
+            } finally {
+              transactionSelect.mockRestore();
+              transactionSelectDistinct.mockRestore();
+            }
+          }, config)
+        );
       try {
         const tenantsWithHierarchy = await readModelService.getTenants({
           name: undefined,
@@ -723,8 +741,10 @@ describe("getTenants", () => {
           },
         ]);
         expect(select).not.toHaveBeenCalled();
+        expect(transaction).toHaveBeenCalledTimes(1);
       } finally {
         select.mockRestore();
+        transaction.mockRestore();
       }
     }
   );
