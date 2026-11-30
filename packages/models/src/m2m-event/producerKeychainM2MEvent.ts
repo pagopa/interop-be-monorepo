@@ -1,10 +1,11 @@
 import { z } from "zod";
+
+import { AuthorizationEvent } from "../authorization/authorizationEvents.js";
 import {
   ProducerKeychainId,
   ProducerKeychainM2MEventId,
   TenantId,
 } from "../brandedIds.js";
-import { AuthorizationEvent } from "../authorization/authorizationEvents.js";
 import {
   m2mEventVisibility,
   M2MEventVisibility,
@@ -13,6 +14,8 @@ import {
 export const ProducerKeychainM2MEventType = z.enum([
   "ProducerKeychainAdded",
   "ProducerKeychainDeleted",
+  "ProducerKeychainNameUpdated",
+  "ProducerKeychainDescriptionUpdated",
   "ProducerKeychainEServiceAdded",
   "ProducerKeychainEServiceRemoved",
 ]);

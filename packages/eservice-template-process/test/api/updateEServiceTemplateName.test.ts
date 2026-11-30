@@ -1,25 +1,26 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import {
-  EServiceTemplateId,
-  generateId,
-  operationForbidden,
-} from "pagopa-interop-models";
+import { AuthRole, authRole } from "pagopa-interop-commons";
 import {
   generateToken,
   getMockEServiceTemplate,
   getMockWithMetadata,
 } from "pagopa-interop-commons-test";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  EServiceTemplateId,
+  generateId,
+  operationForbidden,
+} from "pagopa-interop-models";
 import request from "supertest";
-import { api, eserviceTemplateService } from "../vitest.api.setup.js";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+import { eserviceTemplateToApiEServiceTemplate } from "../../src/model/domain/apiConverter.js";
 import {
   eserviceTemplateDuplicate,
   eserviceTemplateNotFound,
   eServiceTemplateUpdateSameNameConflict,
   eserviceTemplateWithoutPublishedVersion,
 } from "../../src/model/domain/errors.js";
-import { eserviceTemplateToApiEServiceTemplate } from "../../src/model/domain/apiConverter.js";
+import { api, eserviceTemplateService } from "../vitest.api.setup.js";
 
 describe("API POST /templates/:templateId/name/update", () => {
   const mockEserviceTemplate = getMockEServiceTemplate();
@@ -70,6 +71,32 @@ describe("API POST /templates/:templateId/name/update", () => {
     const res = await makeRequest(token);
     expect(res.status).toBe(403);
   });
+
+  it.each([5, 45])("Should accept a name of %s characters", async (length) => {
+    const seed = { name: "a".repeat(length) };
+    const res = await makeRequest(generateToken(authRole.ADMIN_ROLE), seed);
+    expect(res.status).toBe(200);
+    expect(
+      eserviceTemplateService.updateEServiceTemplateName
+    ).toHaveBeenCalledWith(
+      mockEserviceTemplate.id,
+      seed.name,
+      expect.anything()
+    );
+  });
+
+  it.each([4, 46, 60])(
+    "Should reject a name of %s characters",
+    async (length) => {
+      const res = await makeRequest(generateToken(authRole.ADMIN_ROLE), {
+        name: "a".repeat(length),
+      });
+      expect(res.status).toBe(400);
+      expect(
+        eserviceTemplateService.updateEServiceTemplateName
+      ).not.toHaveBeenCalled();
+    }
+  );
 
   it.each([
     {

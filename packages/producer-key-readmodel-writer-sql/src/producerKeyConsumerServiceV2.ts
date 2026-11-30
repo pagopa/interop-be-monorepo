@@ -7,6 +7,7 @@ import {
   unsafeBrandId,
 } from "pagopa-interop-models";
 import { match, P } from "ts-pattern";
+
 import { ProducerJWKKeyWriterService } from "./producerJWKKeyWriterService.js";
 
 export async function handleMessageV2(
@@ -58,6 +59,8 @@ export async function handleMessageV2(
       {
         type: P.union(
           "ClientAdded",
+          "ClientNameUpdated",
+          "ClientDescriptionUpdated",
           "ClientDeleted",
           "ClientAdminSet",
           "ClientUserAdded",
@@ -69,6 +72,8 @@ export async function handleMessageV2(
           "ClientPurposeAdded",
           "ClientPurposeRemoved",
           "ProducerKeychainAdded",
+          "ProducerKeychainNameUpdated",
+          "ProducerKeychainDescriptionUpdated",
           "ProducerKeychainUserAdded",
           "ProducerKeychainUserDeleted",
           "ProducerKeychainEServiceAdded",

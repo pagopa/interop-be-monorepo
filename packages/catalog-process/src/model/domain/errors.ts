@@ -1,9 +1,14 @@
-import { RiskAnalysisValidationIssue } from "pagopa-interop-commons";
+import {
+  RiskAnalysisValidationIssue,
+  dateAtRomeZone,
+  catalogErrorCodes,
+} from "pagopa-interop-commons";
 import {
   ApiError,
   AttributeId,
   DelegationId,
   DescriptorId,
+  DescriptorState,
   EServiceDocumentId,
   EServiceId,
   EServiceTemplateId,
@@ -11,64 +16,13 @@ import {
   RiskAnalysisId,
   TenantId,
   TenantKind,
+  Technology,
   makeApiProblemBuilder,
 } from "pagopa-interop-models";
 
-const errorCodes = {
-  eServiceDescriptorNotFound: "0001",
-  eServiceDescriptorWithoutInterface: "0002",
-  notValidDescriptor: "0003",
-  eServiceDocumentNotFound: "0004",
-  eServiceNotFound: "0005",
-  draftDescriptorAlreadyExists: "0006",
-  eServiceNameDuplicateForProducer: "007",
-  originNotCompliant: "0008",
-  attributeNotFound: "0009",
-  inconsistentDailyCalls: "0010",
-  interfaceAlreadyExists: "0011",
-  eserviceNotInDraftState: "0012",
-  eserviceNotInReceiveMode: "0013",
-  tenantNotFound: "0014",
-  tenantKindNotFound: "0015",
-  riskAnalysisValidationFailed: "0016",
-  eServiceRiskAnalysisNotFound: "0017",
-  eServiceRiskAnalysisIsRequired: "0018",
-  riskAnalysisNotValid: "0019",
-  documentPrettyNameDuplicate: "0020",
-  riskAnalysisDuplicated: "0021",
-  eserviceWithoutValidDescriptors: "0022",
-  audienceCannotBeEmpty: "0023",
-  eserviceWithActiveOrPendingDelegation: "0024",
-  invalidDelegationFlags: "0025",
-  inconsistentAttributesSeedGroupsCount: "0026",
-  descriptorAttributeGroupSupersetMissingInAttributesSeed: "0027",
-  unchangedAttributes: "0028",
-  eServiceTemplateNotFound: "0029",
-  eServiceTemplateWithoutPublishedVersion: "0030",
-  templateInstanceNotAllowed: "0031",
-  eServiceNotAnInstance: "0032",
-  eServiceAlreadyUpgraded: "0033",
-  invalidDescriptorVersion: "0034",
-  eserviceTemplateInterfaceNotFound: "0035",
-  eserviceTemplateInterfaceDataNotValid: "0036",
-  descriptorTemplateVersionNotFound: "0037",
-  templateMissingRequiredRiskAnalysis: "0038",
-  eserviceTemplateNameConflict: "0039",
-  checksumDuplicate: "0040",
-  attributeDuplicatedInGroup: "0041",
-  eservicePersonalDataFlagCanOnlyBeSetOnce: "0042",
-  missingPersonalDataFlag: "0043",
-  eServiceTemplateWithoutPersonalDataFlag: "0044",
-  eServiceUpdateSameDescriptionConflict: "0045",
-  eServiceUpdateSameNameConflict: "0046",
-  eserviceInDraftState: "0047",
-  attributeDailyCallsNotAllowed: "0048",
-  certifiedAttributeGroupNotFoundInSeed: "0049",
-};
+export type ErrorCodes = keyof typeof catalogErrorCodes;
 
-export type ErrorCodes = keyof typeof errorCodes;
-
-export const makeApiProblem = makeApiProblemBuilder(errorCodes);
+export const makeApiProblem = makeApiProblemBuilder(catalogErrorCodes);
 
 export function eServiceNotFound(eserviceId: EServiceId): ApiError<ErrorCodes> {
   return new ApiError({
@@ -133,14 +87,35 @@ export function eServiceDocumentNotFound(
   });
 }
 
+export function interfaceDocumentNotUpdatable(
+  descriptorId: DescriptorId,
+  documentId: EServiceDocumentId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Document ${documentId} is the interface or the async exchange callback interface of descriptor ${descriptorId} and cannot be updated`,
+    code: "interfaceDocumentNotUpdatable",
+    title: "Interface document not updatable",
+  });
+}
+
 export function notValidDescriptorState(
   descriptorId: DescriptorId,
-  descriptorStatus: string
+  descriptorStatus: DescriptorState
 ): ApiError<ErrorCodes> {
   return new ApiError({
     detail: `Descriptor ${descriptorId} is in an invalid state ${descriptorStatus} for this operation`,
     code: "notValidDescriptor",
     title: "Not valid descriptor",
+  });
+}
+
+export function notValidEServiceState(
+  eserviceId: EServiceId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `EService ${eserviceId} is in an invalid state for this operation`,
+    code: "notValidEServiceState",
+    title: "Not valid EService",
   });
 }
 
@@ -194,7 +169,7 @@ export function attributeNotFound(attributeId: string): ApiError<ErrorCodes> {
 
 export function inconsistentDailyCalls(): ApiError<ErrorCodes> {
   return new ApiError({
-    detail: `dailyCallsPerConsumer can't be greater than or equal to dailyCallsTotal`,
+    detail: `dailyCallsPerConsumer can't be greater than dailyCallsTotal`,
     code: "inconsistentDailyCalls",
     title: "Inconsistent daily calls",
   });
@@ -258,9 +233,7 @@ export function riskAnalysisValidationFailed(
   issues: RiskAnalysisValidationIssue[]
 ): ApiError<ErrorCodes> {
   return new ApiError({
-    detail: `Risk analysis validation failed. Reasons: [${issues
-      .map((i) => i.detail)
-      .join(", ")}]`,
+    detail: `Risk analysis validation failed. Reasons: [${issues.map((i) => i.detail).join(", ")}]`,
     code: "riskAnalysisValidationFailed",
     title: "Risk analysis validation failed",
   });
@@ -370,6 +343,29 @@ export function eserviceWithActiveOrPendingDelegation(
   });
 }
 
+export function eserviceArchivingWithActiveOrPendingDelegation(
+  eserviceId: EServiceId,
+  delegationId: DelegationId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `E-service ${eserviceId} can't be archived with an active or pending delegation ${delegationId}`,
+    code: "eserviceArchivingWithActiveOrPendingDelegation",
+    title: "E-service archiving with active or pending delegation",
+  });
+}
+
+export function eserviceDescriptorWithActiveOrPendingDelegation(
+  eserviceId: EServiceId,
+  descriptorId: DescriptorId,
+  delegationId: DelegationId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `E-service ${eserviceId} descriptor ${descriptorId} can't be archived with an active or pending delegation ${delegationId}`,
+    code: "eserviceDescriptorWithActiveOrPendingDelegation",
+    title: "E-service descriptor with active or pending delegation",
+  });
+}
+
 export function invalidDelegationFlags(
   isConsumerDelegable: boolean | undefined,
   isClientAccessDelegable: boolean | undefined
@@ -412,6 +408,17 @@ export function templateInstanceNotAllowed(
   });
 }
 
+export function templateInstanceAttributesCannotBeChanged(
+  eserviceId: EServiceId,
+  eServiceTemplateId: EServiceTemplateId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Attributes of EService ${eserviceId} cannot differ from those inherited from template ${eServiceTemplateId}`,
+    code: "templateInstanceAttributesCannotBeChanged",
+    title: "Template instance attributes cannot be changed",
+  });
+}
+
 export function eServiceNotAnInstance(
   eserviceId: EServiceId
 ): ApiError<ErrorCodes> {
@@ -440,6 +447,18 @@ export function eserviceTemplateInterfaceNotFound(
     detail: `EService template interface for template ${eserviceTemplateId} with version ${eserviceTemplateVersionId} not found`,
     code: "eserviceTemplateInterfaceNotFound",
     title: "EService template interface document not found",
+  });
+}
+
+export function eserviceTemplateInterfaceTechnologyMismatch(
+  eserviceTemplateId: EServiceTemplateId,
+  templateTechnology: Technology,
+  interfaceTechnology: Technology
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `EService template ${eserviceTemplateId} has technology ${templateTechnology}, which is incompatible with interface technology ${interfaceTechnology}`,
+    code: "eserviceTemplateInterfaceTechnologyMismatch",
+    title: "EService template interface technology mismatch",
   });
 }
 
@@ -517,6 +536,19 @@ export function missingPersonalDataFlag(
   });
 }
 
+export function riskAnalysisTenantKindMismatch(
+  actualKind: TenantKind,
+  currentTenantKind: TenantKind,
+  eserviceId: EServiceId,
+  riskAnalysisId: RiskAnalysisId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Risk Analysis tenant kind mismatch for eserviceId ${eserviceId} with riskAnalysisId ${riskAnalysisId}: expected ${currentTenantKind}, actual ${actualKind}`,
+    code: "riskAnalysisTenantKindMismatch",
+    title: "Risk Analysis tenant kind mismatch",
+  });
+}
+
 export function eServiceTemplateWithoutPersonalDataFlag(
   eServiceTemplateId: EServiceTemplateId,
   eServiceTemplateVersionId: EServiceTemplateVersionId
@@ -526,6 +558,49 @@ export function eServiceTemplateWithoutPersonalDataFlag(
     code: "eServiceTemplateWithoutPersonalDataFlag",
     title:
       "EService Template personalData flag must be set before instantiation",
+  });
+}
+
+export function missingAsyncExchangeProperties(
+  eserviceId: EServiceId,
+  descriptorId: DescriptorId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Descriptor ${descriptorId} in eservice ${eserviceId} can't be published because async exchange properties (responseTime, resourceAvailableTime, maxResultSet) must be set when async exchange is enabled`,
+    code: "missingAsyncExchangeProperties",
+    title: "Missing required async exchange properties for publication",
+  });
+}
+
+export function missingAsyncExchangeCallbackInterface(
+  eserviceId: EServiceId,
+  descriptorId: DescriptorId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Descriptor ${descriptorId} in eservice ${eserviceId} can't be published because asyncExchangeCallbackInterface must be set when async exchange is enabled`,
+    code: "missingAsyncExchangeCallbackInterface",
+    title: "Async exchange callback interface must be set before publication",
+  });
+}
+
+export function asyncExchangeBulkNotAllowedForSoap(
+  eserviceId: EServiceId,
+  descriptorId: DescriptorId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Descriptor ${descriptorId} in eservice ${eserviceId} can't be published with asyncExchangeBulk enabled when technology is Soap`,
+    code: "asyncExchangeBulkNotAllowedForSoap",
+    title: "Async exchange bulk not allowed for SOAP technology",
+  });
+}
+
+export function asyncExchangeNotAllowedForReceiveMode(
+  eserviceId: EServiceId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `EService ${eserviceId} can't have async exchange enabled with receive mode`,
+    code: "asyncExchangeNotAllowedForReceiveMode",
+    title: "Async exchange not allowed for receive mode",
   });
 }
 
@@ -549,6 +624,37 @@ export function eServiceUpdateSameNameConflict(
   });
 }
 
+export function eServiceAsyncExchangeNotEnabled(
+  eServiceId: EServiceId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `EService ${eServiceId} does not have async exchange enabled`,
+    code: "eServiceAsyncExchangeNotEnabled",
+    title: "EService does not have async exchange enabled",
+  });
+}
+
+export function asyncExchangeCallbackInterfaceAlreadyExists(
+  descriptorId: DescriptorId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Descriptor ${descriptorId} already contains an async exchange callback interface`,
+    code: "asyncExchangeCallbackInterfaceAlreadyExists",
+    title: "Descriptor already contains an async exchange callback interface",
+  });
+}
+
+export function templateVersionMissingAsyncExchangeProperties(
+  eserviceTemplateId: EServiceTemplateId,
+  eserviceTemplateVersionId: EServiceTemplateVersionId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Async exchange properties are missing for version ${eserviceTemplateVersionId} of EService Template ${eserviceTemplateId}`,
+    code: "templateVersionMissingAsyncExchangeProperties",
+    title: "Template version missing async exchange properties",
+  });
+}
+
 export function attributeDailyCallsNotAllowed(
   attributeId: AttributeId
 ): ApiError<ErrorCodes> {
@@ -556,6 +662,26 @@ export function attributeDailyCallsNotAllowed(
     detail: `Custom daily calls are not allowed for non-certified attribute ${attributeId}`,
     code: "attributeDailyCallsNotAllowed",
     title: "Custom daily calls not allowed for non-certified attribute",
+  });
+}
+
+export function attributeDiscreteConfigNotAllowed(
+  attributeId: AttributeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Discrete config is not allowed for non-certified attribute ${attributeId}`,
+    code: "attributeDiscreteConfigNotAllowed",
+    title: "Discrete config not allowed for non-certified attribute",
+  });
+}
+
+export function certifiedDiscreteAttributeConfigCannotBeChanged(
+  attributeId: AttributeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `The discrete configuration for the certified attribute ${attributeId} cannot be changed`,
+    code: "certifiedDiscreteAttributeConfigCannotBeChanged",
+    title: "Certified discrete attribute config cannot be changed",
   });
 }
 
@@ -567,5 +693,130 @@ export function certifiedAttributeGroupNotFoundInSeed(
     detail: `Descriptor ${descriptorId} for EService ${eserviceId} has a certified attribute group with no matching seed group`,
     code: "certifiedAttributeGroupNotFoundInSeed",
     title: "Certified attribute group not found in seed",
+  });
+}
+
+export function eserviceInArchivingOrArchivedState(
+  eserviceId: EServiceId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `You can't create a new version, because the EService ${eserviceId} is in archiving or archived state`,
+    code: "eserviceInArchivingOrArchivedState",
+    title: "EService in archiving or archived state",
+  });
+}
+
+export function descriptorArchivingNotCancelableByScope(
+  descriptorId: DescriptorId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Descriptor ${descriptorId} archiving cannot be canceled because it was scheduled at eservice scope`,
+    code: "descriptorArchivingNotCancelableByScope",
+    title: "Descriptor archiving not cancelable by scope",
+  });
+}
+export function descriptorAlreadyArchived(
+  descriptorId: DescriptorId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Descriptor ${descriptorId} is already archived`,
+    code: "descriptorAlreadyArchived",
+    title: "Descriptor already archived",
+  });
+}
+
+export function eserviceNotInArchiving(
+  eserviceId: EServiceId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `EService ${eserviceId} does not have an ongoing global archiving orchestration`,
+    code: "eserviceNotInArchiving",
+    title: "EService not in archiving",
+  });
+}
+
+export function eServiceAlreadyArchived(
+  eserviceId: EServiceId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `EService ${eserviceId} is already archived`,
+    code: "eServiceAlreadyArchived",
+    title: "EService already archived",
+  });
+}
+
+export function gracePeriodDaysLowerThanDescriptor(
+  eserviceId: EServiceId,
+  descriptorId: DescriptorId,
+  requestedArchivableOn: Date,
+  expectedArchivableOn: Date
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Requested archiving date ${dateAtRomeZone(requestedArchivableOn)} for EService ${eserviceId} cannot be lower than expected archiving date ${dateAtRomeZone(expectedArchivableOn)} already scheduled for Descriptor ${descriptorId}`,
+    code: "gracePeriodDaysLowerThanDescriptor",
+    title: "Grace period days lower than descriptor",
+  });
+}
+
+export function delegatedArchivingRequestAlreadyInProgress(
+  eserviceId: EServiceId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `An archiving request for EService ${eserviceId} is already in progress`,
+    code: "delegatedArchivingRequestAlreadyInProgress",
+    title: "Delegated archiving request already in progress",
+  });
+}
+
+export function noDelegationForArchivingRequest(
+  eserviceId: EServiceId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `No active producer delegation found for E-service ${eserviceId} to submit an archiving request`,
+    code: "noDelegationForArchivingRequest",
+    title: "No delegation for archiving request",
+  });
+}
+
+export function noActiveDelegationFound(
+  eserviceId: EServiceId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `The E-service ${eserviceId} has no active delegation`,
+    code: "noActiveDelegationFound",
+    title: "No active delegation found for E-service",
+  });
+}
+
+export function delegatedArchiveRequestForIncorrectDelegateProducer(
+  eserviceId: EServiceId,
+  descriptorId?: DescriptorId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `The E-service ${eserviceId}${descriptorId ? ` and descriptor ${descriptorId}` : ""} archiving request refers to a delegation no longer active`,
+    code: "delegatedArchiveRequestForIncorrectDelegateProducer",
+    title: "Archiving request with invalid requesterId",
+  });
+}
+
+export function noDelegatedArchivingRequestFound(
+  eserviceId: EServiceId,
+  descriptorId?: DescriptorId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `No active delegated archiving request found for E-service ${eserviceId}${descriptorId ? ` and descriptor ${descriptorId}` : ""}`,
+    code: "noDelegatedArchivingRequestFound",
+    title: "No delegated archiving request found",
+  });
+}
+
+export function delegatedArchivingRequestNotActive(
+  eserviceId: EServiceId,
+  descriptorId?: DescriptorId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `The delegated archiving request for E-service ${eserviceId}${descriptorId ? ` and descriptor ${descriptorId}` : ""} is no longer active as it has already been processed (accepted or rejected). The delegate must resubmit.`,
+    code: "delegatedArchivingRequestNotActive",
+    title: "Delegated archiving request not active",
   });
 }

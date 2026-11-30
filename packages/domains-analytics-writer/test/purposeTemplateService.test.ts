@@ -2,7 +2,11 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable functional/immutable-data */
-import { describe, it, expect, beforeEach } from "vitest";
+import {
+  getMockDescriptor,
+  getMockEService,
+  getMockPurposeTemplate,
+} from "pagopa-interop-commons-test";
 import {
   EService,
   missingKafkaMessageDataError,
@@ -21,11 +25,8 @@ import {
   toEServiceV2,
   toPurposeTemplateV2,
 } from "pagopa-interop-models";
-import {
-  getMockDescriptor,
-  getMockEService,
-  getMockPurposeTemplate,
-} from "pagopa-interop-commons-test";
+import { describe, it, expect, beforeEach } from "vitest";
+
 import { handlePurposeTemplateMessageV2 } from "../src/handlers/purpose-template/consumerServiceV2.js";
 import { PurposeTemplateDbTable } from "../src/model/db/index.js";
 import {
@@ -174,7 +175,12 @@ describe("Purpose template messages consumers - handlePurposeTemplateMessageV2",
     );
   });
 
-  it("PurposeTemplateDraftUpdated: updates the purpose template's purposeDescription field", async () => {
+  it.each([
+    "PurposeTemplateDraftUpdated",
+    "PurposeTemplatePurposeTitleUpdated",
+    "PurposeTemplatePurposeDescriptionUpdated",
+    "PurposeTemplateTargetDescriptionUpdated",
+  ] as const)("%s: updates the purpose template snapshot", async (type) => {
     const metadataVersionAdded = 0;
     const payloadPurposeTemplateAdded: PurposeTemplateAddedV2 = {
       purposeTemplate: toPurposeTemplateV2(purposeTemplate),
@@ -192,7 +198,9 @@ describe("Purpose template messages consumers - handlePurposeTemplateMessageV2",
     const metadataVersionUpdated = 1;
     const updatedPurposeTemplate: PurposeTemplate = {
       ...purposeTemplate,
+      purposeTitle: "Updated purpose title",
       purposeDescription: "Updated purpose template description",
+      targetDescription: "Updated target description",
     };
     const payloadPurposeTemplateDraftUpdated: PurposeTemplateDraftUpdatedV2 = {
       purposeTemplate: toPurposeTemplateV2(updatedPurposeTemplate),
@@ -201,7 +209,7 @@ describe("Purpose template messages consumers - handlePurposeTemplateMessageV2",
       sequence_num: 1,
       stream_id: purposeTemplate.id,
       version: metadataVersionUpdated,
-      type: "PurposeTemplateDraftUpdated",
+      type,
       event_version: 2,
       data: payloadPurposeTemplateDraftUpdated,
       log_date: new Date(),
@@ -225,6 +233,12 @@ describe("Purpose template messages consumers - handlePurposeTemplateMessageV2",
     );
     expect(retrievedPurposeTemplate?.purposeDescription).toBe(
       updatedPurposeTemplate.purposeDescription
+    );
+    expect(retrievedPurposeTemplate?.purposeTitle).toBe(
+      updatedPurposeTemplate.purposeTitle
+    );
+    expect(retrievedPurposeTemplate?.targetDescription).toBe(
+      updatedPurposeTemplate.targetDescription
     );
   });
 

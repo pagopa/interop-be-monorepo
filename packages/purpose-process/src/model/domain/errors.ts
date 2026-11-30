@@ -1,4 +1,8 @@
 import {
+  RiskAnalysisValidationIssue,
+  purposeErrorCodes,
+} from "pagopa-interop-commons";
+import {
   ApiError,
   DelegationId,
   DescriptorId,
@@ -9,66 +13,43 @@ import {
   PurposeVersionDocumentId,
   PurposeVersionId,
   PurposeVersionState,
+  RiskAnalysisFormId,
   RiskAnalysisId,
   TenantId,
   TenantKind,
+  UserId,
   makeApiProblemBuilder,
 } from "pagopa-interop-models";
-import { RiskAnalysisValidationIssue } from "pagopa-interop-commons";
 
-const errorCodes = {
-  purposeNotFound: "0001",
-  eserviceNotFound: "0002",
-  tenantNotFound: "0003",
-  tenantKindNotFound: "0004",
-  purposeVersionNotFound: "0005",
-  purposeVersionDocumentNotFound: "0006",
-  tenantNotAllowed: "0007",
-  tenantIsNotTheConsumer: "0008",
-  purposeVersionCannotBeDeleted: "0009",
-  tenantIsNotTheProducer: "0010",
-  notValidVersionState: "0011",
-  eServiceModeNotAllowed: "0012",
-  missingFreeOfChargeReason: "0013",
-  riskAnalysisValidationFailed: "0014",
-  purposeNotInDraftState: "0015",
-  duplicatedPurposeTitle: "0016",
-  purposeCannotBeDeleted: "0017",
-  agreementNotFound: "0018",
-  eserviceRiskAnalysisNotFound: "0019",
-  purposeCannotBeCloned: "0020",
-  riskAnalysisConfigVersionNotFound: "0021",
-  descriptorNotFound: "0022",
-  unchangedDailyCalls: "0023",
-  missingRiskAnalysis: "0024",
-  purposeVersionStateConflict: "0025",
-  riskAnalysisConfigLatestVersionNotFound: "0026",
-  tenantIsNotTheDelegatedConsumer: "0027",
-  tenantIsNotTheDelegatedProducer: "0028",
-  purposeDelegationNotFound: "0029",
-  purposeCannotBeUpdated: "0030",
-  tenantIsNotTheDelegate: "0031",
-  purposeTemplateNotFound: "0032",
-  invalidPurposeTenantKind: "0033",
-  riskAnalysisContainsNotEditableAnswers: "0034",
-  riskAnalysisAnswerNotInSuggestValues: "0035",
-  riskAnalysisMissingExpectedFieldError: "0036",
-  riskAnalysisVersionMismatch: "0037",
-  invalidPersonalData: "0038",
-  purposeDraftVersionNotFound: "0039",
-  purposeFromTemplateCannotBeModified: "0040",
-  invalidFreeOfChargeReason: "0041",
-};
+export type ErrorCodes = keyof typeof purposeErrorCodes;
 
-export type ErrorCodes = keyof typeof errorCodes;
+export const makeApiProblem = makeApiProblemBuilder(purposeErrorCodes);
 
-export const makeApiProblem = makeApiProblemBuilder(errorCodes);
+export function duplicatedReviewersInSeed(): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: "The reviewer IDs must be unique",
+    code: "duplicatedReviewersInSeed",
+    title: "Duplicated reviewers in seed",
+  });
+}
 
 export function purposeNotFound(purposeId: PurposeId): ApiError<ErrorCodes> {
   return new ApiError({
     detail: `Purpose ${purposeId} not found`,
     code: "purposeNotFound",
     title: "Purpose not found",
+  });
+}
+
+export function riskAnalysisTenantKindMismatch(
+  actualKind: TenantKind,
+  expectedKind: TenantKind,
+  riskAnalysisFormId: RiskAnalysisFormId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Risk Analysis tenant kind mismatch for riskAnalysisFormId ${riskAnalysisFormId}: expected ${expectedKind}, actual ${actualKind}`,
+    code: "riskAnalysisTenantKindMismatch",
+    title: "Risk Analysis tenant kind mismatch",
   });
 }
 
@@ -93,6 +74,16 @@ export function tenantKindNotFound(tenantId: TenantId): ApiError<ErrorCodes> {
     detail: `Tenant kind for tenant ${tenantId} not found`,
     code: "tenantKindNotFound",
     title: "Tenant kind not found",
+  });
+}
+
+export function unableToDetermineTenantKind(
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Unable to determine tenant kind for tenant ${tenantId}`,
+    code: "unableToDetermineTenantKind",
+    title: "Unable to determine tenant kind",
   });
 }
 
@@ -496,5 +487,224 @@ export function invalidFreeOfChargeReason(
     detail: `Invalid freeOfChargeReason: "${freeOfChargeReason}" for isFreeOfCharge: "${isFreeOfCharge}"`,
     code: "invalidFreeOfChargeReason",
     title: "Invalid free of charge reason",
+  });
+}
+
+export function reviewerWorkflowConflict(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Purpose ${purposeId} already has a reviewer workflow that cannot be reassigned in its current state`,
+    code: "reviewerWorkflowConflict",
+    title: "Reviewer workflow conflict",
+  });
+}
+
+export function reviewerWorkflowNotFound(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Purpose ${purposeId} does not have a reviewer workflow`,
+    code: "reviewerWorkflowNotFound",
+    title: "Reviewer workflow not found",
+  });
+}
+
+export function reviewerWorkflowNotSubmittable(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Purpose ${purposeId} reviewer workflow is not in a submittable state (must be Draft or Rejected)`,
+    code: "reviewerWorkflowNotSubmittable",
+    title: "Reviewer workflow not submittable",
+  });
+}
+
+export function submitNotAllowedForReviewMode(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Submit is not allowed for purpose ${purposeId} because the review mode is not AdminWritesReviewerSigns`,
+    code: "submitNotAllowedForReviewMode",
+    title: "Submit not allowed for review mode",
+  });
+}
+
+export function reviewerWorkflowNotInSignableState(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Purpose ${purposeId} reviewer workflow is not in a signable state (must be Submitted for AdminWritesReviewerSigns or Assigned for ReviewerWritesReviewerSigns)`,
+    code: "reviewerWorkflowNotInSignableState",
+    title: "Reviewer workflow not in signable state",
+  });
+}
+
+export function requesterIsNotDesignatedReviewer(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Requester is not one of the selected reviewers for signing the risk analysis of purpose ${purposeId}`,
+    code: "requesterIsNotDesignatedReviewer",
+    title: "Requester is not the designated reviewer",
+  });
+}
+
+export function rejectNotAllowedInCurrentMode(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Rejection is not allowed for purpose ${purposeId} because the review mode is not AdminWritesReviewerSigns`,
+    code: "rejectNotAllowedInCurrentMode",
+    title: "Reject not allowed in current mode",
+  });
+}
+
+export function reviewerWorkflowNotInSubmittedState(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Purpose ${purposeId} reviewer workflow is not in submitted state`,
+    code: "reviewerWorkflowNotInSubmittedState",
+    title: "Reviewer workflow not in submitted state",
+  });
+}
+
+export function editNotAllowedForReviewMode(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Editing the risk analysis form is not allowed for purpose ${purposeId} because the review mode is not ReviewerWritesReviewerSigns`,
+    code: "editNotAllowedForReviewMode",
+    title: "Edit not allowed for review mode",
+  });
+}
+
+export function reviewerWorkflowNotEditable(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Purpose ${purposeId} reviewer workflow is not in an editable state (must be Assigned)`,
+    code: "reviewerWorkflowNotEditable",
+    title: "Reviewer workflow not editable",
+  });
+}
+
+export function reviewerWorkflowNotInSignedState(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Purpose ${purposeId} reviewer workflow is not in the Signed state`,
+    code: "reviewerWorkflowNotInSignedState",
+    title: "Reviewer workflow not in signed state",
+  });
+}
+
+export function riskAnalysisFormCannotBeUpdated(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Risk analysis form of purpose ${purposeId} cannot be updated because a reviewer workflow is active`,
+    code: "riskAnalysisFormCannotBeUpdated",
+    title: "Risk analysis form cannot be updated",
+  });
+}
+
+export function userNotFoundOrWithoutReviewerPrivileges(
+  consumerId: TenantId,
+  userId: UserId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `User ${userId} does not have reviewer privileges for tenant ${consumerId}`,
+    code: "userNotFoundOrWithoutReviewerPrivileges",
+    title: "User not found or without reviewer privileges",
+  });
+}
+
+export function missingSelfcareId(tenantId: TenantId): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Tenant ${tenantId} does not have a selfcare ID`,
+    code: "missingSelfcareId",
+    title: "Missing selfcare ID",
+  });
+}
+
+export function reviewerWorkflowNotAllowedForDelegatedPurpose(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Reviewer workflow is not allowed for purpose ${purposeId} because it has an active delegation`,
+    code: "reviewerWorkflowNotAllowedForDelegatedPurpose",
+    title: "Reviewer workflow not allowed for delegated purpose",
+  });
+}
+
+export function reviewerWorkflowNotAllowedForReceiveMode(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Reviewer workflow is not allowed for purpose ${purposeId} because the eservice is in receive mode`,
+    code: "reviewerWorkflowNotAllowedForReceiveMode",
+    title: "Reviewer workflow not allowed for receive mode",
+  });
+}
+
+export function missingReviewers(purposeId: PurposeId): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `At least one reviewer must be provided for purpose ${purposeId} when the review mode is not AdminWritesAdminSigns`,
+    code: "missingReviewers",
+    title: "Missing reviewers",
+  });
+}
+
+export function reviewersNotAllowedForReviewMode(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `No reviewer can be provided for purpose ${purposeId} when the review mode is AdminWritesAdminSigns`,
+    code: "reviewersNotAllowedForReviewMode",
+    title: "Reviewers not allowed for review mode",
+  });
+}
+
+export function purposeMetadataVersionMismatch(
+  purposeId: PurposeId,
+  metadataVersionToSign: number,
+  currentMetadataVersion: number
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Cannot sign risk analysis for purpose ${purposeId}: requested metadata version ${metadataVersionToSign} does not match current metadata version ${currentMetadataVersion}`,
+    code: "purposeMetadataVersionMismatch",
+    title: "Purpose metadata version mismatch",
+  });
+}
+
+export function riskAnalysisAlreadyApproved(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `The risk analysis for purpose ${purposeId} has already been approved`,
+    code: "riskAnalysisAlreadyApproved",
+    title: "Risk analysis already approved",
+  });
+}
+
+export function riskAnalysisAlreadyRejected(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `The risk analysis for purpose ${purposeId} has already been rejected`,
+    code: "riskAnalysisAlreadyRejected",
+    title: "Risk analysis already rejected",
+  });
+}
+
+export function riskAnalysisReviewModeNotFound(
+  purposeId: PurposeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Purpose ${purposeId} does not contain a risk analysis review mode`,
+    code: "riskAnalysisReviewModeNotFound",
+    title: "Risk analysis review mode not found",
   });
 }

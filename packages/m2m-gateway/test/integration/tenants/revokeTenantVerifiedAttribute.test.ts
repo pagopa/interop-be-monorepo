@@ -1,19 +1,27 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import {
-  AgreementId,
-  AttributeId,
-  generateId,
-  pollingMaxRetriesExceeded,
-  unsafeBrandId,
-} from "pagopa-interop-models";
-import { m2mGatewayApi, tenantApi } from "pagopa-interop-api-clients";
 import { generateMock } from "@anatine/zod-mock";
-import { z } from "zod";
+import { m2mGatewayApi, tenantApi } from "pagopa-interop-api-clients";
 import {
   getMockedApiVerifiedTenantAttribute,
   getMockedApiTenant,
   getMockWithMetadata,
 } from "pagopa-interop-commons-test";
+import {
+  AgreementId,
+  AttributeId,
+  DelegationId,
+  generateId,
+  pollingMaxRetriesExceeded,
+  unsafeBrandId,
+} from "pagopa-interop-models";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { z } from "zod";
+
+import { PagoPAInteropBeClients } from "../../../src/clients/clientsProvider.js";
+import { config } from "../../../src/config/config.js";
+import {
+  missingMetadata,
+  tenantVerifiedAttributeNotFound,
+} from "../../../src/model/errors.js";
 import {
   expectApiClientGetToHaveBeenCalledWith,
   expectApiClientPostToHaveBeenCalledWith,
@@ -21,12 +29,6 @@ import {
   mockPollingResponse,
   tenantService,
 } from "../../integrationUtils.js";
-import { PagoPAInteropBeClients } from "../../../src/clients/clientsProvider.js";
-import { config } from "../../../src/config/config.js";
-import {
-  missingMetadata,
-  tenantVerifiedAttributeNotFound,
-} from "../../../src/model/errors.js";
 import { getMockM2MAdminAppContext } from "../../mockUtils.js";
 
 describe("revokeTenantVerifiedAttribute", () => {
@@ -50,6 +52,7 @@ describe("revokeTenantVerifiedAttribute", () => {
   );
 
   const mockAgreementId = generateId<AgreementId>();
+  const mockDelegationId = generateId<DelegationId>();
 
   const mockRevokeVerifiedAttribute = vi
     .fn()
@@ -84,6 +87,7 @@ describe("revokeTenantVerifiedAttribute", () => {
       unsafeBrandId(mockTenantProcessResponse.data.id),
       unsafeBrandId(mockVerifiedAttribute1.id),
       mockAgreementId,
+      mockDelegationId,
       getMockM2MAdminAppContext()
     );
 
@@ -96,8 +100,9 @@ describe("revokeTenantVerifiedAttribute", () => {
         attributeId: mockVerifiedAttribute1.id,
         tenantId: mockTenantProcessResponse.data.id,
       },
-      body: {
+      queries: {
         agreementId: mockAgreementId,
+        delegationId: mockDelegationId,
       },
     });
     expectApiClientGetToHaveBeenCalledWith({
@@ -116,6 +121,7 @@ describe("revokeTenantVerifiedAttribute", () => {
         unsafeBrandId(mockTenantProcessResponse.data.id),
         nonExistentAttributeId,
         mockAgreementId,
+        undefined,
         getMockM2MAdminAppContext()
       )
     ).rejects.toThrowError(
@@ -137,6 +143,7 @@ describe("revokeTenantVerifiedAttribute", () => {
         unsafeBrandId(mockTenantProcessResponse.data.id),
         unsafeBrandId(mockVerifiedAttribute1.id),
         mockAgreementId,
+        undefined,
         getMockM2MAdminAppContext()
       )
     ).rejects.toThrowError(missingMetadata());
@@ -153,6 +160,7 @@ describe("revokeTenantVerifiedAttribute", () => {
         unsafeBrandId(mockTenantProcessResponse.data.id),
         unsafeBrandId(unsafeBrandId(mockVerifiedAttribute1.id)),
         mockAgreementId,
+        undefined,
         getMockM2MAdminAppContext()
       )
     ).rejects.toThrowError(missingMetadata());
@@ -171,6 +179,7 @@ describe("revokeTenantVerifiedAttribute", () => {
         unsafeBrandId(mockTenantProcessResponse.data.id),
         unsafeBrandId(mockVerifiedAttribute1.id),
         mockAgreementId,
+        undefined,
         getMockM2MAdminAppContext()
       )
     ).rejects.toThrowError(

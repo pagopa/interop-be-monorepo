@@ -9,6 +9,7 @@ import {
   getLatestVersionFormRules,
   M2MAdminAuthData,
   M2MAuthData,
+  Logger,
   riskAnalysisFormTemplateToRiskAnalysisFormTemplateToValidate,
   riskAnalysisValidatedAnswerToRiskAnalysisAnswer,
   UIAuthData,
@@ -19,6 +20,10 @@ import {
   EService,
   EServiceDescriptorPurposeTemplate,
   EServiceId,
+  EServiceTemplate,
+  EServiceTemplateId,
+  EServiceTemplateVersionId,
+  EServiceTemplateVersionPurposeTemplate,
   generateId,
   ListResult,
   PurposeTemplate,
@@ -45,10 +50,15 @@ import {
   WithMetadata,
 } from "pagopa-interop-models";
 import { match } from "ts-pattern";
+
+import { purposeTemplateToApiPurposeTemplateSeed } from "../model/domain/apiConverter.js";
 import {
   associationEServicesForPurposeTemplateFailed,
+  associationEServiceTemplatesForPurposeTemplateFailed,
   disassociationEServicesFromPurposeTemplateFailed,
+  disassociationEServiceTemplatesFromPurposeTemplateFailed,
   eServiceDescriptorPurposeTemplateNotFound,
+  eServiceTemplateVersionPurposeTemplateNotFound,
   invalidAssociatedEServiceForPublication,
   missingRiskAnalysisFormTemplate,
   purposeTemplateNotFound,
@@ -59,6 +69,7 @@ import {
   ruleSetNotFoundError,
   purposeTemplateRiskAnalysisTemplateSignedDocumentNotFound,
   purposeTemplateRiskAnalysisTemplateDocumentNotFound,
+  purposeTemplateNotInExpectedStates,
 } from "../model/domain/errors.js";
 import {
   toCreateEventPurposeTemplateAdded,
@@ -69,8 +80,13 @@ import {
   toCreateEventPurposeTemplateDraftDeleted,
   toCreateEventPurposeTemplateDraftUpdated,
   toCreateEventPurposeTemplateEServiceLinked,
+  toCreateEventPurposeTemplateEServiceTemplateLinked,
+  toCreateEventPurposeTemplateEServiceTemplateUnlinked,
   toCreateEventPurposeTemplateEServiceUnlinked,
   toCreateEventPurposeTemplatePublished,
+  toCreateEventPurposeTemplatePurposeTitleUpdated,
+  toCreateEventPurposeTemplatePurposeDescriptionUpdated,
+  toCreateEventPurposeTemplateTargetDescriptionUpdated,
   toCreateEventPurposeTemplateSuspended,
   toCreateEventPurposeTemplateUnsuspended,
   toCreateEventRiskAnalysisTemplateDocumentGenerated,
@@ -81,9 +97,9 @@ import {
   cleanupAnnotationDocsForRemovedAnswers,
   deleteRiskAnalysisTemplateAnswerAnnotationDocuments,
 } from "../utilities/riskAnalysisDocUtils.js";
-import { purposeTemplateToApiPurposeTemplateSeed } from "../model/domain/apiConverter.js";
 import {
   GetPurposeTemplateEServiceDescriptorsFilters,
+  GetPurposeTemplateEServiceTemplatesFilters,
   GetPurposeTemplatesFilters,
   ReadModelServiceSQL,
 } from "./readModelServiceSQL.js";
@@ -96,6 +112,7 @@ import {
   assertConsistentFreeOfCharge,
   assertDocumentsLimitsNotReached,
   assertEServiceIdsCountIsBelowThreshold,
+  assertEServiceTemplateIdsCountIsBelowThreshold,
   assertPurposeTemplateHasRiskAnalysisForm,
   assertPurposeTemplateIsDraft,
   assertPurposeTemplateStateIsValid,
@@ -109,6 +126,9 @@ import {
   validateAssociatedEserviceForPublication,
   validateEservicesAssociations,
   validateEservicesDisassociations,
+  validateEServiceTemplatesAssociations,
+  validateEServiceTemplatesDisassociations,
+  validatePurposeTemplateFreeTextFields,
   validateRiskAnalysisAnswerAnnotationOrThrow,
   validateRiskAnalysisAnswerOrThrow,
   validateRiskAnalysisTemplateOrThrow,
@@ -142,6 +162,25 @@ async function retrievePurposeTemplateEserviceDescriptor(
     );
   }
   return eServiceDescriptorPurposeTemplate;
+}
+
+async function retrieveEServiceTemplateVersionPurposeTemplate(
+  purposeTemplateId: PurposeTemplateId,
+  eserviceTemplateId: EServiceTemplateId,
+  readModelService: ReadModelServiceSQL
+): Promise<EServiceTemplateVersionPurposeTemplate> {
+  const link =
+    await readModelService.getEServiceTemplateVersionPurposeTemplateByPurposeTemplateIdAndEServiceTemplateId(
+      purposeTemplateId,
+      eserviceTemplateId
+    );
+  if (!link) {
+    throw eServiceTemplateVersionPurposeTemplateNotFound(
+      purposeTemplateId,
+      eserviceTemplateId
+    );
+  }
+  return link;
 }
 
 function retrieveRiskAnalysisFormTemplate(
@@ -652,7 +691,6 @@ function applyVisibilityToPurposeTemplate(
   throw purposeTemplateNotFound(purposeTemplate.data.id);
 }
 
-// eslint-disable-next-line sonarjs/cognitive-complexity
 async function updateDraftPurposeTemplate(
   purposeTemplateId: PurposeTemplateId,
   typeAndSeed:
@@ -684,50 +722,103 @@ async function updateDraftPurposeTemplate(
     purposeTemplate.data.creatorId,
     authData
   );
-  assertPurposeTemplateHasRiskAnalysisForm(purposeTemplate.data);
+  const updatedPurposeTemplate = await prepareDraftPurposeTemplateUpdate(
+    purposeTemplate.data,
+    typeAndSeed,
+    readModelService,
+    fileManager,
+    logger
+  );
 
-  const purposeTemplateWithRiskAnalysisForm = purposeTemplate.data;
+  const event = await repository.createEvent(
+    toCreateEventPurposeTemplateDraftUpdated(
+      updatedPurposeTemplate,
+      correlationId,
+      purposeTemplate.metadata.version
+    )
+  );
+
+  return {
+    data: updatedPurposeTemplate,
+    metadata: {
+      version: event.newVersion,
+    },
+  };
+}
+
+async function validatePurposeTemplateMetadata(
+  purposeTemplate: PurposeTemplate,
+  seed: purposeTemplateApi.PatchUpdatePurposeTemplateSeed,
+  readModelService: ReadModelServiceSQL
+): Promise<void> {
+  validatePurposeTemplateFreeTextFields(seed);
+
+  if (
+    seed.purposeTitle !== undefined &&
+    seed.purposeTitle.toLowerCase() !==
+      purposeTemplate.purposeTitle.toLowerCase()
+  ) {
+    await assertPurposeTemplateTitleIsNotDuplicated({
+      readModelService,
+      title: seed.purposeTitle,
+    });
+  }
+}
+
+// eslint-disable-next-line sonarjs/cognitive-complexity
+async function prepareDraftPurposeTemplateUpdate(
+  purposeTemplate: PurposeTemplate,
+  typeAndSeed:
+    | {
+        type: "put";
+        seed: purposeTemplateApi.PurposeTemplateSeed;
+      }
+    | {
+        type: "patch";
+        seed: purposeTemplateApi.PatchUpdatePurposeTemplateSeed;
+      },
+  readModelService: ReadModelServiceSQL,
+  fileManager: FileManager,
+  logger: Logger
+): Promise<PurposeTemplate> {
+  assertPurposeTemplateHasRiskAnalysisForm(purposeTemplate);
+
+  const purposeTemplateWithRiskAnalysisForm = purposeTemplate;
 
   const {
     targetTenantKind,
-    purposeTitle,
     purposeFreeOfChargeReason,
     purposeIsFreeOfCharge,
     purposeDailyCalls,
     handlesPersonalData,
   } = typeAndSeed.seed;
 
-  if (
-    purposeTitle &&
-    purposeTitle.toLowerCase() !==
-      purposeTemplate.data.purposeTitle.toLowerCase()
-  ) {
-    await assertPurposeTemplateTitleIsNotDuplicated({
-      readModelService,
-      title: purposeTitle,
-    });
-  }
+  await validatePurposeTemplateMetadata(
+    purposeTemplate,
+    typeAndSeed.seed,
+    readModelService
+  );
 
   const updatedTargetTenantKind =
-    targetTenantKind ?? purposeTemplate.data.targetTenantKind;
+    targetTenantKind ?? purposeTemplate.targetTenantKind;
 
   const updatedHandlesPersonalData =
     handlesPersonalData !== undefined
       ? handlesPersonalData
-      : purposeTemplate.data.handlesPersonalData;
+      : purposeTemplate.handlesPersonalData;
 
   const updatedPurposeRiskAnalysisForm = await match(typeAndSeed)
     .with({ type: "put" }, async ({ seed }) => {
       const riskAnalysisTemplate = validateAndTransformRiskAnalysisTemplate(
         seed.purposeRiskAnalysisForm,
-        purposeTemplate.data.targetTenantKind,
+        purposeTemplate.targetTenantKind,
         updatedHandlesPersonalData
       );
 
       if (riskAnalysisTemplate) {
         await cleanupAnnotationDocsForRemovedAnswers(
           seed,
-          purposeTemplate.data,
+          purposeTemplate,
           fileManager,
           logger
         );
@@ -744,11 +835,11 @@ async function updateDraftPurposeTemplate(
         purposeTemplateWithRiskAnalysisForm.purposeRiskAnalysisForm.id
       );
     })
-    .with({ type: "patch" }, () => purposeTemplate.data.purposeRiskAnalysisForm)
+    .with({ type: "patch" }, () => purposeTemplate.purposeRiskAnalysisForm)
     .exhaustive();
 
   const updatedPurposeIsFreeOfCharge =
-    purposeIsFreeOfCharge ?? purposeTemplate.data.purposeIsFreeOfCharge;
+    purposeIsFreeOfCharge ?? purposeTemplate.purposeIsFreeOfCharge;
 
   // Context: https://github.com/pagopa/interop-be-monorepo/pull/2954
   function updatePurposeFreeOfChargeReason(): string | undefined {
@@ -787,11 +878,11 @@ async function updateDraftPurposeTemplate(
     }
 
     // Fallback to the existing purposeFreeOfChargeReason in the purpose template
-    return purposeTemplate.data.purposeFreeOfChargeReason;
+    return purposeTemplate.purposeFreeOfChargeReason;
   }
 
   const updatedPurposeTemplate: PurposeTemplate = {
-    ...purposeTemplate.data,
+    ...purposeTemplate,
     ...typeAndSeed.seed,
     purposeIsFreeOfCharge: updatedPurposeIsFreeOfCharge,
     purposeFreeOfChargeReason: updatePurposeFreeOfChargeReason(),
@@ -799,7 +890,7 @@ async function updateDraftPurposeTemplate(
     purposeDailyCalls:
       purposeDailyCalls === null
         ? undefined
-        : (purposeDailyCalls ?? purposeTemplate.data.purposeDailyCalls),
+        : (purposeDailyCalls ?? purposeTemplate.purposeDailyCalls),
     updatedAt: new Date(),
   };
 
@@ -808,20 +899,7 @@ async function updateDraftPurposeTemplate(
     updatedPurposeTemplate.purposeFreeOfChargeReason
   );
 
-  const event = await repository.createEvent(
-    toCreateEventPurposeTemplateDraftUpdated(
-      updatedPurposeTemplate,
-      correlationId,
-      purposeTemplate.metadata.version
-    )
-  );
-
-  return {
-    data: updatedPurposeTemplate,
-    metadata: {
-      version: event.newVersion,
-    },
-  };
+  return updatedPurposeTemplate;
 }
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
@@ -859,6 +937,28 @@ export function purposeTemplateServiceBuilder(
     );
   }
 
+  function linkOrUnlinkValidationResultsToEServiceTemplateVersionPurposeTemplates(
+    validationResults: Array<{
+      eserviceTemplate: EServiceTemplate;
+      eserviceTemplateVersionId: EServiceTemplateVersionId;
+    }>,
+    purposeTemplateId: PurposeTemplateId,
+    creationTimestamp: Date,
+    createdEvents: Awaited<ReturnType<typeof repository.createEvents>>
+  ): Array<WithMetadata<EServiceTemplateVersionPurposeTemplate>> {
+    return validationResults.map((validationResult) => ({
+      data: {
+        purposeTemplateId,
+        eserviceTemplateId: validationResult.eserviceTemplate.id,
+        eserviceTemplateVersionId: validationResult.eserviceTemplateVersionId,
+        createdAt: creationTimestamp,
+      },
+      metadata: {
+        version: createdEvents.latestNewVersions.get(purposeTemplateId) ?? 0,
+      },
+    }));
+  }
+
   return {
     async createPurposeTemplate(
       seed: purposeTemplateApi.PurposeTemplateSeed,
@@ -869,6 +969,8 @@ export function purposeTemplateServiceBuilder(
       }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<PurposeTemplate>> {
       logger.info(`Creating purpose template`);
+
+      validatePurposeTemplateFreeTextFields(seed);
 
       assertConsistentFreeOfCharge(
         seed.purposeIsFreeOfCharge,
@@ -1053,6 +1155,35 @@ export function purposeTemplateServiceBuilder(
         }
       );
     },
+    async getPurposeTemplateEServiceTemplates(
+      filters: GetPurposeTemplateEServiceTemplatesFilters,
+      { offset, limit }: { offset: number; limit: number },
+      {
+        authData,
+        logger,
+      }: WithLogger<AppContext<UIAuthData | M2MAuthData | M2MAdminAuthData>>
+    ): Promise<ListResult<EServiceTemplateVersionPurposeTemplate>> {
+      const { purposeTemplateId } = filters;
+
+      logger.info(
+        `Retrieving e-service templates linked to purpose template ${purposeTemplateId} with filters: ${JSON.stringify(
+          filters
+        )}`
+      );
+
+      applyVisibilityToPurposeTemplate(
+        await retrievePurposeTemplate(purposeTemplateId, readModelService),
+        authData
+      );
+
+      return await readModelService.getPurposeTemplateEServiceTemplates(
+        filters,
+        {
+          offset,
+          limit,
+        }
+      );
+    },
     async getPurposeTemplateEServiceDescriptor(
       purposeTemplateId: PurposeTemplateId,
       eserviceId: EServiceId,
@@ -1073,6 +1204,29 @@ export function purposeTemplateServiceBuilder(
       return await retrievePurposeTemplateEserviceDescriptor(
         purposeTemplateId,
         eserviceId,
+        readModelService
+      );
+    },
+    async getPurposeTemplateEServiceTemplate(
+      purposeTemplateId: PurposeTemplateId,
+      eserviceTemplateId: EServiceTemplateId,
+      {
+        authData,
+        logger,
+      }: WithLogger<AppContext<UIAuthData | M2MAuthData | M2MAdminAuthData>>
+    ): Promise<EServiceTemplateVersionPurposeTemplate> {
+      logger.info(
+        `Retrieving e-service template link with id ${eserviceTemplateId} for purpose template ${purposeTemplateId}`
+      );
+
+      applyVisibilityToPurposeTemplate(
+        await retrievePurposeTemplate(purposeTemplateId, readModelService),
+        authData
+      );
+
+      return await retrieveEServiceTemplateVersionPurposeTemplate(
+        purposeTemplateId,
+        eserviceTemplateId,
         readModelService
       );
     },
@@ -1148,6 +1302,164 @@ export function purposeTemplateServiceBuilder(
       const createdEvents = await repository.createEvents(createEvents);
 
       return linkOrUnlinkValidationResultsToEServiceDescriptorsPurposeTemplate(
+        validationResult.value,
+        purposeTemplateId,
+        creationTimestamp,
+        createdEvents
+      );
+    },
+    async linkEServiceTemplatesToPurposeTemplate(
+      purposeTemplateId: PurposeTemplateId,
+      eserviceTemplateIds: EServiceTemplateId[],
+      {
+        authData,
+        logger,
+        correlationId,
+      }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
+    ): Promise<Array<WithMetadata<EServiceTemplateVersionPurposeTemplate>>> {
+      const dedupedEServiceTemplateIds = Array.from(
+        new Set(eserviceTemplateIds)
+      );
+
+      logger.info(
+        `Linking e-service templates ${dedupedEServiceTemplateIds} to purpose template ${purposeTemplateId}`
+      );
+
+      assertEServiceTemplateIdsCountIsBelowThreshold(
+        dedupedEServiceTemplateIds.length
+      );
+
+      const purposeTemplate = await retrievePurposeTemplate(
+        purposeTemplateId,
+        readModelService
+      );
+
+      assertPurposeTemplateStateIsValid(purposeTemplate.data, [
+        purposeTemplateState.draft,
+        purposeTemplateState.published,
+      ]);
+
+      assertRequesterIsCreator(
+        purposeTemplateId,
+        purposeTemplate.data.creatorId,
+        authData
+      );
+
+      const validationResult = await validateEServiceTemplatesAssociations(
+        dedupedEServiceTemplateIds,
+        purposeTemplate.data,
+        readModelService
+      );
+
+      if (validationResult.type === "invalid") {
+        throw associationEServiceTemplatesForPurposeTemplateFailed(
+          validationResult.issues,
+          dedupedEServiceTemplateIds,
+          purposeTemplateId
+        );
+      }
+
+      const creationTimestamp = new Date();
+
+      const createEvents = validationResult.value.map((pair, index) => {
+        const link: EServiceTemplateVersionPurposeTemplate = {
+          purposeTemplateId,
+          eserviceTemplateId: pair.eserviceTemplate.id,
+          eserviceTemplateVersionId: pair.eserviceTemplateVersionId,
+          createdAt: creationTimestamp,
+        };
+        const version = purposeTemplate.metadata.version + index;
+        return toCreateEventPurposeTemplateEServiceTemplateLinked(
+          link,
+          purposeTemplate.data,
+          pair.eserviceTemplate,
+          correlationId,
+          version
+        );
+      });
+
+      const createdEvents = await repository.createEvents(createEvents);
+
+      return linkOrUnlinkValidationResultsToEServiceTemplateVersionPurposeTemplates(
+        validationResult.value,
+        purposeTemplateId,
+        creationTimestamp,
+        createdEvents
+      );
+    },
+    async unlinkEServiceTemplatesFromPurposeTemplate(
+      purposeTemplateId: PurposeTemplateId,
+      eserviceTemplateIds: EServiceTemplateId[],
+      {
+        authData,
+        logger,
+        correlationId,
+      }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
+    ): Promise<Array<WithMetadata<EServiceTemplateVersionPurposeTemplate>>> {
+      const dedupedEServiceTemplateIds = Array.from(
+        new Set(eserviceTemplateIds)
+      );
+
+      logger.info(
+        `Unlinking e-service templates ${dedupedEServiceTemplateIds} from purpose template ${purposeTemplateId}`
+      );
+
+      assertEServiceTemplateIdsCountIsBelowThreshold(
+        dedupedEServiceTemplateIds.length
+      );
+
+      const purposeTemplate = await retrievePurposeTemplate(
+        purposeTemplateId,
+        readModelService
+      );
+
+      assertPurposeTemplateStateIsValid(purposeTemplate.data, [
+        purposeTemplateState.draft,
+        purposeTemplateState.published,
+      ]);
+
+      assertRequesterIsCreator(
+        purposeTemplateId,
+        purposeTemplate.data.creatorId,
+        authData
+      );
+
+      const validationResult = await validateEServiceTemplatesDisassociations(
+        dedupedEServiceTemplateIds,
+        purposeTemplate.data,
+        readModelService
+      );
+
+      if (validationResult.type === "invalid") {
+        throw disassociationEServiceTemplatesFromPurposeTemplateFailed(
+          validationResult.issues,
+          dedupedEServiceTemplateIds,
+          purposeTemplateId
+        );
+      }
+
+      const creationTimestamp = new Date();
+
+      const createEvents = validationResult.value.map((pair, index) => {
+        const link: EServiceTemplateVersionPurposeTemplate = {
+          purposeTemplateId,
+          eserviceTemplateId: pair.eserviceTemplate.id,
+          eserviceTemplateVersionId: pair.eserviceTemplateVersionId,
+          createdAt: creationTimestamp,
+        };
+        const version = purposeTemplate.metadata.version + index;
+        return toCreateEventPurposeTemplateEServiceTemplateUnlinked(
+          link,
+          purposeTemplate.data,
+          pair.eserviceTemplate,
+          correlationId,
+          version
+        );
+      });
+
+      const createdEvents = await repository.createEvents(createEvents);
+
+      return linkOrUnlinkValidationResultsToEServiceTemplateVersionPurposeTemplates(
         validationResult.value,
         purposeTemplateId,
         creationTimestamp,
@@ -1256,14 +1568,139 @@ export function purposeTemplateServiceBuilder(
       ctx.logger.info(
         `Partially updating PurposeTemplate ${purposeTemplateId}`
       );
-      return await updateDraftPurposeTemplate(
+
+      const purposeTemplate = await retrievePurposeTemplate(
         purposeTemplateId,
-        { type: "patch", seed: purposeTemplateSeed },
-        readModelService,
-        fileManager,
-        repository,
-        ctx
+        readModelService
       );
+
+      assertRequesterIsCreator(
+        purposeTemplateId,
+        purposeTemplate.data.creatorId,
+        ctx.authData
+      );
+
+      const {
+        purposeTitle,
+        purposeDescription,
+        targetDescription,
+        ...operationalSeed
+      } = purposeTemplateSeed;
+
+      const seedIncludesOperationalFields = Object.values(operationalSeed).some(
+        (value) => value !== undefined
+      );
+
+      const isDraft = isPurposeTemplateDraft(purposeTemplate.data.state);
+
+      const updatedPurposeTemplate = await match({
+        isDraft,
+        seedIncludesOperationalFields,
+      })
+        .with({ isDraft: false, seedIncludesOperationalFields: true }, () => {
+          throw purposeTemplateNotInExpectedStates(
+            purposeTemplate.data.id,
+            purposeTemplate.data.state,
+            [purposeTemplateState.draft]
+          );
+        })
+        .with({ isDraft: true, seedIncludesOperationalFields: true }, () =>
+          prepareDraftPurposeTemplateUpdate(
+            purposeTemplate.data,
+            { type: "patch", seed: purposeTemplateSeed },
+            readModelService,
+            fileManager,
+            ctx.logger
+          )
+        )
+        .with(
+          { isDraft: true, seedIncludesOperationalFields: false },
+          { isDraft: false, seedIncludesOperationalFields: false },
+          async () => {
+            await validatePurposeTemplateMetadata(
+              purposeTemplate.data,
+              purposeTemplateSeed,
+              readModelService
+            );
+            return {
+              ...purposeTemplate.data,
+              purposeTitle: purposeTitle ?? purposeTemplate.data.purposeTitle,
+              purposeDescription:
+                purposeDescription ?? purposeTemplate.data.purposeDescription,
+              targetDescription:
+                targetDescription ?? purposeTemplate.data.targetDescription,
+              updatedAt: new Date(),
+            };
+          }
+        )
+        .exhaustive();
+
+      if (isDraft) {
+        const event = await repository.createEvent(
+          toCreateEventPurposeTemplateDraftUpdated(
+            updatedPurposeTemplate,
+            ctx.correlationId,
+            purposeTemplate.metadata.version
+          )
+        );
+        return {
+          data: updatedPurposeTemplate,
+          metadata: { version: event.newVersion },
+        };
+      }
+
+      const purposeTitleUpdatedTemplate: PurposeTemplate = {
+        ...purposeTemplate.data,
+        purposeTitle: updatedPurposeTemplate.purposeTitle,
+        updatedAt: updatedPurposeTemplate.updatedAt,
+      };
+      const purposeDescriptionUpdatedTemplate: PurposeTemplate = {
+        ...purposeTitleUpdatedTemplate,
+        purposeDescription: updatedPurposeTemplate.purposeDescription,
+      };
+
+      const events = [
+        ...(purposeTitle !== undefined
+          ? [
+              toCreateEventPurposeTemplatePurposeTitleUpdated(
+                purposeTitleUpdatedTemplate,
+                ctx.correlationId,
+                purposeTemplate.metadata.version
+              ),
+            ]
+          : []),
+        ...(purposeDescription !== undefined
+          ? [
+              toCreateEventPurposeTemplatePurposeDescriptionUpdated(
+                purposeDescriptionUpdatedTemplate,
+                ctx.correlationId,
+                purposeTemplate.metadata.version
+              ),
+            ]
+          : []),
+        ...(targetDescription !== undefined
+          ? [
+              toCreateEventPurposeTemplateTargetDescriptionUpdated(
+                updatedPurposeTemplate,
+                ctx.correlationId,
+                purposeTemplate.metadata.version
+              ),
+            ]
+          : []),
+      ].map((event, index) => ({
+        ...event,
+        version: purposeTemplate.metadata.version + index,
+      }));
+
+      const createdEvents = await repository.createEvents(events);
+      return {
+        data: updatedPurposeTemplate,
+        metadata: {
+          version:
+            createdEvents.latestNewVersions.get(purposeTemplateId) ??
+            purposeTemplate.metadata.version,
+        },
+      };
     },
     async getRiskAnalysisTemplateDocument(
       purposeTemplateId: PurposeTemplateId,

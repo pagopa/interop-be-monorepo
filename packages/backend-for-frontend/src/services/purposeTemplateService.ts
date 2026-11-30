@@ -4,11 +4,11 @@ import { randomUUID } from "crypto";
 import {
   bffApi,
   catalogApi,
+  eserviceTemplateApi,
   purposeTemplateApi,
   tenantApi,
 } from "pagopa-interop-api-clients";
 import {
-  assertFeatureFlagEnabled,
   FileManager,
   validateAndStorePDFDocument,
   WithLogger,
@@ -19,24 +19,48 @@ import {
   RiskAnalysisSingleAnswerId,
   RiskAnalysisTemplateAnswerAnnotationDocumentId,
 } from "pagopa-interop-models";
-import { TenantProcessClient } from "../clients/clientsProvider.js";
-import { BffAppContext } from "../utilities/context.js";
-import { config } from "../config/config.js";
+import { match } from "ts-pattern";
+
+import { toCompactDescriptor } from "../api/catalogApiConverter.js";
+import { toBffCompactEServiceTemplateVersion } from "../api/eserviceTemplateApiConverter.js";
 import {
   toBffCatalogPurposeTemplate,
   toBffCreatorPurposeTemplate,
-  toBffEServiceDescriptorPurposeTemplateWithCompactEServiceAndDescriptor,
   toBffPurposeTemplate,
   toBffPurposeTemplateWithCompactCreator,
+  toBffLinkableEService,
+  toBffLinkableEServiceTemplate,
   toCompactPurposeTemplateEService,
+  toCompactPurposeTemplateEServiceTemplate,
 } from "../api/purposeTemplateApiConverter.js";
-import { eserviceDescriptorNotFound, tenantNotFound } from "../model/errors.js";
-import { toCompactDescriptor } from "../api/catalogApiConverter.js";
+import { TenantProcessClient } from "../clients/clientsProvider.js";
+import { config } from "../config/config.js";
+import {
+  eserviceDescriptorNotFound,
+  eServiceNotFound,
+  eserviceTemplateNotFound,
+  eserviceTemplateVersionNotFound,
+  tenantNotFound,
+} from "../model/errors.js";
+import { BffAppContext } from "../utilities/context.js";
+
+const FETCH_ALL_PAGE = 50;
+
+type LinkableResourceRow =
+  | {
+      kind: "ESERVICE";
+      link: purposeTemplateApi.EServiceDescriptorPurposeTemplate;
+    }
+  | {
+      kind: "ESERVICE_TEMPLATE";
+      link: purposeTemplateApi.EServiceTemplateVersionPurposeTemplate;
+    };
 
 export function purposeTemplateServiceBuilder(
   purposeTemplateClient: purposeTemplateApi.PurposeTemplateProcessClient,
   tenantProcessClient: TenantProcessClient,
   catalogProcessClient: catalogApi.CatalogProcessClient,
+  eserviceTemplateProcessClient: eserviceTemplateApi.EServiceTemplateProcessClient,
   fileManager: FileManager
 ) {
   async function getTenantsFromPurposeTemplates(
@@ -57,12 +81,253 @@ export function purposeTemplateServiceBuilder(
     return new Map(tenants.map((t) => [t.id, t]));
   }
 
+  async function fetchAllConcreteLinks(
+    purposeTemplateId: string,
+    publisherIds: string[],
+    q: string | undefined,
+    headers: BffAppContext["headers"]
+  ): Promise<purposeTemplateApi.EServiceDescriptorPurposeTemplate[]> {
+    const acc: purposeTemplateApi.EServiceDescriptorPurposeTemplate[] = [];
+    // eslint-disable-next-line functional/no-let
+    let offset = 0;
+    while (true) {
+      const data = await purposeTemplateClient.getPurposeTemplateEServices({
+        params: { id: purposeTemplateId },
+        queries: {
+          producerIds: publisherIds,
+          eserviceName: q,
+          offset,
+          limit: FETCH_ALL_PAGE,
+        },
+        headers,
+      });
+      acc.push(...data.results);
+      if (
+        data.results.length < FETCH_ALL_PAGE ||
+        acc.length >= data.totalCount
+      ) {
+        break;
+      }
+      offset += FETCH_ALL_PAGE;
+    }
+    return acc;
+  }
+
+  async function fetchAllTemplateLinks(
+    purposeTemplateId: string,
+    publisherIds: string[],
+    q: string | undefined,
+    headers: BffAppContext["headers"]
+  ): Promise<purposeTemplateApi.EServiceTemplateVersionPurposeTemplate[]> {
+    const acc: purposeTemplateApi.EServiceTemplateVersionPurposeTemplate[] = [];
+    // eslint-disable-next-line functional/no-let
+    let offset = 0;
+    while (true) {
+      const data =
+        await purposeTemplateClient.getPurposeTemplateEServiceTemplates({
+          params: { id: purposeTemplateId },
+          queries: {
+            creatorIds: publisherIds,
+            eserviceTemplateName: q,
+            offset,
+            limit: FETCH_ALL_PAGE,
+          },
+          headers,
+        });
+      acc.push(...data.results);
+      if (
+        data.results.length < FETCH_ALL_PAGE ||
+        acc.length >= data.totalCount
+      ) {
+        break;
+      }
+      offset += FETCH_ALL_PAGE;
+    }
+    return acc;
+  }
+
+  async function fetchEServicesByIds(
+    eserviceIds: string[],
+    headers: BffAppContext["headers"]
+  ): Promise<catalogApi.EService[]> {
+    const uniqueIds = Array.from(new Set(eserviceIds));
+    const pages = Array.from(
+      { length: Math.ceil(uniqueIds.length / FETCH_ALL_PAGE) },
+      (_, index) =>
+        uniqueIds.slice(index * FETCH_ALL_PAGE, (index + 1) * FETCH_ALL_PAGE)
+    );
+
+    const results = await Promise.all(
+      pages.map(async (page) =>
+        page.length === 0
+          ? []
+          : (
+              await catalogProcessClient.getEServices({
+                headers,
+                queries: {
+                  eservicesIds: page,
+                  offset: 0,
+                  limit: page.length,
+                },
+              })
+            ).results
+      )
+    );
+
+    return results.flat();
+  }
+
+  async function enrichLinkableResourcePage(
+    page: LinkableResourceRow[],
+    headers: BffAppContext["headers"],
+    preloadedEServiceById: Map<string, catalogApi.EService> = new Map()
+  ): Promise<bffApi.LinkableResource[]> {
+    const eserviceIds = Array.from(
+      new Set(
+        page.flatMap((p) =>
+          p.kind === "ESERVICE" && !preloadedEServiceById.has(p.link.eserviceId)
+            ? [p.link.eserviceId]
+            : []
+        )
+      )
+    );
+    const eserviceTemplateIds = Array.from(
+      new Set(
+        page.flatMap((p) =>
+          p.kind === "ESERVICE_TEMPLATE" ? [p.link.eserviceTemplateId] : []
+        )
+      )
+    );
+
+    const [eservices, eserviceTemplates] = await Promise.all([
+      fetchEServicesByIds(eserviceIds, headers),
+      eserviceTemplateIds.length === 0
+        ? Promise.resolve([] as eserviceTemplateApi.EServiceTemplate[])
+        : eserviceTemplateProcessClient
+            .getEServiceTemplates({
+              headers,
+              queries: {
+                eserviceTemplatesIds: eserviceTemplateIds,
+                offset: 0,
+                limit: eserviceTemplateIds.length,
+              },
+            })
+            .then(({ results }) => results),
+    ]);
+
+    const eserviceById = new Map([
+      ...preloadedEServiceById,
+      ...eservices.map((e) => [e.id, e] as const),
+    ]);
+    const eserviceTemplateById = new Map(
+      eserviceTemplates.map((t) => [t.id, t])
+    );
+    const pageEServices = page.flatMap((p) =>
+      p.kind === "ESERVICE"
+        ? [eserviceById.get(p.link.eserviceId)].filter(
+            (e): e is catalogApi.EService => e !== undefined
+          )
+        : []
+    );
+
+    const tenantIds = Array.from(
+      new Set([
+        ...pageEServices.map((e) => e.producerId),
+        ...eserviceTemplates.map((t) => t.creatorId),
+      ])
+    );
+    const tenants = await Promise.all(
+      tenantIds.map((id) =>
+        tenantProcessClient.tenant.getTenant({ headers, params: { id } })
+      )
+    );
+    const tenantById = new Map(tenants.map((t) => [t.id, t]));
+
+    return page.map((entry) =>
+      match(entry)
+        .with({ kind: "ESERVICE" }, ({ link }) => {
+          const eservice = eserviceById.get(link.eserviceId);
+          if (!eservice) {
+            throw eServiceNotFound(link.eserviceId);
+          }
+          const descriptor = eservice.descriptors.find(
+            (d) => d.id === link.descriptorId
+          );
+          if (!descriptor) {
+            throw eserviceDescriptorNotFound(eservice.id, link.descriptorId);
+          }
+          const producer = tenantById.get(eservice.producerId);
+          if (!producer) {
+            throw tenantNotFound(eservice.producerId);
+          }
+          return toBffLinkableEService(
+            link,
+            toCompactPurposeTemplateEService(eservice, producer),
+            toCompactDescriptor(descriptor)
+          );
+        })
+        .with({ kind: "ESERVICE_TEMPLATE" }, ({ link }) => {
+          const eserviceTemplate = eserviceTemplateById.get(
+            link.eserviceTemplateId
+          );
+          if (!eserviceTemplate) {
+            throw eserviceTemplateNotFound(link.eserviceTemplateId);
+          }
+          const version = eserviceTemplate.versions.find(
+            (v) => v.id === link.eserviceTemplateVersionId
+          );
+          if (!version) {
+            throw eserviceTemplateVersionNotFound(
+              link.eserviceTemplateId,
+              link.eserviceTemplateVersionId
+            );
+          }
+          const creator = tenantById.get(eserviceTemplate.creatorId);
+          if (!creator) {
+            throw tenantNotFound(eserviceTemplate.creatorId);
+          }
+          return toBffLinkableEServiceTemplate(
+            link,
+            toCompactPurposeTemplateEServiceTemplate(eserviceTemplate, creator),
+            toBffCompactEServiceTemplateVersion(version)
+          );
+        })
+        .exhaustive()
+    );
+  }
+
+  async function filterDeliverConcreteLinks(
+    concreteLinks: purposeTemplateApi.EServiceDescriptorPurposeTemplate[],
+    headers: BffAppContext["headers"]
+  ): Promise<{
+    concreteLinks: purposeTemplateApi.EServiceDescriptorPurposeTemplate[];
+    eserviceById: Map<string, catalogApi.EService>;
+  }> {
+    const eservices = await fetchEServicesByIds(
+      concreteLinks.map((link) => link.eserviceId),
+      headers
+    );
+
+    const eserviceById = new Map(eservices.map((e) => [e.id, e] as const));
+    const deliverConcreteLinks = concreteLinks.filter((link) => {
+      const eservice = eserviceById.get(link.eserviceId);
+      return (
+        eservice === undefined ||
+        eservice.mode !== catalogApi.EServiceMode.Values.RECEIVE
+      );
+    });
+
+    return {
+      concreteLinks: deliverConcreteLinks,
+      eserviceById,
+    };
+  }
+
   return {
     async createPurposeTemplate(
       seed: bffApi.PurposeTemplateSeed,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<bffApi.CreatedResource> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
       logger.info(`Creating purpose template`);
       const result = await purposeTemplateClient.createPurposeTemplate(seed, {
         headers,
@@ -70,53 +335,82 @@ export function purposeTemplateServiceBuilder(
 
       return { id: result.id };
     },
-    async linkEServiceToPurposeTemplate(
+    async linkResourceToPurposeTemplate(
       purposeTemplateId: PurposeTemplateId,
-      eserviceId: string,
+      body: bffApi.LinkableResourceRequest,
       { logger, headers }: WithLogger<BffAppContext>
-    ): Promise<bffApi.EServiceDescriptorPurposeTemplate> {
-      logger.info(
-        `Linking e-service ${eserviceId} to purpose template ${purposeTemplateId}`
-      );
-
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
-      const result = await purposeTemplateClient.linkEServicesToPurposeTemplate(
-        {
-          eserviceIds: [eserviceId],
-        },
-        {
-          params: {
-            id: purposeTemplateId,
-          },
-          headers,
-        }
-      );
-
-      return result[0];
+    ): Promise<bffApi.LinkedResource> {
+      return await match(body)
+        .with(
+          { resourceKind: "ESERVICE" },
+          async ({ eserviceId }): Promise<bffApi.LinkedResource> => {
+            logger.info(
+              `Linking e-service ${eserviceId} to purpose template ${purposeTemplateId}`
+            );
+            const result =
+              await purposeTemplateClient.linkEServicesToPurposeTemplate(
+                { eserviceIds: [eserviceId] },
+                { params: { id: purposeTemplateId }, headers }
+              );
+            const link = result[0];
+            if (!link) {
+              throw new Error(
+                `Unexpected empty response from purpose-template-process while linking e-service ${eserviceId} to purpose template ${purposeTemplateId}`
+              );
+            }
+            return { resourceKind: "ESERVICE", ...link };
+          }
+        )
+        .with(
+          { resourceKind: "ESERVICE_TEMPLATE" },
+          async ({ eserviceTemplateId }): Promise<bffApi.LinkedResource> => {
+            logger.info(
+              `Linking e-service template ${eserviceTemplateId} to purpose template ${purposeTemplateId}`
+            );
+            const result =
+              await purposeTemplateClient.linkEServiceTemplatesToPurposeTemplate(
+                { eserviceTemplateIds: [eserviceTemplateId] },
+                { params: { id: purposeTemplateId }, headers }
+              );
+            const link = result[0];
+            if (!link) {
+              throw new Error(
+                `Unexpected empty response from purpose-template-process while linking e-service template ${eserviceTemplateId} to purpose template ${purposeTemplateId}`
+              );
+            }
+            return { resourceKind: "ESERVICE_TEMPLATE", ...link };
+          }
+        )
+        .exhaustive();
     },
-    async unlinkEServicesFromPurposeTemplate(
+    async unlinkResourceFromPurposeTemplate(
       purposeTemplateId: PurposeTemplateId,
-      eserviceId: string,
+      body: bffApi.LinkableResourceRequest,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<void> {
-      logger.info(
-        `Unlinking e-service ${eserviceId} from purpose template ${purposeTemplateId}`
-      );
-
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
-      await purposeTemplateClient.unlinkEServicesFromPurposeTemplate(
-        {
-          eserviceIds: [eserviceId],
-        },
-        {
-          params: {
-            id: purposeTemplateId,
-          },
-          headers,
-        }
-      );
+      await match(body)
+        .with({ resourceKind: "ESERVICE" }, async ({ eserviceId }) => {
+          logger.info(
+            `Unlinking e-service ${eserviceId} from purpose template ${purposeTemplateId}`
+          );
+          await purposeTemplateClient.unlinkEServicesFromPurposeTemplate(
+            { eserviceIds: [eserviceId] },
+            { params: { id: purposeTemplateId }, headers }
+          );
+        })
+        .with(
+          { resourceKind: "ESERVICE_TEMPLATE" },
+          async ({ eserviceTemplateId }) => {
+            logger.info(
+              `Unlinking e-service template ${eserviceTemplateId} from purpose template ${purposeTemplateId}`
+            );
+            await purposeTemplateClient.unlinkEServiceTemplatesFromPurposeTemplate(
+              { eserviceTemplateIds: [eserviceTemplateId] },
+              { params: { id: purposeTemplateId }, headers }
+            );
+          }
+        )
+        .exhaustive();
     },
     async getCreatorPurposeTemplates({
       purposeTitle,
@@ -133,8 +427,6 @@ export function purposeTemplateServiceBuilder(
       limit: number;
       ctx: WithLogger<BffAppContext>;
     }): Promise<bffApi.CreatorPurposeTemplates> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
       const { headers, authData, logger } = ctx;
 
       logger.info(
@@ -186,7 +478,6 @@ export function purposeTemplateServiceBuilder(
       limit: number;
       ctx: WithLogger<BffAppContext>;
     }): Promise<bffApi.CatalogPurposeTemplates> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
       const { headers, logger } = ctx;
 
       logger.info(
@@ -236,76 +527,59 @@ export function purposeTemplateServiceBuilder(
         },
       };
     },
-    async getPurposeTemplateEServiceDescriptors({
+    async getPurposeTemplateLinkableResources({
       purposeTemplateId,
-      producerIds,
-      eserviceName,
+      publisherIds,
+      q,
       offset,
       limit,
       ctx,
     }: {
       purposeTemplateId: string;
-      producerIds: string[];
-      eserviceName?: string;
+      publisherIds: string[];
+      q?: string;
       offset: number;
       limit: number;
       ctx: WithLogger<BffAppContext>;
-    }): Promise<bffApi.EServiceDescriptorsPurposeTemplate> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
+    }): Promise<bffApi.LinkableResources> {
       const { headers, logger } = ctx;
 
       logger.info(
-        `Retrieving e-service descriptors linked to purpose template ${purposeTemplateId} with eserviceName ${eserviceName}, producerIds ${producerIds.toString()}, offset ${offset}, limit ${limit}`
+        `Retrieving linkable resources (concrete + templates) for purpose template ${purposeTemplateId} with q ${q}, publisherIds ${publisherIds.toString()}, offset ${offset}, limit ${limit}`
       );
 
-      const purposeTemplateEServiceDescriptorsResponse =
-        await purposeTemplateClient.getPurposeTemplateEServices({
-          headers,
-          params: {
-            id: purposeTemplateId,
-          },
-          queries: {
-            producerIds,
-            eserviceName,
-            limit,
-            offset,
-          },
-        });
+      // Multi round-trip pagination is not snapshot-isolated: concurrent
+      // writes during the iteration may cause individual links to be skipped
+      // (a delete shifts subsequent items into offsets we already fetched)
+      // or missed (an insert lands past the loop's bound). Accepted at the
+      // target dimension (<200 links per purpose template, ~100ms total);
+      // subsequent client calls converge.
+      const [concreteLinks, templateLinks] = await Promise.all([
+        fetchAllConcreteLinks(purposeTemplateId, publisherIds, q, headers),
+        fetchAllTemplateLinks(purposeTemplateId, publisherIds, q, headers),
+      ]);
 
-      const producersById = new Map<string, tenantApi.Tenant>();
-      const results = await Promise.all(
-        purposeTemplateEServiceDescriptorsResponse.results.map(
-          async (eserviceDescriptor) => {
-            const { eserviceId, descriptorId } = eserviceDescriptor;
+      const { concreteLinks: deliverConcreteLinks, eserviceById } =
+        await filterDeliverConcreteLinks(concreteLinks, headers);
 
-            const eservice = await catalogProcessClient.getEServiceById({
-              headers,
-              params: { eServiceId: eserviceId },
-            });
+      const merged: LinkableResourceRow[] = [
+        ...deliverConcreteLinks.map(
+          (link): LinkableResourceRow => ({ kind: "ESERVICE", link })
+        ),
+        ...templateLinks.map(
+          (link): LinkableResourceRow => ({ kind: "ESERVICE_TEMPLATE", link })
+        ),
+      ];
 
-            const descriptor = eservice.descriptors.find(
-              (d) => d.id === descriptorId
-            );
-            if (!descriptor) {
-              throw eserviceDescriptorNotFound(eservice.id, descriptorId);
-            }
+      // eslint-disable-next-line functional/immutable-data
+      merged.sort((a, b) => b.link.createdAt.localeCompare(a.link.createdAt));
 
-            const producer =
-              producersById.get(eservice.producerId) ||
-              (await tenantProcessClient.tenant.getTenant({
-                headers,
-                params: { id: eservice.producerId },
-              }));
-            producersById.set(eservice.producerId, producer);
+      const pageLinks = merged.slice(offset, offset + limit);
 
-            return toBffEServiceDescriptorPurposeTemplateWithCompactEServiceAndDescriptor(
-              eserviceDescriptor,
-              toCompactPurposeTemplateEService(eservice, producer),
-              toCompactDescriptor(descriptor)
-            );
-          }
-        )
+      const results = await enrichLinkableResourcePage(
+        pageLinks,
+        headers,
+        eserviceById
       );
 
       return {
@@ -313,7 +587,7 @@ export function purposeTemplateServiceBuilder(
         pagination: {
           offset,
           limit,
-          totalCount: purposeTemplateEServiceDescriptorsResponse.totalCount,
+          totalCount: merged.length,
         },
       };
     },
@@ -328,8 +602,6 @@ export function purposeTemplateServiceBuilder(
       documentId: string;
       ctx: WithLogger<BffAppContext>;
     }): Promise<Buffer> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
       const { headers, logger } = ctx;
 
       logger.info(
@@ -356,8 +628,6 @@ export function purposeTemplateServiceBuilder(
       id: PurposeTemplateId,
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.PurposeTemplateWithCompactCreator> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
       logger.info(`Retrieving Purpose Template ${id}`);
 
       const result = await purposeTemplateClient.getPurposeTemplate({
@@ -395,8 +665,6 @@ export function purposeTemplateServiceBuilder(
       purposeTemplateId: PurposeTemplateId,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<void> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
       logger.info(`Publishing purpose template ${purposeTemplateId}`);
       await purposeTemplateClient.publishPurposeTemplate(undefined, {
         params: {
@@ -409,8 +677,6 @@ export function purposeTemplateServiceBuilder(
       purposeTemplateId: PurposeTemplateId,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<void> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
       logger.info(`Unsuspending purpose template ${purposeTemplateId}`);
       await purposeTemplateClient.unsuspendPurposeTemplate(undefined, {
         params: {
@@ -423,8 +689,6 @@ export function purposeTemplateServiceBuilder(
       purposeTemplateId: PurposeTemplateId,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<void> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
       logger.info(`Suspending purpose template ${purposeTemplateId}`);
       await purposeTemplateClient.suspendPurposeTemplate(undefined, {
         params: {
@@ -437,8 +701,6 @@ export function purposeTemplateServiceBuilder(
       purposeTemplateId: PurposeTemplateId,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<void> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
       logger.info(`Archiving purpose template ${purposeTemplateId}`);
       await purposeTemplateClient.archivePurposeTemplate(undefined, {
         params: {
@@ -447,13 +709,25 @@ export function purposeTemplateServiceBuilder(
         headers,
       });
     },
+    async patchUpdatePurposeTemplate(
+      id: PurposeTemplateId,
+      seed: bffApi.PatchUpdatePurposeTemplateSeed,
+      { logger, headers }: WithLogger<BffAppContext>
+    ): Promise<bffApi.PurposeTemplate> {
+      logger.info(`Partially updating purpose template ${id}`);
+      const updatedPurposeTemplate =
+        await purposeTemplateClient.patchUpdateDraftPurposeTemplateById(seed, {
+          headers,
+          params: { id },
+        });
+      return toBffPurposeTemplate(updatedPurposeTemplate);
+    },
     async updatePurposeTemplate(
       id: PurposeTemplateId,
       seed: bffApi.PurposeTemplateSeed,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<bffApi.PurposeTemplate> {
       logger.info(`Updating purpose template ${id}`);
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
       const updatedPurposeTemplate =
         await purposeTemplateClient.updatePurposeTemplate(seed, {
           headers,
@@ -471,7 +745,6 @@ export function purposeTemplateServiceBuilder(
       logger.info(
         `Adding annotation document to purpose template ${purposeTemplateId} and answer ${answerId}`
       );
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
 
       const documentId = randomUUID();
 
@@ -518,7 +791,6 @@ export function purposeTemplateServiceBuilder(
       logger.info(
         `Downloading risk analysis template document from purpose template ${purposeTemplateId}`
       );
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
 
       const unsignedDocument =
         await purposeTemplateClient.getRiskAnalysisTemplateDocument({
@@ -541,7 +813,6 @@ export function purposeTemplateServiceBuilder(
       logger.info(
         `Downloading signed risk analysis template document from purpose template ${purposeTemplateId}`
       );
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
 
       const signedDocument =
         await purposeTemplateClient.getRiskAnalysisTemplateSignedDocument({
@@ -565,7 +836,6 @@ export function purposeTemplateServiceBuilder(
       logger.info(
         `Creating risk analysis answer for purpose template ${purposeTemplateId}`
       );
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
       return await purposeTemplateClient.addRiskAnalysisAnswerForPurposeTemplate(
         seed,
         {
@@ -585,7 +855,6 @@ export function purposeTemplateServiceBuilder(
       logger.info(
         `Adding risk analysis answer annotation for purpose template ${purposeTemplateId}`
       );
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
       return await purposeTemplateClient.addRiskAnalysisAnswerAnnotationForPurposeTemplate(
         seed,
         {
@@ -601,8 +870,6 @@ export function purposeTemplateServiceBuilder(
       purposeTemplateId: PurposeTemplateId,
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<void> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
       logger.info(`Deleting purpose template ${purposeTemplateId}`);
 
       await purposeTemplateClient.deletePurposeTemplate(undefined, {
@@ -621,8 +888,6 @@ export function purposeTemplateServiceBuilder(
       answerId: PurposeTemplateId;
       ctx: WithLogger<BffAppContext>;
     }): Promise<void> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
       const { headers, logger } = ctx;
 
       logger.info(
@@ -651,8 +916,6 @@ export function purposeTemplateServiceBuilder(
       documentId: string;
       ctx: WithLogger<BffAppContext>;
     }): Promise<void> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
       const { headers, logger } = ctx;
 
       logger.info(
@@ -678,8 +941,6 @@ export function purposeTemplateServiceBuilder(
       body: bffApi.UpdateRiskAnalysisTemplateAnswerAnnotationDocumentSeed,
       ctx: WithLogger<BffAppContext>
     ): Promise<bffApi.RiskAnalysisTemplateAnswerAnnotationDocument> {
-      assertFeatureFlagEnabled(config, "featureFlagPurposeTemplate");
-
       const { headers, logger } = ctx;
 
       logger.info(

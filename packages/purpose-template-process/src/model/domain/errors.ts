@@ -1,7 +1,11 @@
-import { RiskAnalysisTemplateValidationIssue } from "pagopa-interop-commons";
+import {
+  RiskAnalysisTemplateValidationIssue,
+  purposeTemplateErrorCodes,
+} from "pagopa-interop-commons";
 import {
   ApiError,
   EServiceId,
+  EServiceTemplateId,
   makeApiProblemBuilder,
   PurposeTemplateId,
   PurposeTemplateState,
@@ -11,42 +15,12 @@ import {
   RiskAnalysisTemplateAnswerAnnotationDocumentId,
   TargetTenantKind,
 } from "pagopa-interop-models";
+
 import { PurposeTemplateValidationIssue } from "../../errors/purposeTemplateValidationErrors.js";
 
-const errorCodes = {
-  missingFreeOfChargeReason: "0001",
-  purposeTemplateTitleConflict: "0002",
-  purposeTemplateNotFound: "0003",
-  riskAnalysisTemplateValidationFailed: "0004",
-  ruleSetNotFoundError: "0005",
-  tenantNotAllowed: "0006",
-  purposeTemplateNotInExpectedStates: "0007",
-  purposeTemplateStateConflict: "0008",
-  purposeTemplateRiskAnalysisFormNotFound: "0009",
-  riskAnalysisTemplateAnswerNotFound: "0010",
-  riskAnalysisTemplateAnswerAnnotationNotFound: "0011",
-  riskAnalysisTemplateAnswerAnnotationDocumentNotFound: "0012",
-  associationEServicesForPurposeTemplateFailed: "0013",
-  associationBetweenEServiceAndPurposeTemplateAlreadyExists: "0014",
-  tooManyEServicesForPurposeTemplate: "0015",
-  disassociationEServicesFromPurposeTemplateFailed: "0016",
-  associationBetweenEServiceAndPurposeTemplateDoesNotExist: "0017",
-  conflictDocumentPrettyNameDuplicate: "0018",
-  annotationDocumentLimitExceeded: "0019",
-  conflictDuplicatedDocument: "0020",
-  hyperlinkDetectionError: "0021",
-  purposeTemplateNotInValidState: "0022",
-  invalidAssociatedEServiceForPublicationError: "0023",
-  purposeTemplateRiskAnalysisTemplateDocumentNotFound: "0024",
-  purposeTemplateRiskAnalysisTemplateSignedDocumentNotFound: "0025",
-  missingRiskAnalysisFormTemplate: "0026",
-  eServiceDescriptorPurposeTemplateNotFound: "0027",
-  invalidFreeOfChargeReason: "0028",
-};
+export type ErrorCodes = keyof typeof purposeTemplateErrorCodes;
 
-export type ErrorCodes = keyof typeof errorCodes;
-
-export const makeApiProblem = makeApiProblemBuilder(errorCodes);
+export const makeApiProblem = makeApiProblemBuilder(purposeTemplateErrorCodes);
 
 export function missingFreeOfChargeReason(): ApiError<ErrorCodes> {
   return new ApiError({
@@ -223,6 +197,67 @@ export function tooManyEServicesForPurposeTemplate(
   });
 }
 
+export function associationEServiceTemplatesForPurposeTemplateFailed(
+  reasons: PurposeTemplateValidationIssue[],
+  eserviceTemplateIds: EServiceTemplateId[],
+  purposeTemplateId: PurposeTemplateId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Association of e-service templates to purpose template failed. Reasons: ${reasons} EserviceTemplates: ${eserviceTemplateIds} Purpose template: ${purposeTemplateId}`,
+    code: "associationEServiceTemplatesForPurposeTemplateFailed",
+    title: "Association of e-service templates to purpose template failed",
+  });
+}
+
+export function associationBetweenEServiceTemplateAndPurposeTemplateAlreadyExists(
+  reasons: PurposeTemplateValidationIssue[],
+  eserviceTemplateIds: EServiceTemplateId[],
+  purposeTemplateId: PurposeTemplateId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Association between e-service templates and purpose template failed. Reasons: ${reasons} EserviceTemplates: ${eserviceTemplateIds} Purpose template: ${purposeTemplateId}`,
+    code: "associationBetweenEServiceTemplateAndPurposeTemplateAlreadyExists",
+    title:
+      "Association between e-service template and purpose template already exists",
+  });
+}
+
+export function tooManyEServiceTemplatesForPurposeTemplate(
+  actualCount: number,
+  maxCount: number
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Too many e-service templates provided. Maximum allowed: ${maxCount}, provided: ${actualCount}`,
+    code: "tooManyEServiceTemplatesForPurposeTemplate",
+    title: "Too Many E-Service Templates for Purpose Template",
+  });
+}
+
+export function disassociationEServiceTemplatesFromPurposeTemplateFailed(
+  reasons: PurposeTemplateValidationIssue[],
+  eserviceTemplateIds: EServiceTemplateId[],
+  purposeTemplateId: PurposeTemplateId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Disassociation of e-service templates from purpose template failed. Reasons: ${reasons} EserviceTemplates: ${eserviceTemplateIds} Purpose template: ${purposeTemplateId}`,
+    code: "disassociationEServiceTemplatesFromPurposeTemplateFailed",
+    title: "Disassociation of e-service templates from purpose template failed",
+  });
+}
+
+export function associationBetweenEServiceTemplateAndPurposeTemplateDoesNotExist(
+  reasons: PurposeTemplateValidationIssue[],
+  eserviceTemplateIds: EServiceTemplateId[],
+  purposeTemplateId: PurposeTemplateId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Association between e-service templates and purpose template does not exist. Reasons: ${reasons} EserviceTemplates: ${eserviceTemplateIds} Purpose template: ${purposeTemplateId}`,
+    code: "associationBetweenEServiceTemplateAndPurposeTemplateDoesNotExist",
+    title:
+      "Association between e-service template and purpose template does not exist",
+  });
+}
+
 export function disassociationEServicesFromPurposeTemplateFailed(
   reasons: PurposeTemplateValidationIssue[],
   eserviceIds: EServiceId[],
@@ -305,6 +340,17 @@ export function eServiceDescriptorPurposeTemplateNotFound(
     detail: `No e-service descriptor found for purpose template ${purposeTemplateId} and e-service id ${eServiceId}`,
     code: "eServiceDescriptorPurposeTemplateNotFound",
     title: "E-Service Descriptor Purpose Template not found",
+  });
+}
+
+export function eServiceTemplateVersionPurposeTemplateNotFound(
+  purposeTemplateId: PurposeTemplateId,
+  eserviceTemplateId: EServiceTemplateId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `No e-service template link found for purpose template ${purposeTemplateId} and e-service template id ${eserviceTemplateId}`,
+    code: "eServiceTemplateVersionPurposeTemplateNotFound",
+    title: "E-Service Template Version Purpose Template link not found",
   });
 }
 

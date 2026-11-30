@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable functional/no-let */
-import { describe, it, expect, vi, beforeEach } from "vitest";
 import { genericInternalError } from "pagopa-interop-models";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
 import { handlePurposeTemplateDocument } from "../../src/handlers/handlePurposeTemplateDocument.js";
 import { calculateSha256Base64 } from "../../src/utils/checksum.js";
 import {
@@ -107,8 +108,16 @@ describe("handlePurposeTemplateDocument", () => {
     ).not.toHaveBeenCalled();
   });
 
-  it("should not log info for irrelevant events", async () => {
-    const event = makePurposeTemplatePublishedEvent({ correlationId });
+  it.each([
+    "PurposeTemplatePublished",
+    "PurposeTemplatePurposeTitleUpdated",
+    "PurposeTemplatePurposeDescriptionUpdated",
+    "PurposeTemplateTargetDescriptionUpdated",
+  ] as const)("should ignore %s events", async (type) => {
+    const event = {
+      ...makePurposeTemplatePublishedEvent({ correlationId }),
+      type,
+    };
 
     await handlePurposeTemplateDocument(
       event,

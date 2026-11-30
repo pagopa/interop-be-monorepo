@@ -1,21 +1,22 @@
-import { describe, it, expect, vi } from "vitest";
+import {
+  eserviceTemplateApi,
+  m2mGatewayApiV3,
+} from "pagopa-interop-api-clients";
+import { AuthRole, authRole } from "pagopa-interop-commons";
 import {
   generateToken,
   getMockedApiEServiceTemplate,
   getMockDPoPProof,
 } from "pagopa-interop-commons-test";
-import { AuthRole, authRole } from "pagopa-interop-commons";
-import request from "supertest";
-import {
-  eserviceTemplateApi,
-  m2mGatewayApiV3,
-} from "pagopa-interop-api-clients";
 import { pollingMaxRetriesExceeded } from "pagopa-interop-models";
-import { api, mockEServiceTemplateService } from "../../vitest.api.setup.js";
-import { appBasePath } from "../../../src/config/appBasePath.js";
-import { missingMetadata } from "../../../src/model/errors.js";
-import { config } from "../../../src/config/config.js";
+import request from "supertest";
+import { describe, it, expect, vi } from "vitest";
+
 import { toM2MGatewayEServiceTemplate } from "../../../src/api/eserviceTemplateApiConverter.js";
+import { appBasePath } from "../../../src/config/appBasePath.js";
+import { config } from "../../../src/config/config.js";
+import { missingMetadata } from "../../../src/model/errors.js";
+import { api, mockEServiceTemplateService } from "../../vitest.api.setup.js";
 
 describe("PATCH /eserviceTemplates/:templateId/name router test", () => {
   const mockEServiceTemplate: eserviceTemplateApi.EServiceTemplate =
@@ -70,6 +71,42 @@ describe("PATCH /eserviceTemplates/:templateId/name router test", () => {
     const res = await makeRequest(token);
     expect(res.status).toBe(403);
   });
+
+  it.each([5, 45])("Should accept a name of %s characters", async (length) => {
+    mockEServiceTemplateService.updatePublishedEServiceTemplateName = vi
+      .fn()
+      .mockResolvedValue(mockM2MEServiceTemplate);
+    const seed = { name: "a".repeat(length) };
+    const res = await makeRequest(
+      generateToken(authRole.M2M_ADMIN_ROLE),
+      mockEServiceTemplate.id,
+      seed
+    );
+    expect(res.status).toBe(200);
+    expect(
+      mockEServiceTemplateService.updatePublishedEServiceTemplateName
+    ).toHaveBeenCalledExactlyOnceWith(
+      mockEServiceTemplate.id,
+      seed,
+      expect.any(Object)
+    );
+  });
+
+  it.each([4, 46, 60])(
+    "Should reject a name of %s characters",
+    async (length) => {
+      mockEServiceTemplateService.updatePublishedEServiceTemplateName = vi.fn();
+      const res = await makeRequest(
+        generateToken(authRole.M2M_ADMIN_ROLE),
+        mockEServiceTemplate.id,
+        { name: "a".repeat(length) }
+      );
+      expect(res.status).toBe(400);
+      expect(
+        mockEServiceTemplateService.updatePublishedEServiceTemplateName
+      ).not.toHaveBeenCalled();
+    }
+  );
 
   it("Should return 400 if passed an invalid eservice template id", async () => {
     const token = generateToken(authRole.M2M_ADMIN_ROLE);

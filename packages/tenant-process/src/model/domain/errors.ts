@@ -1,3 +1,4 @@
+import { tenantErrorCodes } from "pagopa-interop-commons";
 import {
   ApiError,
   AttributeId,
@@ -7,43 +8,9 @@ import {
   makeApiProblemBuilder,
 } from "pagopa-interop-models";
 
-const errorCodes = {
-  attributeNotFound: "0001",
-  invalidAttributeStructure: "0002",
-  tenantDuplicate: "0003",
-  tenantNotFound: "0004",
-  eServiceNotFound: "0005",
-  tenantNotFoundBySelfcareId: "0006",
-  selfcareIdConflict: "0007",
-  verifiedAttributeNotFoundInTenant: "0008",
-  expirationDateCannotBeInThePast: "009",
-  tenantNotFoundInVerifiers: "0010",
-  expirationDateNotFoundInVerifier: "0011",
-  tenantIsNotACertifier: "0012",
-  attributeDoesNotBelongToCertifier: "0013",
-  certifiedAttributeAlreadyAssigned: "0014",
-  attributeVerificationNotAllowed: "0015",
-  verifiedAttributeSelfVerificationNotAllowed: "0016",
-  mailNotFound: "0017",
-  mailAlreadyExists: "0018",
-  attributeAlreadyRevoked: "0019",
-  attributeRevocationNotAllowed: "0020",
-  verifiedAttributeSelfRevocationNotAllowed: "0021",
-  tenantIsAlreadyACertifier: "0022",
-  certifierWithExistingAttributes: "0023",
-  attributeNotFoundInTenant: "0024",
-  tenantNotFoundByExternalId: "0025",
-  notValidMailAddress: "0026",
-  agreementNotFound: "0027",
-  descriptorNotFoundInEservice: "0028",
-  delegationNotFound: "0029",
-  operationRestrictedToDelegate: "0030",
-  invalidTenantFeature: "0031",
-};
+export type ErrorCodes = keyof typeof tenantErrorCodes;
 
-export type ErrorCodes = keyof typeof errorCodes;
-
-export const makeApiProblem = makeApiProblemBuilder(errorCodes);
+export const makeApiProblem = makeApiProblemBuilder(tenantErrorCodes);
 
 export function verifiedAttributeSelfVerificationNotAllowed(): ApiError<ErrorCodes> {
   return new ApiError({
@@ -77,6 +44,17 @@ export function tenantNotFound(tenantId: TenantId): ApiError<ErrorCodes> {
   });
 }
 
+export function tenantNotAllowedForDelegation(
+  tenantId: TenantId,
+  origin: string
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Tenant ${tenantId} with external origin ${origin} is not allowed for delegation`,
+    code: "tenantNotAllowedForDelegation",
+    title: "Tenant not allowed for delegation",
+  });
+}
+
 export function tenantNotFoundByExternalId(
   origin: string,
   code: string
@@ -85,6 +63,16 @@ export function tenantNotFoundByExternalId(
     detail: `Tenant with externalId ${origin}/${code} not found`,
     code: "tenantNotFoundByExternalId",
     title: "Tenant not found by externalId",
+  });
+}
+export function tenantNotFoundByRemoteId(
+  origin: string,
+  remoteId: string
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Tenant with remoteId ${origin}/${remoteId} not found`,
+    code: "tenantNotFoundByRemoteId",
+    title: "Tenant not found by remoteId",
   });
 }
 
@@ -221,6 +209,17 @@ export function certifiedAttributeAlreadyAssigned(
   });
 }
 
+export function certifiedDiscreteAttributeAlreadyAssigned(
+  attributeId: AttributeId,
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Certified Discrete Attribute ${attributeId} already assigned to tenant ${tenantId}`,
+    code: "certifiedDiscreteAttributeAlreadyAssigned",
+    title: "Certified discrete attribute already assigned",
+  });
+}
+
 export function attributeAlreadyRevoked(
   tenantId: TenantId,
   revokerId: TenantId,
@@ -230,6 +229,17 @@ export function attributeAlreadyRevoked(
     detail: `Attribute ${attributeId} has been already revoked for ${tenantId} by ${revokerId}`,
     code: "attributeAlreadyRevoked",
     title: "Attribute is already revoked",
+  });
+}
+
+export function certifiedDiscreteAttributeRevoked(
+  tenantId: TenantId,
+  attributeId: AttributeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Certified Discrete Attribute ${attributeId} is revoked for tenant ${tenantId} and cannot be updated`,
+    code: "certifiedDiscreteAttributeRevoked",
+    title: "Certified discrete attribute revoked",
   });
 }
 export function mailNotFound(mailId: string): ApiError<ErrorCodes> {
@@ -331,5 +341,17 @@ export function invalidTenantFeature(): ApiError<ErrorCodes> {
     detail: "Tenant feature variant could not be determined",
     code: "invalidTenantFeature",
     title: "Invalid tenant feature",
+  });
+}
+
+export function tenantUpdateVersionMismatch(
+  tenantId: TenantId,
+  expectedVersion: number,
+  providedVersion: number
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Tenant ${tenantId} current version is ${expectedVersion}, but ${providedVersion} was provided`,
+    code: "tenantUpdateVersionMismatch",
+    title: "Tenant update version mismatch",
   });
 }

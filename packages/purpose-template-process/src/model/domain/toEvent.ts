@@ -4,8 +4,11 @@ import {
   dateToBigInt,
   EService,
   EServiceDescriptorPurposeTemplate,
+  EServiceTemplate,
+  EServiceTemplateVersionPurposeTemplate,
   PurposeTemplate,
   PurposeTemplateEventV2,
+  toEServiceTemplateV2,
   toEServiceV2,
   RiskAnalysisTemplateAnswerAnnotationDocumentId,
   toPurposeTemplateV2,
@@ -53,6 +56,53 @@ export function toCreateEventPurposeTemplateEServiceLinked(
   };
 }
 
+export function toCreateEventPurposeTemplateEServiceTemplateLinked(
+  link: EServiceTemplateVersionPurposeTemplate,
+  purposeTemplate: PurposeTemplate,
+  eserviceTemplate: EServiceTemplate,
+  correlationId: CorrelationId,
+  version: number
+): CreateEvent<PurposeTemplateEventV2> {
+  return {
+    streamId: link.purposeTemplateId,
+    version,
+    correlationId,
+    event: {
+      type: "PurposeTemplateEServiceTemplateLinked",
+      event_version: 2,
+      data: {
+        purposeTemplate: toPurposeTemplateV2(purposeTemplate),
+        eserviceTemplate: toEServiceTemplateV2(eserviceTemplate),
+        eserviceTemplateVersionId: link.eserviceTemplateVersionId,
+        createdAt: dateToBigInt(link.createdAt),
+      },
+    },
+  };
+}
+
+export function toCreateEventPurposeTemplateEServiceTemplateUnlinked(
+  link: EServiceTemplateVersionPurposeTemplate,
+  purposeTemplate: PurposeTemplate,
+  eserviceTemplate: EServiceTemplate,
+  correlationId: CorrelationId,
+  version: number
+): CreateEvent<PurposeTemplateEventV2> {
+  return {
+    streamId: link.purposeTemplateId,
+    version,
+    correlationId,
+    event: {
+      type: "PurposeTemplateEServiceTemplateUnlinked",
+      event_version: 2,
+      data: {
+        purposeTemplate: toPurposeTemplateV2(purposeTemplate),
+        eserviceTemplate: toEServiceTemplateV2(eserviceTemplate),
+        eserviceTemplateVersionId: link.eserviceTemplateVersionId,
+      },
+    },
+  };
+}
+
 export function toCreateEventPurposeTemplateEServiceUnlinked(
   eServiceDescriptorPurposeTemplate: EServiceDescriptorPurposeTemplate,
   purposeTemplate: PurposeTemplate,
@@ -87,6 +137,57 @@ export function toCreateEventPurposeTemplateDraftUpdated(
     correlationId,
     event: {
       type: "PurposeTemplateDraftUpdated",
+      event_version: 2,
+      data: { purposeTemplate: toPurposeTemplateV2(purposeTemplate) },
+    },
+  };
+}
+
+export function toCreateEventPurposeTemplatePurposeTitleUpdated(
+  purposeTemplate: PurposeTemplate,
+  correlationId: CorrelationId,
+  version: number
+): CreateEvent<PurposeTemplateEventV2> {
+  return {
+    streamId: purposeTemplate.id,
+    version,
+    correlationId,
+    event: {
+      type: "PurposeTemplatePurposeTitleUpdated",
+      event_version: 2,
+      data: { purposeTemplate: toPurposeTemplateV2(purposeTemplate) },
+    },
+  };
+}
+
+export function toCreateEventPurposeTemplatePurposeDescriptionUpdated(
+  purposeTemplate: PurposeTemplate,
+  correlationId: CorrelationId,
+  version: number
+): CreateEvent<PurposeTemplateEventV2> {
+  return {
+    streamId: purposeTemplate.id,
+    version,
+    correlationId,
+    event: {
+      type: "PurposeTemplatePurposeDescriptionUpdated",
+      event_version: 2,
+      data: { purposeTemplate: toPurposeTemplateV2(purposeTemplate) },
+    },
+  };
+}
+
+export function toCreateEventPurposeTemplateTargetDescriptionUpdated(
+  purposeTemplate: PurposeTemplate,
+  correlationId: CorrelationId,
+  version: number
+): CreateEvent<PurposeTemplateEventV2> {
+  return {
+    streamId: purposeTemplate.id,
+    version,
+    correlationId,
+    event: {
+      type: "PurposeTemplateTargetDescriptionUpdated",
       event_version: 2,
       data: { purposeTemplate: toPurposeTemplateV2(purposeTemplate) },
     },

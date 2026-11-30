@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
-import { match } from "ts-pattern";
 import { AuthorizationEventEnvelopeV2 } from "pagopa-interop-models";
+import { match } from "ts-pattern";
+
 import { QueueMessage } from "../../queue-manager/queueMessage.js";
 import { AuthorizationEventNotification } from "./authorizationEventNotification.js";
 const eventV2TypeMapper = (
@@ -18,8 +19,12 @@ const eventV2TypeMapper = (
     .with("ClientPurposeRemoved", () => "client-purpose-removed")
     .with(
       "ClientAdminRoleRevoked",
+      "ClientNameUpdated",
+      "ClientDescriptionUpdated",
       "ClientAdminRemoved",
       "ProducerKeychainAdded",
+      "ProducerKeychainNameUpdated",
+      "ProducerKeychainDescriptionUpdated",
       "ProducerKeychainDeleted",
       "ProducerKeychainKeyAdded",
       "ProducerKeychainKeyDeleted",

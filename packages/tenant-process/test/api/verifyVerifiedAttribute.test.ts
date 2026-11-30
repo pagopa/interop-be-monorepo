@@ -1,15 +1,15 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { describe, it, expect, vi } from "vitest";
-import request from "supertest";
-import { generateId, Tenant, TenantId } from "pagopa-interop-models";
+import { tenantApi } from "pagopa-interop-api-clients";
+import { AuthRole, authRole } from "pagopa-interop-commons";
 import {
   generateToken,
   getMockTenant,
   getMockWithMetadata,
 } from "pagopa-interop-commons-test";
-import { AuthRole, authRole } from "pagopa-interop-commons";
-import { tenantApi } from "pagopa-interop-api-clients";
-import { api, tenantService } from "../vitest.api.setup.js";
+import { generateId, Tenant, TenantId } from "pagopa-interop-models";
+import request from "supertest";
+import { describe, it, expect, vi } from "vitest";
+
 import { toApiTenant } from "../../src/model/domain/apiConverter.js";
 import {
   agreementNotFound,
@@ -20,12 +20,14 @@ import {
   tenantNotFound,
   verifiedAttributeSelfVerificationNotAllowed,
 } from "../../src/model/domain/errors.js";
+import { api, tenantService } from "../vitest.api.setup.js";
 
 describe("API POST /tenants/{tenantId}/attributes/verified test", () => {
   const tenant: Tenant = getMockTenant();
   const defaultBody: tenantApi.VerifiedTenantAttributeSeed = {
     id: generateId(),
     agreementId: generateId(),
+    delegationId: generateId(),
   };
 
   const apiResponse = tenantApi.Tenant.parse(toApiTenant(tenant));
@@ -59,6 +61,16 @@ describe("API POST /tenants/{tenantId}/attributes/verified test", () => {
       expect(res.body).toEqual(apiResponse);
       expect(res.headers["x-metadata-version"]).toBe(
         serviceResponse.metadata.version.toString()
+      );
+      expect(tenantService.verifyVerifiedAttribute).toHaveBeenLastCalledWith(
+        {
+          tenantId: tenant.id,
+          attributeId: defaultBody.id,
+          agreementId: defaultBody.agreementId,
+          delegationId: defaultBody.delegationId,
+          expirationDate: defaultBody.expirationDate,
+        },
+        expect.anything()
       );
     }
   );
@@ -106,6 +118,7 @@ describe("API POST /tenants/{tenantId}/attributes/verified test", () => {
     { body: { ...defaultBody, id: "invalid" } },
     { body: { ...defaultBody, agreementId: 1 } },
     { body: { ...defaultBody, agreementId: "invalid" } },
+    { body: { ...defaultBody, delegationId: "invalid" } },
     { body: { ...defaultBody, extraField: 1 } },
   ])(
     "Should return 400 if passed invalid data: %s",

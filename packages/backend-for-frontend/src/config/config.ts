@@ -1,12 +1,16 @@
+import { ClientAssertionValidationConfig } from "pagopa-interop-client-assertion-validation";
 import {
   APIEndpoint,
   ApplicationAuditProducerConfig,
   CommonHTTPServiceConfig,
   FeatureFlagAgreementApprovalPolicyUpdateConfig,
+  FeatureFlagAsyncExchangeConfig,
+  FeatureFlagAttributeCertifiedDiscreteConfig,
   FeatureFlagClientAssertionStrictClaimsValidationConfig,
-  FeatureFlagDpopClientAssertionDebuggerConfig,
   FeatureFlagDelegationConstraintSkipConfig,
-  FeatureFlagPurposeTemplateConfig,
+  FeatureFlagDpopClientAssertionDebuggerConfig,
+  FeatureFlagUseSignedDocumentConfig,
+  FeatureFlagNewOperatorsConfig,
   FileManagerConfig,
   RedisRateLimiterConfig,
   SelfCareClientConfig,
@@ -14,7 +18,8 @@ import {
   TokenGenerationConfig,
 } from "pagopa-interop-commons";
 import { z } from "zod";
-import { ClientAssertionValidationConfig } from "pagopa-interop-client-assertion-validation";
+
+import { TokenGenerationValidationConfig } from "./tokenGenerationValidationConfig.js";
 
 const TenantProcessServerConfig = z
   .object({
@@ -213,6 +218,19 @@ const AllowListConfig = z
   }));
 type AllowListConfig = z.infer<typeof AllowListConfig>;
 
+const UseCasesConfig = z
+  .object({
+    USE_CASES_CONTAINER: z.string(),
+    USE_CASES_PATH: z.string(),
+    USE_CASES_FILE_NAME: z.string(),
+  })
+  .transform((c) => ({
+    useCasesContainer: c.USE_CASES_CONTAINER,
+    useCasesPath: c.USE_CASES_PATH,
+    useCasesFileName: c.USE_CASES_FILE_NAME,
+  }));
+type UseCasesConfig = z.infer<typeof UseCasesConfig>;
+
 const ExportFileConfig = z
   .object({
     EXPORT_ESERVICE_CONTAINER: z.string(),
@@ -238,6 +256,17 @@ const ImportFileConfig = z
     presignedUrlPutDurationMinutes: c.PRESIGNED_URL_PUT_DURATION_MINUTES,
   }));
 type ImportFileConfig = z.infer<typeof ImportFileConfig>;
+
+const FileSizeLimitConfig = z
+  .object({
+    MAX_FILE_SIZE_BYTES: z.coerce.number().default(10 * 1024 * 1024),
+    MAX_INTERFACE_FILE_SIZE_BYTES: z.coerce.number().default(3 * 1024 * 1024),
+  })
+  .transform((c) => ({
+    maxFileSizeBytes: c.MAX_FILE_SIZE_BYTES,
+    maxInterfaceFileSizeBytes: c.MAX_INTERFACE_FILE_SIZE_BYTES,
+  }));
+type FileSizeLimitConfig = z.infer<typeof FileSizeLimitConfig>;
 
 const InterfaceVersion = z
   .object({
@@ -312,10 +341,12 @@ const BffProcessConfig = CommonHTTPServiceConfig.and(TenantProcessServerConfig)
   .and(SessionTokenGenerationConfig)
   .and(FileManagerConfig)
   .and(AllowListConfig)
+  .and(UseCasesConfig)
   .and(PrivacyNoticeConfig)
   .and(S3PrivacyNoticeConfig)
   .and(ExportFileConfig)
   .and(ImportFileConfig)
+  .and(FileSizeLimitConfig)
   .and(InterfaceVersion)
   .and(SelfcareProcessConfig)
   .and(NotificationConfigProcessServerConfig)
@@ -328,8 +359,12 @@ const BffProcessConfig = CommonHTTPServiceConfig.and(TenantProcessServerConfig)
   .and(FeatureFlagClientAssertionStrictClaimsValidationConfig)
   .and(FeatureFlagDpopClientAssertionDebuggerConfig)
   .and(FrontendBaseURLConfig)
-  .and(FeatureFlagPurposeTemplateConfig)
+  .and(FeatureFlagAsyncExchangeConfig)
+  .and(FeatureFlagUseSignedDocumentConfig)
+  .and(TokenGenerationValidationConfig)
   .and(FeatureFlagDelegationConstraintSkipConfig)
+  .and(FeatureFlagAttributeCertifiedDiscreteConfig)
+  .and(FeatureFlagNewOperatorsConfig)
   .and(
     z
       .object({

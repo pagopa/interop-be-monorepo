@@ -2,6 +2,7 @@
 import { constants } from "http2";
 import { ApiError, CommonErrorCodes } from "pagopa-interop-models";
 import { match } from "ts-pattern";
+
 import { ErrorCodes as LocalErrorCodes } from "../model/domain/errors.js";
 
 type ErrorCodes = LocalErrorCodes | CommonErrorCodes;
@@ -24,6 +25,7 @@ export const createConsumerClientErrorMapper = (
 ): number =>
   match(error.code)
     .with("duplicatedMembersInSeed", () => HTTP_STATUS_BAD_REQUEST)
+    .with("userNotFound", () => HTTP_STATUS_NOT_FOUND)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
 export const createApiClientErrorMapper = (
@@ -31,6 +33,7 @@ export const createApiClientErrorMapper = (
 ): number =>
   match(error.code)
     .with("duplicatedMembersInSeed", () => HTTP_STATUS_BAD_REQUEST)
+    .with("userNotFound", () => HTTP_STATUS_NOT_FOUND)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
 export const getClientsErrorMapper = (error: ApiError<ErrorCodes>): number =>
@@ -43,6 +46,20 @@ export const deleteClientErrorMapper = (error: ApiError<ErrorCodes>): number =>
   match(error.code)
     .with("clientNotFound", () => HTTP_STATUS_NOT_FOUND)
     .with("tenantNotAllowedOnClient", () => HTTP_STATUS_FORBIDDEN)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+export const updateClientErrorMapper = (error: ApiError<ErrorCodes>): number =>
+  match(error.code)
+    .with("clientNotFound", () => HTTP_STATUS_NOT_FOUND)
+    .with("tenantNotAllowedOnClient", () => HTTP_STATUS_FORBIDDEN)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+export const updateProducerKeychainErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("producerKeychainNotFound", () => HTTP_STATUS_NOT_FOUND)
+    .with("tenantNotAllowedOnProducerKeychain", () => HTTP_STATUS_FORBIDDEN)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
 export const removeClientUserErrorMapper = (
@@ -212,6 +229,7 @@ export const createProducerKeychainErrorMapper = (
 ): number =>
   match(error.code)
     .with("duplicatedMembersInSeed", () => HTTP_STATUS_BAD_REQUEST)
+    .with("userNotFound", () => HTTP_STATUS_NOT_FOUND)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
 export const getProducerKeychainsErrorMapper = (
@@ -246,12 +264,12 @@ export const addProducerKeychainUserErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
   match(error.code)
+    .with("userWithoutSecurityPrivileges", () => HTTP_STATUS_FORBIDDEN)
     .with(
+      "producerKeychainNotFound",
       "tenantNotAllowedOnProducerKeychain",
-      "userWithoutSecurityPrivileges",
-      () => HTTP_STATUS_FORBIDDEN
+      () => HTTP_STATUS_NOT_FOUND
     )
-    .with("producerKeychainNotFound", () => HTTP_STATUS_NOT_FOUND)
     .with("producerKeychainUserAlreadyAssigned", () => HTTP_STATUS_BAD_REQUEST)
     .with(
       "missingSelfcareId",
@@ -322,6 +340,7 @@ export const addProducerKeychainEServiceErrorMapper = (
     .with(
       "tenantNotAllowedOnProducerKeychain",
       "tenantNotAllowedOnEService",
+      "eserviceInArchivedState",
       () => HTTP_STATUS_FORBIDDEN
     )
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);

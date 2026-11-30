@@ -1,4 +1,7 @@
-import { RiskAnalysisValidationIssue } from "pagopa-interop-commons";
+import {
+  RiskAnalysisValidationIssue,
+  eserviceTemplateErrorCodes,
+} from "pagopa-interop-commons";
 import {
   ApiError,
   AttributeId,
@@ -9,42 +12,9 @@ import {
   TenantId,
 } from "pagopa-interop-models";
 
-const errorCodes = {
-  eserviceTemplateNotFound: "0001",
-  eserviceTemplateVersionNotFound: "0002",
-  notValidEServiceTemplateVersionState: "0003",
-  eserviceTemplateDuplicate: "0004",
-  eserviceTemplateWithoutPublishedVersion: "0005",
-  riskAnalysisNameDuplicate: "0006",
-  riskAnalysisValidationFailed: "0007",
-  eserviceTemplateNotInDraftState: "0010",
-  eserviceTemplateNotInReceiveMode: "0011",
-  inconsistentDailyCalls: "0012",
-  inconsistentAttributesSeedGroupsCount: "0013",
-  versionAttributeGroupSupersetMissingInAttributesSeed: "0014",
-  unchangedAttributes: "0015",
-  attributeNotFound: "0016",
-  originNotCompliant: "0017",
-  missingTemplateVersionInterface: "0018",
-  missingRiskAnalysis: "0019",
-  instanceNameConflict: "0020",
-  interfaceAlreadyExists: "0021",
-  documentPrettyNameDuplicate: "0022",
-  checksumDuplicate: "0023",
-  draftEServiceTemplateVersionAlreadyExists: "0024",
-  eserviceTemplateDocumentNotFound: "0025",
-  riskAnalysisNotFound: "0026",
-  attributeDuplicatedInGroup: "0027",
-  tenantNotFound: "0028",
-  missingPersonalDataFlag: "0029",
-  eserviceTemplatePersonalDataFlagCanOnlyBeSetOnce: "0030",
-  eServiceTemplateUpdateSameNameConflict: "0031",
-  eServiceTemplateUpdateSameDescriptionConflict: "0032",
-};
+export type ErrorCodes = keyof typeof eserviceTemplateErrorCodes;
 
-export type ErrorCodes = keyof typeof errorCodes;
-
-export const makeApiProblem = makeApiProblemBuilder(errorCodes);
+export const makeApiProblem = makeApiProblemBuilder(eserviceTemplateErrorCodes);
 
 export function eserviceTemplateNotFound(
   eserviceTemplateId: EServiceTemplateId
@@ -53,6 +23,14 @@ export function eserviceTemplateNotFound(
     detail: `EService Template ${eserviceTemplateId} not found`,
     code: "eserviceTemplateNotFound",
     title: "EService Template not found",
+  });
+}
+
+export function tenantKindNotFound(tenantId: TenantId): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Tenant kind not found for tenant ${tenantId}`,
+    code: "tenantKindNotFound",
+    title: "Tenant kind not found",
   });
 }
 
@@ -284,6 +262,17 @@ export function eserviceTemplateDocumentNotFound(
   });
 }
 
+export function interfaceDocumentNotUpdatable(
+  eserviceTemplateVersionId: EServiceTemplateVersionId,
+  documentId: string
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Document ${documentId} is the interface or the async exchange callback interface of version ${eserviceTemplateVersionId} and cannot be updated`,
+    code: "interfaceDocumentNotUpdatable",
+    title: "Interface document not updatable",
+  });
+}
+
 export function riskAnalysisNotFound(
   eserviceTemplateId: EServiceTemplateId,
   riskAnalysisId: string
@@ -351,5 +340,76 @@ export function eServiceTemplateUpdateSameDescriptionConflict(
     detail: `The description provided is the same as the current one for EService template ${eserviceTemplateId}`,
     code: "eServiceTemplateUpdateSameDescriptionConflict",
     title: "Same eService template description update conflict",
+  });
+}
+
+export function eserviceTemplateAsyncExchangeNotEnabled(
+  eserviceTemplateId: EServiceTemplateId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Async exchange is not enabled for EService Template ${eserviceTemplateId}`,
+    code: "eserviceTemplateAsyncExchangeNotEnabled",
+    title: "Async exchange not enabled",
+  });
+}
+
+export function asyncExchangeCallbackInterfaceAlreadyExists(
+  eserviceTemplateVersionId: EServiceTemplateVersionId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Async exchange callback interface already exists in version ${eserviceTemplateVersionId}`,
+    code: "asyncExchangeCallbackInterfaceAlreadyExists",
+    title: "Async exchange callback interface already exists",
+  });
+}
+
+export function missingAsyncExchangeProperties(
+  eserviceTemplateId: EServiceTemplateId,
+  eserviceTemplateVersionId: EServiceTemplateVersionId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Async exchange properties are missing for version ${eserviceTemplateVersionId} of EService Template ${eserviceTemplateId}`,
+    code: "missingAsyncExchangeProperties",
+    title: "Missing async exchange properties",
+  });
+}
+
+export function missingAsyncExchangeCallbackInterface(
+  eserviceTemplateId: EServiceTemplateId,
+  eserviceTemplateVersionId: EServiceTemplateVersionId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `EService Template ${eserviceTemplateId} version ${eserviceTemplateVersionId} can't be published because asyncExchangeCallbackInterface must be set when async exchange is enabled`,
+    code: "missingAsyncExchangeCallbackInterface",
+    title: "Async exchange callback interface must be set before publication",
+  });
+}
+
+export function asyncExchangeBulkNotAllowedForSoap(
+  eserviceTemplateId: EServiceTemplateId,
+  eserviceTemplateVersionId: EServiceTemplateVersionId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Async exchange bulk is not allowed for SOAP technology in version ${eserviceTemplateVersionId} of EService Template ${eserviceTemplateId}`,
+    code: "asyncExchangeBulkNotAllowedForSoap",
+    title: "Async exchange bulk not allowed for SOAP",
+  });
+}
+
+export function asyncExchangeReceiveTemplateNotAllowed(): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Async exchange cannot be enabled for EService templates in receive mode`,
+    code: "asyncExchangeReceiveTemplateNotAllowed",
+    title: "Async exchange receive template not allowed",
+  });
+}
+
+export function attributeDiscreteConfigNotAllowed(
+  attributeId: AttributeId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Discrete config is not allowed for non-certified attribute ${attributeId}`,
+    code: "attributeDiscreteConfigNotAllowed",
+    title: "Discrete config not allowed for non-certified attribute",
   });
 }

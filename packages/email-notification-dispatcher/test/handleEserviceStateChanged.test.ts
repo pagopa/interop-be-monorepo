@@ -1,5 +1,6 @@
 /* eslint-disable functional/immutable-data */
 /* eslint-disable sonarjs/no-identical-functions */
+import { authRole } from "pagopa-interop-commons";
 import {
   getMockAgreement,
   getMockContext,
@@ -8,12 +9,13 @@ import {
   getMockEService,
   getMockTenant,
 } from "pagopa-interop-commons-test";
-import { authRole } from "pagopa-interop-commons";
 import {
   Agreement,
+  AttributeId,
   agreementState,
   CorrelationId,
   Descriptor,
+  descriptorState,
   EService,
   EServiceId,
   generateId,
@@ -22,6 +24,7 @@ import {
   toEServiceV2,
 } from "pagopa-interop-models";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { handleEserviceStateChanged } from "../src/handlers/eservices/handleEserviceStateChanged.js";
 import {
   addOneAgreement,
@@ -114,6 +117,38 @@ describe("handleEserviceStateChanged", async () => {
     });
     expect(messages.length).toEqual(0);
   });
+
+  it.each([descriptorState.draft, descriptorState.waitingForApproval])(
+    "should skip document notifications for descriptor state %s",
+    async (state) => {
+      const hiddenDescriptor: Descriptor = {
+        ...descriptor,
+        state,
+      };
+      const hiddenEService: EService = {
+        ...eservice,
+        descriptors: [hiddenDescriptor],
+      };
+
+      const messages = await handleEserviceStateChanged({
+        payload: {
+          data: {
+            eservice: toEServiceV2(hiddenEService),
+            descriptorId: hiddenDescriptor.id,
+            documentId: hiddenDescriptor.docs[0].id,
+          },
+          event_version: 2,
+          type: "EServiceDescriptorDocumentAdded",
+        },
+        logger,
+        templateService,
+        readModelService,
+        correlationId: generateId<CorrelationId>(),
+      });
+
+      expect(messages).toHaveLength(0);
+    }
+  );
 
   it("should generate one message per user of the consumers of the eservice", async () => {
     const agreements: Agreement[] = consumerTenants.map((consumerTenant) => ({
@@ -284,6 +319,23 @@ describe("handleEserviceStateChanged", async () => {
         },
         event_version: 2,
         type: "EServiceDescriptorQuotasUpdated",
+      },
+      expected: {
+        entityId: `${eservice.id}/${eservice.descriptors[0].id}`,
+        title: `Modifiche alla versione di "${eservice.name}"`,
+        tokens: [producerTenant.name, descriptor.version, eservice.name],
+      },
+    },
+    {
+      payload: {
+        data: {
+          eservice: toEServiceV2(eservice),
+          descriptorId: eservice.descriptors[0].id,
+          attributeId: generateId<AttributeId>(),
+          dailyCallsPerConsumer: 10,
+        },
+        event_version: 2,
+        type: "EServiceDescriptorAttributeDailyCallsPerConsumerUpdated",
       },
       expected: {
         entityId: `${eservice.id}/${eservice.descriptors[0].id}`,

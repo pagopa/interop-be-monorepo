@@ -1,5 +1,6 @@
 import { ZodiosEndpointDefinitions } from "@zodios/core";
 import { ZodiosRouter } from "@zodios/express";
+import { authorizationApi } from "pagopa-interop-api-clients";
 import {
   ExpressContext,
   authRole,
@@ -17,8 +18,7 @@ import {
   emptyErrorMapper,
   unsafeBrandId,
 } from "pagopa-interop-models";
-import { authorizationApi } from "pagopa-interop-api-clients";
-import { AuthorizationService } from "../services/authorizationService.js";
+
 import {
   apiClientKindToClientKind,
   clientToApiClient,
@@ -30,9 +30,12 @@ import {
   producerKeychainToApiProducerKeychain,
 } from "../model/domain/apiConverter.js";
 import { makeApiProblem } from "../model/domain/errors.js";
+import { AuthorizationService } from "../services/authorizationService.js";
 import {
   addClientUserErrorMapper,
   deleteClientErrorMapper,
+  updateClientErrorMapper,
+  updateProducerKeychainErrorMapper,
   getClientsErrorMapper,
   createApiClientErrorMapper,
   createConsumerClientErrorMapper,
@@ -79,6 +82,8 @@ const authorizationRouter = (
     SUPPORT_ROLE,
     API_ROLE,
     INTERNAL_ROLE,
+    REVIEWER_ROLE,
+    VIEWER_ROLE,
   } = authRole;
 
   const authorizationClientRouter = ctx.router(authorizationApi.clientApi.api, {
@@ -264,6 +269,28 @@ const authorizationRouter = (
           );
       } catch (error) {
         const errorRes = makeApiProblem(error, getClientErrorMapper, ctx);
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .patch("/clients/:clientId", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+      try {
+        validateAuthorization(ctx, [ADMIN_ROLE, M2M_ADMIN_ROLE]);
+        const { data, metadata } = await authorizationService.updateClient(
+          {
+            clientId: unsafeBrandId(req.params.clientId),
+            seed: req.body,
+          },
+          ctx
+        );
+        setMetadataVersionHeader(res, metadata);
+        return res
+          .status(200)
+          .send(
+            authorizationApi.Client.parse(clientToApiClient(data, ctx.authData))
+          );
+      } catch (error) {
+        const errorRes = makeApiProblem(error, updateClientErrorMapper, ctx);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -645,6 +672,35 @@ const authorizationRouter = (
     }
   );
   authorizationProducerKeychainRouter
+    .patch("/producerKeychains/:producerKeychainId", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+      try {
+        validateAuthorization(ctx, [ADMIN_ROLE, M2M_ADMIN_ROLE]);
+        const { data, metadata } =
+          await authorizationService.updateProducerKeychain(
+            {
+              producerKeychainId: unsafeBrandId(req.params.producerKeychainId),
+              seed: req.body,
+            },
+            ctx
+          );
+        setMetadataVersionHeader(res, metadata);
+        return res
+          .status(200)
+          .send(
+            authorizationApi.FullProducerKeychain.parse(
+              producerKeychainToApiFullVisibilityProducerKeychain(data)
+            )
+          );
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          updateProducerKeychainErrorMapper,
+          ctx
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
     .post("/producerKeychains", async (req, res) => {
       const ctx = fromAppContext(req.ctx);
 
@@ -684,6 +740,7 @@ const authorizationRouter = (
       try {
         validateAuthorization(ctx, [
           ADMIN_ROLE,
+          API_ROLE,
           SECURITY_ROLE,
           M2M_ROLE,
           SUPPORT_ROLE,
@@ -721,6 +778,46 @@ const authorizationRouter = (
             totalCount: producerKeychains.totalCount,
           })
         );
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getProducerKeychainsErrorMapper,
+          ctx
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .get("/producerKeychains/eservices/:eserviceId/flags", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+
+      try {
+        validateAuthorization(ctx, [
+          ADMIN_ROLE,
+          SECURITY_ROLE,
+          API_ROLE,
+          M2M_ROLE,
+          SUPPORT_ROLE,
+          M2M_ADMIN_ROLE,
+          REVIEWER_ROLE,
+          VIEWER_ROLE,
+        ]);
+
+        const producerKeychainEServiceFlags =
+          await authorizationService.getProducerKeychainEServiceFlags(
+            {
+              eserviceId: unsafeBrandId<EServiceId>(req.params.eserviceId),
+              producerId: unsafeBrandId<TenantId>(req.query.producerId),
+            },
+            ctx
+          );
+
+        return res
+          .status(200)
+          .send(
+            authorizationApi.ProducerKeychainEServiceFlags.parse(
+              producerKeychainEServiceFlags
+            )
+          );
       } catch (error) {
         const errorRes = makeApiProblem(
           error,

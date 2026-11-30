@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ListResult, Purpose, generateId } from "pagopa-interop-models";
-import { generateToken, getMockPurpose } from "pagopa-interop-commons-test";
-import { AuthRole, authRole } from "pagopa-interop-commons";
-import request from "supertest";
 import { purposeApi } from "pagopa-interop-api-clients";
-import { api, purposeService } from "../vitest.api.setup.js";
+import { AuthRole, authRole } from "pagopa-interop-commons";
+import { generateToken, getMockPurpose } from "pagopa-interop-commons-test";
+import { ListResult, Purpose, generateId } from "pagopa-interop-models";
+import request from "supertest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
 import { purposeToApiPurpose } from "../../src/model/domain/apiConverter.js";
+import { api, purposeService } from "../vitest.api.setup.js";
 
 describe("API GET /purposes test", () => {
   const mockPurpose1: Purpose = {
@@ -40,9 +41,7 @@ describe("API GET /purposes test", () => {
   };
 
   const apiResponse = purposeApi.Purposes.parse({
-    results: purposes.results.map((purpose) =>
-      purposeToApiPurpose(purpose, false)
-    ),
+    results: purposes.results.map((purpose) => purposeToApiPurpose(purpose)),
     totalCount: purposes.totalCount,
   });
 
@@ -52,7 +51,9 @@ describe("API GET /purposes test", () => {
 
   const makeRequest = async (
     token: string,
-    query: typeof defaultQuery = defaultQuery
+    query: typeof defaultQuery & {
+      sortByRiskAnalysisAssignmentDateDescending?: boolean;
+    } = defaultQuery
   ) =>
     request(api)
       .get("/purposes")
@@ -67,6 +68,8 @@ describe("API GET /purposes test", () => {
     authRole.M2M_ROLE,
     authRole.M2M_ADMIN_ROLE,
     authRole.SUPPORT_ROLE,
+    authRole.REVIEWER_ROLE,
+    authRole.VIEWER_ROLE,
   ];
 
   it.each(authorizedRoles)(
@@ -87,6 +90,25 @@ describe("API GET /purposes test", () => {
     expect(res.status).toBe(403);
   });
 
+  it.each([undefined, false, true])(
+    "Should forward the risk analysis date sorting opt-in (%s)",
+    async (sortByRiskAnalysisAssignmentDateDescending) => {
+      const res = await makeRequest(generateToken(authRole.REVIEWER_ROLE), {
+        ...defaultQuery,
+        sortByRiskAnalysisAssignmentDateDescending,
+      });
+
+      expect(res.status).toBe(200);
+      expect(purposeService.getPurposes).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sortByRiskAnalysisAssignmentDateDescending,
+        }),
+        { offset: defaultQuery.offset, limit: defaultQuery.limit },
+        expect.anything()
+      );
+    }
+  );
+
   it.each([
     { query: {} },
     { query: { offset: 0 } },
@@ -102,6 +124,12 @@ describe("API GET /purposes test", () => {
     { query: { ...defaultQuery, clientId: `invalid,${generateId()}` } },
     { query: { ...defaultQuery, states: "ACTIVE,invalid" } },
     { query: { ...defaultQuery, excludeDraft: "invalid" } },
+    {
+      query: {
+        ...defaultQuery,
+        sortByRiskAnalysisAssignmentDateDescending: "invalid",
+      },
+    },
   ])("Should return 400 if passed invalid data: %s", async ({ query }) => {
     const token = generateToken(authRole.ADMIN_ROLE);
     const res = await makeRequest(token, query as typeof defaultQuery);

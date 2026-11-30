@@ -1,16 +1,17 @@
-import { describe, it, expect, vi } from "vitest";
 import { m2mEventApi } from "pagopa-interop-api-clients";
-import request from "supertest";
-import { generateToken } from "pagopa-interop-commons-test";
 import { AuthRole, authRole } from "pagopa-interop-commons";
+import { generateToken } from "pagopa-interop-commons-test";
 import {
   ClientM2MEventType,
   generateId,
   m2mEventVisibility,
 } from "pagopa-interop-models";
+import request from "supertest";
+import { describe, it, expect, vi } from "vitest";
+
 import { generateM2MEventId, getMockedClientM2MEvent } from "../mockUtils.js";
-import { api, m2mEventService } from "../vitest.api.setup.js";
 import { testToUpperSnakeCase } from "../utils.js";
+import { api, m2mEventService } from "../vitest.api.setup.js";
 
 describe("API /events/clients test", () => {
   const mockClientM2MEvents = ClientM2MEventType.options
@@ -58,6 +59,32 @@ describe("API /events/clients test", () => {
     authRole.M2M_ROLE,
     authRole.M2M_ADMIN_ROLE,
   ];
+
+  it.each([
+    ["ClientNameUpdated", "CLIENT_NAME_UPDATED"],
+    ["ClientDescriptionUpdated", "CLIENT_DESCRIPTION_UPDATED"],
+  ] as const)(
+    "should expose %s without opt-in",
+    async (eventType, apiEventType) => {
+      const event = getMockedClientM2MEvent({
+        eventType,
+        visibility: m2mEventVisibility.public,
+      });
+      m2mEventService.getClientM2MEvents = vi.fn().mockResolvedValue([event]);
+
+      const res = await makeRequest(generateToken(authRole.M2M_ROLE));
+
+      expect(res.status).toBe(200);
+      expect(res.body.events).toEqual([
+        {
+          id: event.id,
+          eventTimestamp: event.eventTimestamp.toJSON(),
+          eventType: apiEventType,
+          clientId: event.clientId,
+        },
+      ]);
+    }
+  );
 
   it.each(authorizedRoles)(
     "Should return 200 and perform service calls for user with role %s",

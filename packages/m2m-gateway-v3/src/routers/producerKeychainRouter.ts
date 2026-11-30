@@ -9,6 +9,7 @@ import {
   authRole,
 } from "pagopa-interop-commons";
 import { emptyErrorMapper, unsafeBrandId } from "pagopa-interop-models";
+
 import { makeApiProblem } from "../model/errors.js";
 import { ProducerKeychainService } from "../services/producerKeychainService.js";
 import { fromM2MGatewayAppContext } from "../utils/context.js";
@@ -91,6 +92,30 @@ const producerKeychainRouter = (
           emptyErrorMapper,
           ctx,
           `Error retrieving producer keychain with id ${req.params.keychainId}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .patch("/producerKeychains/:keychainId", async (req, res) => {
+      const ctx = fromM2MGatewayAppContext(req.ctx, req.headers);
+      try {
+        validateAuthorization(ctx, [M2M_ADMIN_ROLE]);
+
+        const producerKeychain =
+          await producerKeychainService.updateProducerKeychain(
+            unsafeBrandId(req.params.keychainId),
+            req.body,
+            ctx
+          );
+        return res
+          .status(200)
+          .send(m2mGatewayApiV3.ProducerKeychain.parse(producerKeychain));
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          emptyErrorMapper,
+          ctx,
+          `Error updating producer keychain with id ${req.params.keychainId}`
         );
         return res.status(errorRes.status).send(errorRes);
       }

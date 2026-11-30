@@ -17,6 +17,7 @@ import {
   EServiceTemplateId,
 } from "pagopa-interop-models";
 import { expect, describe, it } from "vitest";
+
 import {
   eServiceNotFound,
   eServiceNameDuplicateForProducer,
@@ -69,6 +70,35 @@ describe("updateTemplateInstanceName", () => {
 
     expect(writtenPayload).toEqual({
       eservice: toEServiceV2(updatedEService),
+      oldName: eservice.name,
+    });
+  });
+
+  it("should preserve a 12-character instance label when propagating a 45-character template name", async () => {
+    const instanceLabel = "b".repeat(12);
+    const eservice: EService = {
+      ...getMockEService(),
+      templateId: generateId<EServiceTemplateId>(),
+      instanceLabel,
+    };
+    await addOneEService(eservice);
+
+    const templateName = "a".repeat(45);
+    await catalogService.internalUpdateTemplateInstanceName(
+      eservice.id,
+      templateName,
+      getMockContext({ authData: getMockAuthData(eservice.producerId) })
+    );
+
+    const writtenEvent = await readLastEserviceEvent(eservice.id);
+    const writtenPayload = decodeProtobufPayload({
+      messageType: EServiceNameUpdatedByTemplateUpdateV2,
+      payload: writtenEvent.data,
+    });
+    const expectedName = `${templateName} - ${instanceLabel}`;
+    expect(expectedName).toHaveLength(60);
+    expect(writtenPayload).toEqual({
+      eservice: toEServiceV2({ ...eservice, name: expectedName }),
       oldName: eservice.name,
     });
   });

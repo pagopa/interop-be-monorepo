@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { ClientId, ClientM2MEventId, TenantId } from "../brandedIds.js";
+
 import { AuthorizationEvent } from "../authorization/authorizationEvents.js";
+import { ClientId, ClientM2MEventId, TenantId } from "../brandedIds.js";
 import {
   m2mEventVisibility,
   M2MEventVisibility,
@@ -9,6 +10,8 @@ import {
 export const ClientM2MEventType = z.enum([
   "ClientAdded",
   "ClientDeleted",
+  "ClientNameUpdated",
+  "ClientDescriptionUpdated",
   "ClientPurposeAdded",
   "ClientPurposeRemoved",
 ]);

@@ -1,11 +1,13 @@
 /* eslint-disable max-params */
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 /* eslint-disable functional/immutable-data */
-import { randomUUID } from "crypto";
 import AdmZip from "adm-zip";
+import { isAxiosError } from "axios";
+import { randomUUID } from "crypto";
 import {
   agreementApi,
   attributeRegistryApi,
+  authorizationApi,
   bffApi,
   catalogApi,
   delegationApi,
@@ -20,6 +22,9 @@ import {
   formatDateyyyyMMddTHHmmss,
   getAllFromPaginated,
   getRulesetExpiration,
+  isDefined,
+  removeDuplicates,
+  retry,
   verifyAndCreateDocument,
   verifyAndCreateImportedDocument,
 } from "pagopa-interop-commons";
@@ -28,14 +33,14 @@ import {
   EServiceDocumentId,
   EServiceId,
   EServiceTemplateId,
+  genericInternalError,
+  Problem,
   RiskAnalysisId,
   TenantId,
   unsafeBrandId,
 } from "pagopa-interop-models";
-import {
-  DelegationProcessClient,
-  TenantProcessClient,
-} from "../clients/clientsProvider.js";
+import { match } from "ts-pattern";
+
 import {
   apiTechnologyToTechnology,
   toBffCatalogApiDescriptorAttributes,
@@ -45,12 +50,25 @@ import {
   toBffCatalogApiEserviceRiskAnalysisSeed,
   toBffCatalogDescriptorEService,
   toBffEServiceTemplateInstance,
+  toBffCatalogQueryTemplateInstancesGroup,
   toCatalogCreateEServiceSeed,
+  toCompactCatalogEService,
   toCompactProducerDescriptor,
   enhanceEServiceToBffCatalogApiProducerDescriptorEService,
   enhanceEServiceRiskAnalysisArray,
 } from "../api/catalogApiConverter.js";
+import {
+  AuthorizationProcessClient,
+  DelegationProcessClient,
+  TenantProcessClient,
+} from "../clients/clientsProvider.js";
 import { BffProcessConfig, config } from "../config/config.js";
+import {
+  ASYNC_EXCHANGE_CALLBACK_INTERFACE_FOLDER,
+  CATALOG_EVENT_CONFLICT_CODE,
+  EVENT_CONFLICT_MAX_ATTEMPTS,
+  EVENT_CONFLICT_RETRY_DELAY_MS,
+} from "../config/constants.js";
 import {
   eserviceDescriptorNotFound,
   eserviceRiskNotFound,
@@ -60,6 +78,7 @@ import {
   tenantNotFound,
 } from "../model/errors.js";
 import {
+  getLastArchivingRequest,
   getLatestActiveDescriptor,
   getLatestTenantContactEmail,
 } from "../model/modelMappingUtils.js";
@@ -70,20 +89,34 @@ import {
   createDescriptorDocumentZipFile,
 } from "../utilities/fileUtils.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
-import { getLatestAgreementsOnDescriptor } from "./agreementService.js";
+import { getUseCases } from "../utilities/useCasesUtils.js";
+import {
+  getAllAgreements,
+  getLatestAgreementsOnDescriptor,
+} from "./agreementService.js";
 import { getAllBulkAttributes } from "./attributeService.js";
 import {
   getAllDelegations,
   getTenantsFromDelegation,
 } from "./delegationService.js";
+import { retrieveEServiceTemplate } from "./eserviceTemplateService.js";
 import {
   assertEServiceNotTemplateInstance,
   assertNotDelegatedEservice,
   assertRequesterCanActAsProducer,
   assertRequesterIsProducer,
+  isAgreementSubscribed,
   isInvalidDescriptor,
 } from "./validators.js";
-import { retrieveEServiceTemplate } from "./eserviceTemplateService.js";
+
+const featuredEServicesLimit = 12;
+
+const isCatalogEventConflict = (error: unknown): boolean =>
+  isAxiosError<Problem>(error) &&
+  error.response?.status === 409 &&
+  error.response.data.errors?.some(
+    ({ code }) => code === CATALOG_EVENT_CONFLICT_CODE
+  ) === true;
 
 const enhanceCatalogEservices = async (
   eservices: catalogApi.EService[],
@@ -153,6 +186,50 @@ const enhanceCatalogEservices = async (
   );
 };
 
+const getUseCasesEservices = async (
+  eserviceIds: EServiceId[],
+  catalogProcessClient: catalogApi.CatalogProcessClient,
+  agreementProcessClient: agreementApi.AgreementProcessClient,
+  tenantProcessClient: TenantProcessClient,
+  inAppNotificationManagerClient: inAppNotificationApi.InAppNotificationManagerClient,
+  ctx: WithLogger<BffAppContext>
+): Promise<{
+  eservices: bffApi.CatalogEService[];
+  subscribedEserviceIds: Set<string>;
+}> => {
+  if (eserviceIds.length === 0) {
+    return { eservices: [], subscribedEserviceIds: new Set() };
+  }
+
+  const [eservices, agreements] = await Promise.all([
+    getAllFromPaginated((offset, limit) =>
+      catalogProcessClient.getEServices({
+        headers: ctx.headers,
+        queries: { offset, limit, eservicesIds: eserviceIds },
+      })
+    ),
+    getAllAgreements(agreementProcessClient, ctx.headers, {
+      consumersIds: [ctx.authData.organizationId],
+      eservicesIds: eserviceIds,
+    }),
+  ]);
+
+  return {
+    eservices: await enhanceCatalogEservices(
+      eservices,
+      tenantProcessClient,
+      inAppNotificationManagerClient,
+      ctx,
+      ctx.authData.organizationId
+    ),
+    subscribedEserviceIds: new Set(
+      agreements
+        .filter((agreement) => isAgreementSubscribed(agreement))
+        .map((agreement) => agreement.eserviceId)
+    ),
+  };
+};
+
 const checkNewTemplateVersionAvailable = (
   eserviceTemplate: eserviceTemplateApi.EServiceTemplate,
   activeDescriptor: catalogApi.EServiceDescriptor
@@ -180,7 +257,7 @@ const enhanceProducerEService = (
   eserviceTemplates: eserviceTemplateApi.EServiceTemplate[],
   hasNotifications: boolean
 ): bffApi.ProducerEService => {
-  const activeDescriptor = getLatestActiveDescriptor(eservice);
+  const activeDescriptor = getLatestActiveDescriptor(eservice, true);
   const draftDescriptor = eservice.descriptors.find(isInvalidDescriptor);
 
   const isRequesterDelegateProducer = requesterId !== eservice.producerId;
@@ -300,11 +377,28 @@ const getAllEserviceConsumers = async (
     })
   );
 
+const getProducerKeychainFlagsByEService = async (
+  authorizationClient: AuthorizationProcessClient,
+  headers: Headers,
+  eServiceId: EServiceId,
+  producerId: TenantId
+): Promise<authorizationApi.ProducerKeychainEServiceFlags> =>
+  await authorizationClient.producerKeychain.getProducerKeychainEServiceFlags({
+    headers,
+    params: {
+      eserviceId: eServiceId,
+    },
+    queries: {
+      producerId,
+    },
+  });
+
 export function catalogServiceBuilder(
   catalogProcessClient: catalogApi.CatalogProcessClient,
   tenantProcessClient: TenantProcessClient,
   agreementProcessClient: agreementApi.AgreementProcessClient,
   attributeProcessClient: attributeRegistryApi.AttributeProcessClient,
+  authorizationClient: AuthorizationProcessClient,
   delegationProcessClient: DelegationProcessClient,
   eserviceTemplateProcessClient: eserviceTemplateApi.EServiceTemplateProcessClient,
   inAppNotificationManagerClient: inAppNotificationApi.InAppNotificationManagerClient,
@@ -355,6 +449,193 @@ export function catalogServiceBuilder(
       };
       return response;
     },
+    queryCatalog: async (
+      ctx: WithLogger<BffAppContext>,
+      filters: bffApi.CatalogFilterPayload
+    ): Promise<bffApi.CatalogQueryResults> => {
+      ctx.logger.info(
+        `Querying EServices catalog, offset = ${filters.offset}, limit = ${filters.limit}, groupByTemplate = ${filters.groupByTemplate}`
+      );
+      const requesterId = ctx.authData.organizationId;
+      const queryResponse: catalogApi.CatalogQueryResults =
+        await catalogProcessClient.queryEServices(filters, {
+          headers: ctx.headers,
+        });
+
+      const eservices = queryResponse.results.flatMap((result) =>
+        result.resultType === "eservice" ? [result] : []
+      );
+      const enhancedEServices = new Map(
+        (
+          await enhanceCatalogEservices(
+            eservices,
+            tenantProcessClient,
+            inAppNotificationManagerClient,
+            ctx,
+            requesterId
+          )
+        ).map((eservice) => [eservice.id, eservice])
+      );
+
+      const results = queryResponse.results.flatMap(
+        (result): bffApi.CatalogQueryResult[] =>
+          match(result)
+            .with({ resultType: "eservice" }, ({ id }) => {
+              const eservice = enhancedEServices.get(id);
+              return eservice
+                ? [{ ...eservice, resultType: "eservice" as const }]
+                : [];
+            })
+            .with({ resultType: "template" }, (group) => [
+              toBffCatalogQueryTemplateInstancesGroup(group),
+            ])
+            .exhaustive()
+      );
+
+      return {
+        results,
+        pagination: {
+          offset: filters.offset,
+          limit: filters.limit,
+          totalCount: queryResponse.totalCount,
+        },
+      };
+    },
+    getFeaturedCatalog: async (
+      ctx: WithLogger<BffAppContext>
+    ): Promise<bffApi.CatalogEService[]> => {
+      ctx.logger.info("Retrieving featured EServices catalog");
+      const requesterId = ctx.authData.organizationId;
+      const eservicesResponse: catalogApi.CatalogQueryResults =
+        await catalogProcessClient.queryEServices(
+          {
+            offset: 0,
+            limit: featuredEServicesLimit,
+            onlyActiveEservices: true,
+            availableForRequester: true,
+            subscribedByRequester: false,
+            sortBy: "CREATED_AT_DESC",
+            groupByTemplate: false,
+          },
+          { headers: ctx.headers }
+        );
+
+      const eservices = eservicesResponse.results.map((result) => {
+        if (result.resultType !== "eservice") {
+          throw genericInternalError(
+            "Unexpected template group in featured catalog"
+          );
+        }
+        return result;
+      });
+
+      return enhanceCatalogEservices(
+        eservices,
+        tenantProcessClient,
+        inAppNotificationManagerClient,
+        ctx,
+        requesterId
+      );
+    },
+    getCompactCatalogEServices: async (
+      ctx: WithLogger<BffAppContext>,
+      queries: catalogApi.GetEServicesQueryParams
+    ): Promise<bffApi.CompactCatalogEServices> => {
+      const {
+        offset,
+        limit,
+        states,
+        name,
+        mode,
+        agreementStates,
+        isConsumerDelegable,
+        personalData,
+      } = queries;
+      ctx.logger.info(
+        `Retrieving compact catalog EServices for name = ${name}, states = ${states}, agreementStates = ${agreementStates}, isConsumerDelegable = ${isConsumerDelegable}, mode = ${mode}, personalData = ${personalData}, offset = ${offset}, limit = ${limit}`
+      );
+
+      const eservicesResponse: catalogApi.EServices =
+        await catalogProcessClient.getEServices({
+          headers: ctx.headers,
+          queries,
+        });
+
+      const producersIds = new Set(
+        eservicesResponse.results.map((e) => e.producerId)
+      );
+      const producers = new Map(
+        await Promise.all(
+          Array.from(producersIds).map(
+            async (producerId): Promise<[string, tenantApi.Tenant]> => [
+              producerId,
+              await tenantProcessClient.tenant.getTenant({
+                headers: ctx.headers,
+                params: { id: producerId },
+              }),
+            ]
+          )
+        )
+      );
+
+      return {
+        results: eservicesResponse.results.map((eservice) => {
+          const producer = producers.get(eservice.producerId);
+          if (!producer) {
+            throw tenantNotFound(unsafeBrandId<TenantId>(eservice.producerId));
+          }
+          return toCompactCatalogEService(
+            eservice,
+            producer,
+            getLatestActiveDescriptor(eservice)
+          );
+        }),
+        pagination: {
+          offset,
+          limit,
+          totalCount: eservicesResponse.totalCount,
+        },
+      };
+    },
+    getCatalogUseCases: async (
+      ctx: WithLogger<BffAppContext>
+    ): Promise<bffApi.CatalogUseCase[]> => {
+      ctx.logger.info(`Retrieving catalog use cases, locale = ${ctx.locale}`);
+
+      const useCases = await getUseCases(
+        fileManager,
+        bffConfig,
+        ctx.locale,
+        ctx.logger
+      );
+      const { eservices, subscribedEserviceIds } = await getUseCasesEservices(
+        removeDuplicates(useCases.flatMap((useCase) => useCase.eserviceIds)),
+        catalogProcessClient,
+        agreementProcessClient,
+        tenantProcessClient,
+        inAppNotificationManagerClient,
+        ctx
+      );
+      const eservicesById = new Map(
+        eservices.map((eservice) => [eservice.id, eservice])
+      );
+
+      return useCases.map(({ eserviceIds, ...useCase }) => {
+        const useCaseEservices = removeDuplicates(eserviceIds)
+          .map((eserviceId) => eservicesById.get(eserviceId))
+          .filter(isDefined);
+
+        return {
+          ...useCase,
+          subscribedEservices: useCaseEservices.filter((eservice) =>
+            subscribedEserviceIds.has(eservice.id)
+          ),
+          unsubscribedEservices: useCaseEservices.filter(
+            (eservice) => !subscribedEserviceIds.has(eservice.id)
+          ),
+        };
+      });
+    },
     getProducerEServiceDescriptor: async (
       eserviceId: EServiceId,
       descriptorId: DescriptorId,
@@ -384,11 +665,22 @@ export function catalogServiceBuilder(
 
       const descriptorAttributeIds = getAttributeIds(descriptor);
 
-      const attributes = await getAllBulkAttributes(
-        attributeProcessClient,
-        headers,
-        descriptorAttributeIds
-      );
+      const [attributes, producerKeychainFlags] = await Promise.all([
+        getAllBulkAttributes(
+          attributeProcessClient,
+          headers,
+          descriptorAttributeIds
+        ),
+        getProducerKeychainFlagsByEService(
+          authorizationClient,
+          headers,
+          eserviceId,
+          requesterId
+        ),
+      ]);
+
+      const { hasProducerKeychain, hasProducerKeychainKeys } =
+        producerKeychainFlags;
 
       const descriptorAttributes = toBffCatalogApiDescriptorAttributes(
         attributes,
@@ -439,6 +731,14 @@ export function catalogServiceBuilder(
           })
         : undefined;
 
+      const producerDescriptorEService =
+        await enhanceEServiceToBffCatalogApiProducerDescriptorEService(
+          eservice,
+          producerTenant,
+          hasProducerKeychain,
+          hasProducerKeychainKeys
+        );
+
       return {
         id: descriptor.id,
         version: descriptor.version,
@@ -454,17 +754,16 @@ export function catalogServiceBuilder(
         dailyCallsTotal: descriptor.dailyCallsTotal,
         agreementApprovalPolicy: descriptor.agreementApprovalPolicy,
         attributes: descriptorAttributes,
-        eservice:
-          await enhanceEServiceToBffCatalogApiProducerDescriptorEService(
-            eservice,
-            producerTenant
-          ),
+        eservice: producerDescriptorEService,
         publishedAt: descriptor.publishedAt,
         deprecatedAt: descriptor.deprecatedAt,
         archivedAt: descriptor.archivedAt,
         suspendedAt: descriptor.suspendedAt,
         rejectionReasons: descriptor.rejectionReasons,
-        serverUrls: descriptor.serverUrls,
+        serverUrls: descriptor.serverUrls.map((url, index) => ({
+          url,
+          description: descriptor.serverUrlsDescriptions?.[index] || undefined,
+        })),
         templateRef: eserviceTemplate && {
           templateId: eserviceTemplate.id,
           templateName: eserviceTemplate.name,
@@ -480,6 +779,12 @@ export function catalogServiceBuilder(
             eserviceTemplateVersion?.dailyCallsPerConsumer,
           templateDailyCallsTotal: eserviceTemplateVersion?.dailyCallsTotal,
         },
+        asyncExchangeProperties: descriptor.asyncExchangeProperties,
+        asyncExchangeCallbackInterface:
+          descriptor.asyncExchangeCallbackInterface &&
+          toBffCatalogApiDescriptorDoc(
+            descriptor.asyncExchangeCallbackInterface
+          ),
         delegation:
           delegation !== undefined && delegate !== undefined
             ? {
@@ -498,6 +803,7 @@ export function catalogServiceBuilder(
                 },
               }
             : undefined,
+        archivingSchedule: descriptor.archivingSchedule,
       };
     },
     getProducerEServiceDetails: async (
@@ -517,13 +823,6 @@ export function catalogServiceBuilder(
           headers,
         });
 
-      const producer = await tenantProcessClient.tenant.getTenant({
-        headers,
-        params: {
-          id: eservice.producerId,
-        },
-      });
-
       await assertRequesterCanActAsProducer(
         delegationProcessClient,
         headers,
@@ -538,13 +837,18 @@ export function catalogServiceBuilder(
         technology: eservice.technology,
         mode: eservice.mode,
         riskAnalysis: await enhanceEServiceRiskAnalysisArray(
-          eservice.riskAnalysis,
-          producer.kind
+          eservice.riskAnalysis
         ),
         isSignalHubEnabled: eservice.isSignalHubEnabled,
         isConsumerDelegable: eservice.isConsumerDelegable,
         isClientAccessDelegable: eservice.isClientAccessDelegable,
         personalData: eservice.personalData,
+        asyncExchange: eservice.asyncExchange,
+        delegatedArchivingRequest: getLastArchivingRequest(
+          eservice,
+          eservice.descriptors
+        ),
+        latestActiveDescriptorId: getLatestActiveDescriptor(eservice)?.id,
       };
     },
     updateEServiceDescription: async (
@@ -652,6 +956,18 @@ export function catalogServiceBuilder(
       );
       return { id, descriptorId: descriptors[0].id };
     },
+    patchUpdateEServiceById: async (
+      eServiceId: EServiceId,
+      seed: bffApi.PatchUpdateEServiceSeed,
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<bffApi.CreatedResource> => {
+      logger.info(`Partially updating EService ${eServiceId}`);
+      const { id } = await catalogProcessClient.patchUpdateDraftEServiceById(
+        seed,
+        { headers, params: { eServiceId } }
+      );
+      return { id };
+    },
     updateEServiceById: async (
       eServiceId: EServiceId,
       updateEServiceSeed: bffApi.UpdateEServiceSeed,
@@ -707,6 +1023,19 @@ export function catalogServiceBuilder(
         },
       });
     },
+    scheduleArchiveEService: async (
+      eServiceId: EServiceId,
+      seed: bffApi.EServiceArchivingSeed,
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(`Scheduling archive for EService ${eServiceId}`);
+      await catalogProcessClient.scheduleEServiceArchiving(seed, {
+        headers,
+        params: {
+          eServiceId,
+        },
+      });
+    },
     createEServiceDocument: async (
       eServiceId: EServiceId,
       descriptorId: DescriptorId,
@@ -745,25 +1074,37 @@ export function catalogServiceBuilder(
           contentType,
           checksum
         ) => {
-          await catalogProcessClient.createEServiceDocument(
+          await retry(
+            () =>
+              catalogProcessClient.createEServiceDocument(
+                {
+                  documentId,
+                  prettyName,
+                  fileName,
+                  filePath,
+                  kind,
+                  contentType,
+                  checksum,
+                  serverUrls,
+                },
+                {
+                  headers: ctx.headers,
+                  params: {
+                    eServiceId: eService.id,
+                    descriptorId,
+                  },
+                }
+              ),
             {
-              documentId,
-              prettyName,
-              fileName,
-              filePath,
-              kind,
-              contentType,
-              checksum,
-              serverUrls,
-            },
-            {
-              headers: ctx.headers,
-              params: {
-                eServiceId: eService.id,
-                descriptorId,
-              },
+              retries: EVENT_CONFLICT_MAX_ATTEMPTS,
+              delay: EVENT_CONFLICT_RETRY_DELAY_MS,
+              shouldRetry: isCatalogEventConflict,
             }
           );
+        },
+        {
+          maxFileSizeBytes: config.maxFileSizeBytes,
+          maxInterfaceFileSizeBytes: config.maxInterfaceFileSizeBytes,
         },
         ctx.logger
       );
@@ -775,6 +1116,7 @@ export function catalogServiceBuilder(
       consumersIds: string[],
       delegated: boolean | undefined,
       personalData: bffApi.PersonalDataFilter | undefined,
+      states: bffApi.EServiceDescriptorState[] | undefined,
       offset: number,
       limit: number,
       ctx: WithLogger<BffAppContext>
@@ -795,6 +1137,7 @@ export function catalogServiceBuilder(
           consumersIds,
           delegated,
           personalData,
+          states,
           offset,
           limit,
         },
@@ -876,12 +1219,35 @@ export function catalogServiceBuilder(
       });
 
       const descriptor = retrieveEserviceDescriptor(eservice, descriptorId);
+
+      const eserviceTemplate = eservice.templateId
+        ? await eserviceTemplateProcessClient.getEServiceTemplateById({
+            headers,
+            params: {
+              templateId: eservice.templateId,
+            },
+          })
+        : undefined;
+
+      if (eserviceTemplate && !descriptor.templateVersionRef) {
+        throw genericInternalError(
+          `Missing templateVersionRef for descriptor ${descriptorId} of EService ${eserviceId} instantiated from template ${eserviceTemplate.id}`
+        );
+      }
+
       const attributeIds = getAttributeIds(descriptor);
-      const attributes = await getAllBulkAttributes(
-        attributeProcessClient,
-        headers,
-        attributeIds
-      );
+      const [attributes, producerKeychainFlags] = await Promise.all([
+        getAllBulkAttributes(attributeProcessClient, headers, attributeIds),
+        getProducerKeychainFlagsByEService(
+          authorizationClient,
+          headers,
+          eserviceId,
+          unsafeBrandId<TenantId>(eservice.producerId)
+        ),
+      ]);
+
+      const { hasProducerKeychain, hasProducerKeychainKeys } =
+        producerKeychainFlags;
 
       const descriptorAttributes = toBffCatalogApiDescriptorAttributes(
         attributes,
@@ -945,14 +1311,31 @@ export function catalogServiceBuilder(
           descriptor.interface &&
           toBffCatalogApiDescriptorDoc(descriptor.interface),
         docs: descriptor.docs.map(toBffCatalogApiDescriptorDoc),
+        asyncExchangeProperties: descriptor.asyncExchangeProperties,
+        asyncExchangeCallbackInterface:
+          descriptor.asyncExchangeCallbackInterface &&
+          toBffCatalogApiDescriptorDoc(
+            descriptor.asyncExchangeCallbackInterface
+          ),
         eservice: await toBffCatalogDescriptorEService(
           eservice,
           descriptor,
           producerTenant,
           agreements,
           requesterTenant,
-          consumerDelegators
+          consumerDelegators,
+          hasProducerKeychain,
+          hasProducerKeychainKeys
         ),
+        archivingSchedule: descriptor.archivingSchedule,
+        templateRef:
+          eserviceTemplate && descriptor.templateVersionRef
+            ? {
+                templateId: eserviceTemplate.id,
+                templateName: eserviceTemplate.name,
+                templateVersionId: descriptor.templateVersionRef.id,
+              }
+            : undefined,
       };
     },
     getEServiceConsumers: async (
@@ -1066,19 +1449,12 @@ export function catalogServiceBuilder(
           headers,
         });
 
-      const producer = await tenantProcessClient.tenant.getTenant({
-        headers,
-        params: {
-          id: eservice.producerId,
-        },
-      });
-
       const riskAnalysis = retrieveRiskAnalysis(eservice, riskAnalysisId);
 
       return toBffCatalogApiEserviceRiskAnalysis(
         riskAnalysis,
         getRulesetExpiration(
-          producer.kind,
+          riskAnalysis.riskAnalysisForm.tenantKind,
           riskAnalysis.riskAnalysisForm.version
         )?.toJSON()
       );
@@ -1179,6 +1555,7 @@ export function catalogServiceBuilder(
           agreementApprovalPolicy: previousDescriptor.agreementApprovalPolicy,
           attributes: previousDescriptor.attributes,
           docs: clonedDocuments,
+          asyncExchangeProperties: previousDescriptor.asyncExchangeProperties,
         },
         {
           headers,
@@ -1316,6 +1693,179 @@ export function catalogServiceBuilder(
         `Updating descriptor ${descriptorId} of EService ${eServiceId}`
       );
       return await catalogProcessClient.updateDescriptor(seed, {
+        headers,
+        params: {
+          eServiceId,
+          descriptorId,
+        },
+      });
+    },
+
+    scheduleArchiveEserviceDescriptor: async (
+      eServiceId: EServiceId,
+      descriptorId: DescriptorId,
+      seed: catalogApi.GracePeriodDaysSeed,
+      { logger, headers }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(
+        `Scheduling descriptor ${descriptorId} of EService ${eServiceId}`
+      );
+      await catalogProcessClient.scheduleEServiceDescriptorArchiving(seed, {
+        headers,
+        params: {
+          eServiceId,
+          descriptorId,
+        },
+      });
+    },
+
+    cancelEServiceDescriptorArchiving: async (
+      eServiceId: EServiceId,
+      descriptorId: DescriptorId,
+      { logger, headers }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(
+        `Schedule interruption for descriptor ${descriptorId} of EService ${eServiceId}`
+      );
+      await catalogProcessClient.cancelEServiceDescriptorArchiving(undefined, {
+        headers,
+        params: {
+          eServiceId,
+          descriptorId,
+        },
+      });
+    },
+
+    cancelEServiceArchiving: async (
+      eServiceId: EServiceId,
+      { logger, headers }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(`Canceling archiving for EService ${eServiceId}`);
+      await catalogProcessClient.cancelScheduleArchiveEservice(undefined, {
+        headers,
+        params: {
+          eServiceId,
+        },
+      });
+    },
+    approveDelegatedEServiceArchiving: async (
+      eServiceId: EServiceId,
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(
+        `Approving delegated archiving request for EService ${eServiceId}`
+      );
+      await catalogProcessClient.approveDelegatedEServiceArchiving(undefined, {
+        headers,
+        params: {
+          eServiceId,
+        },
+      });
+    },
+    rejectDelegatedEServiceArchiving: async (
+      eServiceId: EServiceId,
+      body: catalogApi.RejectDelegatedEServiceArchivingSeed,
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(
+        `Rejecting delegated archiving request for EService ${eServiceId}`
+      );
+      await catalogProcessClient.rejectDelegatedEServiceArchiving(body, {
+        headers,
+        params: {
+          eServiceId,
+        },
+      });
+    },
+    submitDelegatedEServiceArchiving: async (
+      eServiceId: EServiceId,
+      seed: catalogApi.EServiceArchivingSeed,
+      { logger, headers }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(`Submitting delegated archiving for EService ${eServiceId}`);
+      await catalogProcessClient.submitDelegatedEServiceArchiving(seed, {
+        headers,
+        params: {
+          eServiceId,
+        },
+      });
+    },
+    cancelDelegatedEServiceArchiving: async (
+      eServiceId: EServiceId,
+      { logger, headers }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(
+        `Canceling delegated archiving request for EService ${eServiceId}`
+      );
+      await catalogProcessClient.cancelDelegatedEServiceArchiving(undefined, {
+        headers,
+        params: {
+          eServiceId,
+        },
+      });
+    },
+    submitDelegatedDescriptorArchiving: async (
+      eServiceId: EServiceId,
+      descriptorId: DescriptorId,
+      seed: catalogApi.GracePeriodDaysSeed,
+      { logger, headers }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(
+        `Submitting delegated archiving for descriptor ${descriptorId} of EService ${eServiceId}`
+      );
+      await catalogProcessClient.submitDelegatedDescriptorArchiving(seed, {
+        headers,
+        params: {
+          eServiceId,
+          descriptorId,
+        },
+      });
+    },
+    cancelDelegatedDescriptorArchiving: async (
+      eServiceId: EServiceId,
+      descriptorId: DescriptorId,
+      { logger, headers }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(
+        `Canceling delegated archiving request for descriptor ${descriptorId} of EService ${eServiceId}`
+      );
+      await catalogProcessClient.cancelDelegatedDescriptorArchiving(undefined, {
+        headers,
+        params: {
+          eServiceId,
+          descriptorId,
+        },
+      });
+    },
+    approveDelegatedDescriptorArchiving: async (
+      eServiceId: EServiceId,
+      descriptorId: DescriptorId,
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(
+        `Approving delegated archiving request for descriptor ${descriptorId} of EService ${eServiceId}`
+      );
+      await catalogProcessClient.approveDelegatedDescriptorArchiving(
+        undefined,
+        {
+          headers,
+          params: {
+            eServiceId,
+            descriptorId,
+          },
+        }
+      );
+    },
+    rejectDelegatedDescriptorArchiving: async (
+      eServiceId: EServiceId,
+      descriptorId: DescriptorId,
+      body: catalogApi.RejectDelegatedDescriptorArchivingSeed,
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<void> => {
+      logger.info(
+        `Rejecting delegated archiving request for descriptor ${descriptorId} of EService ${eServiceId}`
+      );
+      await catalogProcessClient.rejectDelegatedDescriptorArchiving(body, {
         headers,
         params: {
           eServiceId,
@@ -1492,10 +2042,18 @@ export function catalogServiceBuilder(
 
       const zip = new AdmZip(Buffer.from(zipFile));
 
-      const rootFolderName = fileResource.filename.replace(".zip", "");
+      const entries = zip.getEntries();
+      const topLevelSegments = new Set(
+        entries.map((e) => e.entryName.split("/")[0])
+      );
+      const rootFolderPrefix =
+        topLevelSegments.size === 1 &&
+        entries.every((e) => e.entryName.includes("/"))
+          ? `${[...topLevelSegments][0]}/`
+          : "";
 
-      const entriesMap = zip.getEntries().reduce((map, entry) => {
-        map.set(entry.entryName.replace(rootFolderName + "/", ""), entry);
+      const entriesMap = entries.reduce((map, entry) => {
+        map.set(entry.entryName.replace(rootFolderPrefix, ""), entry);
         return map;
       }, new Map<string, AdmZip.IZipEntry>());
       entriesMap.delete("");
@@ -1521,6 +2079,8 @@ export function catalogServiceBuilder(
       }
 
       const descriptorInterface = importedEservice.descriptor.interface;
+      const asyncExchangeCallbackInterface =
+        importedEservice.descriptor.asyncExchangeCallbackInterface;
 
       if (
         descriptorInterface &&
@@ -1529,10 +2089,21 @@ export function catalogServiceBuilder(
         throw invalidZipStructure("Error reading interface");
       }
 
+      if (
+        asyncExchangeCallbackInterface &&
+        entriesMap.get(asyncExchangeCallbackInterface.path) === undefined
+      ) {
+        throw invalidZipStructure(
+          "Error reading async exchange callback interface"
+        );
+      }
+
       const allowedFiles = [
         "configuration.json",
         "documents/",
+        `${ASYNC_EXCHANGE_CALLBACK_INTERFACE_FOLDER}/`,
         importedEservice.descriptor.interface?.path,
+        importedEservice.descriptor.asyncExchangeCallbackInterface?.path,
         ...importedEservice.descriptor.docs.map((doc) => doc.path),
       ].filter(
         (path: string | undefined): path is string => path !== undefined
@@ -1554,6 +2125,7 @@ export function catalogServiceBuilder(
         description: importedEservice.description,
         technology: importedEservice.technology,
         mode: importedEservice.mode,
+        asyncExchange: importedEservice.asyncExchange,
         descriptor: {
           description: importedEservice.descriptor.description,
           audience: importedEservice.descriptor.audience,
@@ -1585,6 +2157,43 @@ export function catalogServiceBuilder(
         condition: (result) => result.descriptors.length > 0,
       });
 
+      if (importedEservice.descriptor.asyncExchangeProperties) {
+        await catalogProcessClient.updateDraftDescriptor(
+          {
+            description: importedEservice.descriptor.description,
+            audience: importedEservice.descriptor.audience,
+            voucherLifespan: importedEservice.descriptor.voucherLifespan,
+            dailyCallsPerConsumer:
+              importedEservice.descriptor.dailyCallsPerConsumer,
+            dailyCallsTotal: importedEservice.descriptor.dailyCallsTotal,
+            agreementApprovalPolicy:
+              importedEservice.descriptor.agreementApprovalPolicy,
+            attributes: {
+              certified: [],
+              declared: [],
+              verified: [],
+            },
+            asyncExchangeProperties:
+              importedEservice.descriptor.asyncExchangeProperties,
+          },
+          {
+            headers,
+            params: {
+              eServiceId: eservice.id,
+              descriptorId: eservice.descriptors[0].id,
+            },
+          }
+        );
+        await pollEServiceById({
+          condition: (result) =>
+            result.descriptors.some(
+              (descriptor) =>
+                descriptor.id === eservice.descriptors[0].id &&
+                descriptor.asyncExchangeProperties !== undefined
+            ),
+        });
+      }
+
       for (const riskAnalysis of importedEservice.riskAnalysis) {
         try {
           await catalogProcessClient.createRiskAnalysis(
@@ -1615,7 +2224,7 @@ export function catalogServiceBuilder(
         fileName: string,
         filePath: string,
         prettyName: string,
-        kind: "INTERFACE" | "DOCUMENT",
+        kind: "INTERFACE" | "DOCUMENT" | "ASYNC_EXCHANGE_CALLBACK_INTERFACE",
         serverUrls: string[],
         contentType: string,
         checksum: string
@@ -1652,6 +2261,10 @@ export function catalogServiceBuilder(
           createEserviceDocumentRequest,
           config.eserviceDocumentsContainer,
           config.eserviceDocumentsPath,
+          {
+            maxFileSizeBytes: config.maxFileSizeBytes,
+            maxInterfaceFileSizeBytes: config.maxInterfaceFileSizeBytes,
+          },
           context.logger
         );
       }
@@ -1661,6 +2274,33 @@ export function catalogServiceBuilder(
             (d) => d.id === descriptor.id && d.interface !== undefined
           ),
       });
+
+      if (asyncExchangeCallbackInterface) {
+        await verifyAndCreateImportedDocument(
+          fileManager,
+          unsafeBrandId(eservice.id),
+          apiTechnologyToTechnology(eservice.technology),
+          entriesMap,
+          asyncExchangeCallbackInterface,
+          "ASYNC_EXCHANGE_CALLBACK_INTERFACE",
+          createEserviceDocumentRequest,
+          config.eserviceDocumentsContainer,
+          config.eserviceDocumentsPath,
+          {
+            maxFileSizeBytes: config.maxFileSizeBytes,
+            maxInterfaceFileSizeBytes: config.maxInterfaceFileSizeBytes,
+          },
+          context.logger
+        );
+        await pollEServiceById({
+          condition: (result) =>
+            result.descriptors.some(
+              (d) =>
+                d.id === descriptor.id &&
+                d.asyncExchangeCallbackInterface !== undefined
+            ),
+        });
+      }
 
       for (const doc of importedEservice.descriptor.docs) {
         await verifyAndCreateImportedDocument(
@@ -1673,6 +2313,10 @@ export function catalogServiceBuilder(
           createEserviceDocumentRequest,
           config.eserviceDocumentsContainer,
           config.eserviceDocumentsPath,
+          {
+            maxFileSizeBytes: config.maxFileSizeBytes,
+            maxInterfaceFileSizeBytes: config.maxInterfaceFileSizeBytes,
+          },
           context.logger
         );
         await pollEServiceById({
@@ -2031,6 +2675,18 @@ export function catalogServiceBuilder(
           }
         );
       return { id: eservice.id };
+    },
+    getEserviceTemplateById: async (
+      templateId: EServiceTemplateId,
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<eserviceTemplateApi.EServiceTemplate> => {
+      logger.info(`Retrieving e-service template with id = ${templateId}`);
+      return await eserviceTemplateProcessClient.getEServiceTemplateById({
+        headers,
+        params: {
+          templateId,
+        },
+      });
     },
   };
 }

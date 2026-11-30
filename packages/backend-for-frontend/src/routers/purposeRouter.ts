@@ -1,7 +1,11 @@
 import { ZodiosEndpointDefinitions } from "@zodios/core";
 import { ZodiosRouter } from "@zodios/express";
+import { bffApi } from "pagopa-interop-api-clients";
 import {
+  authRole,
   ExpressContext,
+  setMetadataVersionHeader,
+  validateAuthorization,
   ZodiosContext,
   zodiosValidationErrorToApiProblem,
 } from "pagopa-interop-commons";
@@ -10,15 +14,16 @@ import {
   emptyErrorMapper,
   unsafeBrandId,
 } from "pagopa-interop-models";
-import { bffApi } from "pagopa-interop-api-clients";
-import { PurposeService } from "../services/purposeService.js";
+
 import { makeApiProblem } from "../model/errors.js";
+import { PurposeService } from "../services/purposeService.js";
+import { fromBffAppContext } from "../utilities/context.js";
 import {
+  getRiskAnalysisAssignmentsErrorMapper,
   getPurposesErrorMapper,
   reversePurposeUpdateErrorMapper,
   getPurposeErrorMapper,
 } from "../utilities/errorMappers.js";
-import { fromBffAppContext } from "../utilities/context.js";
 
 const purposeRouter = (
   ctx: ZodiosContext,
@@ -45,6 +50,25 @@ const purposeRouter = (
           emptyErrorMapper,
           ctx,
           `Error creating Purpose with eService ${req.body.eserviceId} and consumer ${req.body.consumerId}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .patch("/reverse/purposes/:purposeId", async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+      try {
+        const result = await purposeService.patchUpdateReversePurpose(
+          unsafeBrandId(req.params.purposeId),
+          req.body,
+          ctx
+        );
+        return res.status(200).send(bffApi.CreatedResource.parse(result));
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          emptyErrorMapper,
+          ctx,
+          `Error updating reverse Purpose ${req.params.purposeId}`
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -139,6 +163,33 @@ const purposeRouter = (
           getPurposesErrorMapper,
           ctx,
           `Error retrieving Purposes for name ${req.query.q}, EServices ${req.query.eservicesIds}, Producers ${req.query.producersIds} offset ${req.query.offset}, limit ${req.query.limit}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .get("/purposes/riskAnalysis/assignments", async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+
+      try {
+        validateAuthorization(ctx, [authRole.REVIEWER_ROLE]);
+
+        const result = await purposeService.getRiskAnalysisAssignments(
+          {
+            eservicesIds: req.query.eservicesIds,
+            signingStates: req.query.signingStates,
+          },
+          req.query.offset,
+          req.query.limit,
+          ctx
+        );
+
+        return res.status(200).send(bffApi.Purposes.parse(result));
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getRiskAnalysisAssignmentsErrorMapper,
+          ctx,
+          `Error retrieving risk analysis assignments for signingStates ${req.query.signingStates}, EServices ${req.query.eservicesIds}, offset ${req.query.offset}, limit ${req.query.limit}`
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -261,6 +312,111 @@ const purposeRouter = (
         }
       }
     )
+    .post("/purposes/:purposeId/riskAnalysis/assign", async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+
+      try {
+        await purposeService.assignRiskAnalysisReviewer(
+          unsafeBrandId(req.params.purposeId),
+          req.body,
+          ctx
+        );
+
+        return res.status(204).end();
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          emptyErrorMapper,
+          ctx,
+          `Error assigning risk analysis reviewer to purpose ${req.params.purposeId}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .post("/purposes/:purposeId/riskAnalysis/submit", async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+
+      try {
+        await purposeService.submitRiskAnalysis(
+          unsafeBrandId(req.params.purposeId),
+          req.body,
+          ctx
+        );
+
+        return res.status(204).send();
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          emptyErrorMapper,
+          ctx,
+          `Error submitting risk analysis for purpose ${req.params.purposeId}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .post("/purposes/:purposeId/riskAnalysis/sign", async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+
+      try {
+        await purposeService.signRiskAnalysis(
+          unsafeBrandId(req.params.purposeId),
+          req.body,
+          ctx
+        );
+
+        return res.status(204).end();
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          emptyErrorMapper,
+          ctx,
+          `Error signing risk analysis for purpose ${req.params.purposeId}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .post("/purposes/:purposeId/riskAnalysis/reject", async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+
+      try {
+        await purposeService.rejectRiskAnalysis(
+          unsafeBrandId(req.params.purposeId),
+          req.body,
+          ctx
+        );
+
+        return res.status(204).end();
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          emptyErrorMapper,
+          ctx,
+          `Error rejecting risk analysis for purpose ${req.params.purposeId}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .put("/purposes/:purposeId/riskAnalysis/form", async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+
+      try {
+        await purposeService.editRiskAnalysisForm(
+          unsafeBrandId(req.params.purposeId),
+          req.body,
+          ctx
+        );
+
+        return res.status(204).end();
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          emptyErrorMapper,
+          ctx,
+          `Error editing risk analysis form for purpose ${req.params.purposeId}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
     .post(
       "/purposes/:purposeId/versions/:versionId/archive",
       async (req, res) => {
@@ -365,6 +521,25 @@ const purposeRouter = (
         return res.status(errorRes.status).send(errorRes);
       }
     })
+    .patch("/purposes/:purposeId", async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+      try {
+        const result = await purposeService.patchUpdatePurpose(
+          unsafeBrandId(req.params.purposeId),
+          req.body,
+          ctx
+        );
+        return res.status(200).send(bffApi.CreatedResource.parse(result));
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          emptyErrorMapper,
+          ctx,
+          `Error updating Purpose ${req.params.purposeId}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
     .post("/purposes/:purposeId", async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);
 
@@ -413,12 +588,14 @@ const purposeRouter = (
       const ctx = fromBffAppContext(req.ctx, req.headers);
 
       try {
-        const result = await purposeService.getPurpose(
+        const { data: purpose, metadata } = await purposeService.getPurpose(
           unsafeBrandId(req.params.purposeId),
           ctx
         );
 
-        return res.status(200).send(bffApi.Purpose.parse(result));
+        setMetadataVersionHeader(res, metadata);
+
+        return res.status(200).send(bffApi.Purpose.parse(purpose));
       } catch (error) {
         const errorRes = makeApiProblem(
           error,

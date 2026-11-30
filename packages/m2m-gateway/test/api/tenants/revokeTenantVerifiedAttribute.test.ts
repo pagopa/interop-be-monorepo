@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { describe, it, expect, vi } from "vitest";
+import { AuthRole, authRole } from "pagopa-interop-commons";
 import {
   generateToken,
   getMockedApiVerifiedTenantAttribute,
@@ -8,36 +8,40 @@ import {
 import {
   AgreementId,
   AttributeId,
+  DelegationId,
   TenantId,
   generateId,
   pollingMaxRetriesExceeded,
 } from "pagopa-interop-models";
-import { AuthRole, authRole } from "pagopa-interop-commons";
 import request from "supertest";
-import { api, mockTenantService } from "../../vitest.api.setup.js";
+import { describe, it, expect, vi } from "vitest";
+
+import { toM2MGatewayApiTenantVerifiedAttribute } from "../../../src/api/tenantApiConverter.js";
 import { appBasePath } from "../../../src/config/appBasePath.js";
+import { config } from "../../../src/config/config.js";
 import {
   missingMetadata,
   tenantVerifiedAttributeNotFound,
 } from "../../../src/model/errors.js";
-import { toM2MGatewayApiTenantVerifiedAttribute } from "../../../src/api/tenantApiConverter.js";
-import { config } from "../../../src/config/config.js";
+import { api, mockTenantService } from "../../vitest.api.setup.js";
 
 describe("DELETE /tenants/:tenantId/verifiedAttributes/:attributeId router test", () => {
   const mockApiResponse = getMockedApiVerifiedTenantAttribute();
   const mockResponse = toM2MGatewayApiTenantVerifiedAttribute(mockApiResponse);
+  const mockDelegationId = generateId<DelegationId>();
 
   const makeRequest = async (
     token: string,
     tenantId: TenantId = generateId(),
     attributeId: AttributeId = generateId(),
-    agreementId: AgreementId = generateId()
+    agreementId: AgreementId = generateId(),
+    delegationId: DelegationId | undefined = mockDelegationId
   ) =>
     request(api)
       .delete(
         `${appBasePath}/tenants/${tenantId}/verifiedAttributes/${attributeId}`
       )
-      .query({ agreementId })
+      .query({ agreementId, delegationId })
       .set("Authorization", `Bearer ${token}`);
 
   const authorizedRoles: AuthRole[] = [authRole.M2M_ADMIN_ROLE];
@@ -53,6 +57,15 @@ describe("DELETE /tenants/:tenantId/verifiedAttributes/:attributeId router test"
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual(mockResponse);
+      expect(
+        mockTenantService.revokeTenantVerifiedAttribute
+      ).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(String),
+        expect.any(String),
+        mockDelegationId,
+        expect.anything()
+      );
     }
   );
 
@@ -93,6 +106,19 @@ describe("DELETE /tenants/:tenantId/verifiedAttributes/:attributeId router test"
         `${appBasePath}/tenants/${generateId()}/verifiedAttributes/${generateId()}`
       )
       .set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("Should return 400 if delegationId query param is invalid", async () => {
+    const token = generateToken(authRole.M2M_ADMIN_ROLE);
+    const res = await makeRequest(
+      token,
+      generateId<TenantId>(),
+      generateId<AttributeId>(),
+      generateId<AgreementId>(),
+      "invalid_id" as DelegationId
+    );
 
     expect(res.status).toBe(400);
   });

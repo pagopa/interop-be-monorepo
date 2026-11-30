@@ -1,16 +1,4 @@
 import {
-  Client,
-  EService,
-  Purpose,
-  PurposeTemplateId,
-  TenantId,
-  delegationKind,
-  delegationState,
-  generateId,
-  purposeVersionState,
-} from "pagopa-interop-models";
-import { beforeEach, describe, expect, it } from "vitest";
-import {
   getMockPurposeVersion,
   getMockPurpose,
   getMockDelegation,
@@ -20,6 +8,24 @@ import {
   sortPurpose,
   getMockClient,
 } from "pagopa-interop-commons-test";
+import {
+  Client,
+  EService,
+  Purpose,
+  PurposeTemplateId,
+  ReviewerWorkflow,
+  TenantId,
+  UserId,
+  delegationKind,
+  delegationState,
+  generateId,
+  riskAnalysisReviewMode,
+  riskAnalysisSigningState,
+  purposeVersionState,
+  unsafeBrandId,
+} from "pagopa-interop-models";
+import { beforeEach, describe, expect, it } from "vitest";
+
 import {
   addOneClient,
   addOneDelegation,
@@ -510,6 +516,419 @@ describe("getPurposes", async () => {
     ]);
   });
 
+  it("should get purposes with filters: signingStates", async () => {
+    const reviewerId: UserId = generateId();
+    const assignedWorkflow: ReviewerWorkflow = {
+      reviewers: [
+        { id: unsafeBrandId(reviewerId), sentToReviewerAt: new Date() },
+      ],
+      signingState: riskAnalysisSigningState.assigned,
+    };
+    const submittedWorkflow: ReviewerWorkflow = {
+      reviewers: [
+        { id: unsafeBrandId(reviewerId), sentToReviewerAt: new Date() },
+      ],
+      signingState: riskAnalysisSigningState.submitted,
+    };
+
+    const assignedPurpose: Purpose = {
+      ...getMockPurpose(),
+      title: "purpose assigned review",
+      consumerId: consumerId1,
+      eserviceId: mockEService1ByTenant1.id,
+      versions: [getMockPurposeVersion(purposeVersionState.suspended)],
+      riskAnalysisReviewMode: riskAnalysisReviewMode.adminWritesReviewerSigns,
+      reviewerWorkflow: assignedWorkflow,
+    };
+
+    const submittedPurpose: Purpose = {
+      ...getMockPurpose(),
+      title: "purpose submitted review",
+      consumerId: consumerId1,
+      eserviceId: mockEService1ByTenant1.id,
+      versions: [getMockPurposeVersion(purposeVersionState.suspended)],
+      riskAnalysisReviewMode: riskAnalysisReviewMode.adminWritesReviewerSigns,
+      reviewerWorkflow: submittedWorkflow,
+    };
+
+    await addOnePurpose(assignedPurpose);
+    await addOnePurpose(submittedPurpose);
+
+    const assignedResult = await purposeService.getPurposes(
+      {
+        eservicesIds: [],
+        consumersIds: [],
+        producersIds: [],
+        clientId: undefined,
+        states: [],
+        excludeDraft: undefined,
+        reviewerId,
+        signingStates: [riskAnalysisSigningState.assigned],
+      },
+      { offset: 0, limit: 50 },
+      getMockContext({ authData: getMockAuthData(producerId1, reviewerId) })
+    );
+
+    expectSinglePageListResult(assignedResult, [assignedPurpose]);
+
+    const submittedResult = await purposeService.getPurposes(
+      {
+        eservicesIds: [],
+        consumersIds: [],
+        producersIds: [],
+        clientId: undefined,
+        states: [],
+        excludeDraft: undefined,
+        reviewerId,
+        signingStates: [riskAnalysisSigningState.submitted],
+      },
+      { offset: 0, limit: 50 },
+      getMockContext({ authData: getMockAuthData(producerId1, reviewerId) })
+    );
+
+    expectSinglePageListResult(submittedResult, [submittedPurpose]);
+  });
+
+  it.each([
+    {
+      name: "assigned purposes by assignment date",
+      signingStates: [riskAnalysisSigningState.assigned],
+      filterByReviewer: true,
+      sortByDate: true,
+      orderByDate: true,
+    },
+    {
+      name: "submitted purposes by assignment date",
+      signingStates: [riskAnalysisSigningState.submitted],
+      filterByReviewer: true,
+      sortByDate: true,
+      orderByDate: true,
+    },
+    {
+      name: "pending purposes by assignment date",
+      signingStates: [
+        riskAnalysisSigningState.assigned,
+        riskAnalysisSigningState.submitted,
+      ],
+      filterByReviewer: true,
+      sortByDate: true,
+      orderByDate: true,
+    },
+    {
+      name: "signed purposes by signature date",
+      signingStates: [riskAnalysisSigningState.signed],
+      filterByReviewer: true,
+      sortByDate: true,
+      orderByDate: true,
+    },
+    {
+      name: "rejected purposes by rejection date",
+      signingStates: [riskAnalysisSigningState.rejected],
+      filterByReviewer: true,
+      sortByDate: true,
+      orderByDate: true,
+    },
+    {
+      name: "completed purposes by signature/rejection date",
+      signingStates: [
+        riskAnalysisSigningState.signed,
+        riskAnalysisSigningState.rejected,
+      ],
+      filterByReviewer: true,
+      sortByDate: true,
+      orderByDate: true,
+    },
+    {
+      name: "mixed pending/completed purposes alphabetically",
+      signingStates: [
+        riskAnalysisSigningState.assigned,
+        riskAnalysisSigningState.signed,
+      ],
+      filterByReviewer: true,
+      sortByDate: true,
+      orderByDate: false,
+    },
+    {
+      name: "purposes alphabetically without a reviewer filter",
+      signingStates: [
+        riskAnalysisSigningState.assigned,
+        riskAnalysisSigningState.submitted,
+      ],
+      filterByReviewer: false,
+      sortByDate: true,
+      orderByDate: false,
+    },
+    {
+      name: "pending purposes alphabetically without the sorting parameter",
+      signingStates: [
+        riskAnalysisSigningState.assigned,
+        riskAnalysisSigningState.submitted,
+      ],
+      filterByReviewer: true,
+      sortByDate: undefined,
+      orderByDate: false,
+    },
+    {
+      name: "completed purposes alphabetically without the sorting parameter",
+      signingStates: [
+        riskAnalysisSigningState.signed,
+        riskAnalysisSigningState.rejected,
+      ],
+      filterByReviewer: true,
+      sortByDate: undefined,
+      orderByDate: false,
+    },
+    {
+      name: "pending purposes alphabetically with date sorting disabled",
+      signingStates: [
+        riskAnalysisSigningState.assigned,
+        riskAnalysisSigningState.submitted,
+      ],
+      filterByReviewer: true,
+      sortByDate: false,
+      orderByDate: false,
+    },
+    {
+      name: "completed purposes alphabetically with date sorting disabled",
+      signingStates: [
+        riskAnalysisSigningState.signed,
+        riskAnalysisSigningState.rejected,
+      ],
+      filterByReviewer: true,
+      sortByDate: false,
+      orderByDate: false,
+    },
+  ])(
+    "should paginate $name deterministically",
+    async ({ filterByReviewer, signingStates, sortByDate, orderByDate }) => {
+      const reviewerId = generateId<UserId>();
+      const otherReviewerId = generateId<UserId>();
+      const purposes = [
+        { title: "A", date: new Date("2026-09-01T00:00:00.000Z") },
+        { title: "B", date: new Date("2026-09-02T00:00:00.000Z") },
+        { title: "C", date: new Date("2026-09-04T00:00:00.000Z") },
+        { title: "D", date: new Date("2026-09-03T00:00:00.000Z") },
+        { title: "E", date: undefined },
+        { title: "C", date: new Date("2026-09-04T00:00:00.000Z") },
+      ].map(({ title, date }, index): Purpose => {
+        const signingState = signingStates[index % signingStates.length];
+        return {
+          ...getMockPurpose(),
+          id: unsafeBrandId(
+            `00000000-0000-0000-0000-${String(index + 1).padStart(12, "0")}`
+          ),
+          title,
+          consumerId: consumerId1,
+          eserviceId: mockEService1ByTenant1.id,
+          versions: [
+            getMockPurposeVersion(purposeVersionState.suspended),
+            getMockPurposeVersion(purposeVersionState.archived),
+          ],
+          riskAnalysisReviewMode:
+            riskAnalysisReviewMode.adminWritesReviewerSigns,
+          reviewerWorkflow: {
+            signingState,
+            reviewers: [
+              {
+                id: otherReviewerId,
+                sentToReviewerAt: new Date(
+                  index === 0
+                    ? "2026-10-01T00:00:00.000Z"
+                    : "2026-08-01T00:00:00.000Z"
+                ),
+              },
+              {
+                id: reviewerId,
+                sentToReviewerAt:
+                  signingState === riskAnalysisSigningState.assigned ||
+                  signingState === riskAnalysisSigningState.submitted
+                    ? (date ?? new Date("2026-08-01T00:00:00.000Z"))
+                    : new Date("2026-07-01T00:00:00.000Z"),
+              },
+            ],
+            signedAt:
+              signingState === riskAnalysisSigningState.signed
+                ? date
+                : undefined,
+            rejectedAt:
+              signingState === riskAnalysisSigningState.rejected
+                ? date
+                : undefined,
+          },
+        };
+      });
+      const [
+        purposeOfDay1,
+        purposeOfDay2,
+        purposeOfDay4,
+        purposeOfDay3,
+        purposeWithoutDate,
+        anotherPurposeOfDay4,
+      ] = purposes;
+      await Promise.all(purposes.map(addOnePurpose));
+
+      const pages = await Promise.all(
+        [0, 2, 4].map((offset) =>
+          purposeService.getPurposes(
+            {
+              eservicesIds: [mockEService1ByTenant1.id],
+              consumersIds: [consumerId1],
+              producersIds: [],
+              clientId: undefined,
+              states: [],
+              excludeDraft: undefined,
+              reviewerId: filterByReviewer ? reviewerId : undefined,
+              signingStates,
+              sortByRiskAnalysisAssignmentDateDescending: sortByDate,
+            },
+            { offset, limit: 2 },
+            getMockContext({
+              authData: getMockAuthData(consumerId1, reviewerId),
+            })
+          )
+        )
+      );
+
+      const [firstPage, secondPage, thirdPage] = pages;
+      const [expectedFirstPage, expectedSecondPage, expectedThirdPage] =
+        orderByDate
+          ? [
+              [purposeOfDay4, anotherPurposeOfDay4],
+              [purposeOfDay3, purposeOfDay2],
+              [purposeOfDay1, purposeWithoutDate],
+            ]
+          : [
+              [purposeOfDay1, purposeOfDay2],
+              [purposeOfDay4, anotherPurposeOfDay4],
+              [purposeOfDay3, purposeWithoutDate],
+            ];
+      expect(firstPage.results.map(({ id }) => id)).toEqual(
+        expectedFirstPage.map(({ id }) => id)
+      );
+      expect(secondPage.results.map(({ id }) => id)).toEqual(
+        expectedSecondPage.map(({ id }) => id)
+      );
+      expect(thirdPage.results.map(({ id }) => id)).toEqual(
+        expectedThirdPage.map(({ id }) => id)
+      );
+      expect(pages.map(({ totalCount }) => totalCount)).toEqual([6, 6, 6]);
+      expect(pages.map(({ results }) => results.length)).toEqual([2, 2, 2]);
+    }
+  );
+
+  it("should get purposes with filters: reviewerId", async () => {
+    const reviewerId1: UserId = generateId();
+    const reviewerId2: UserId = generateId();
+    const reviewerIdWithoutPurposes: UserId = generateId();
+
+    const submittedReviewer1Workflow: ReviewerWorkflow = {
+      reviewers: [
+        { id: unsafeBrandId(reviewerId1), sentToReviewerAt: new Date() },
+      ],
+      signingState: riskAnalysisSigningState.submitted,
+    };
+    const submittedReviewer2Workflow: ReviewerWorkflow = {
+      reviewers: [
+        { id: unsafeBrandId(reviewerId2), sentToReviewerAt: new Date() },
+      ],
+      signingState: riskAnalysisSigningState.submitted,
+    };
+    const assignedReviewer1Workflow: ReviewerWorkflow = {
+      reviewers: [
+        { id: unsafeBrandId(reviewerId1), sentToReviewerAt: new Date() },
+      ],
+      signingState: riskAnalysisSigningState.assigned,
+    };
+    const assignedReviewer2Workflow: ReviewerWorkflow = {
+      reviewers: [
+        { id: unsafeBrandId(reviewerId2), sentToReviewerAt: new Date() },
+      ],
+      signingState: riskAnalysisSigningState.assigned,
+    };
+
+    const submittedReviewer1Purpose: Purpose = {
+      ...getMockPurpose(),
+      title: "purpose submitted reviewer 1",
+      consumerId: consumerId1,
+      eserviceId: mockEService1ByTenant1.id,
+      versions: [getMockPurposeVersion(purposeVersionState.suspended)],
+      riskAnalysisReviewMode: riskAnalysisReviewMode.adminWritesReviewerSigns,
+      reviewerWorkflow: submittedReviewer1Workflow,
+    };
+
+    const submittedReviewer2Purpose: Purpose = {
+      ...getMockPurpose(),
+      title: "purpose submitted reviewer 2",
+      consumerId: consumerId1,
+      eserviceId: mockEService1ByTenant1.id,
+      versions: [getMockPurposeVersion(purposeVersionState.suspended)],
+      riskAnalysisReviewMode: riskAnalysisReviewMode.adminWritesReviewerSigns,
+      reviewerWorkflow: submittedReviewer2Workflow,
+    };
+
+    const assignedReviewer1Purpose: Purpose = {
+      ...getMockPurpose(),
+      title: "purpose assigned reviewer 1",
+      consumerId: consumerId1,
+      eserviceId: mockEService1ByTenant1.id,
+      versions: [getMockPurposeVersion(purposeVersionState.suspended)],
+      riskAnalysisReviewMode: riskAnalysisReviewMode.adminWritesReviewerSigns,
+      reviewerWorkflow: assignedReviewer1Workflow,
+    };
+
+    const assignedReviewer2Purpose: Purpose = {
+      ...getMockPurpose(),
+      title: "purpose assigned reviewer 2",
+      consumerId: consumerId1,
+      eserviceId: mockEService1ByTenant1.id,
+      versions: [getMockPurposeVersion(purposeVersionState.suspended)],
+      riskAnalysisReviewMode: riskAnalysisReviewMode.adminWritesReviewerSigns,
+      reviewerWorkflow: assignedReviewer2Workflow,
+    };
+
+    await addOnePurpose(submittedReviewer1Purpose);
+    await addOnePurpose(submittedReviewer2Purpose);
+    await addOnePurpose(assignedReviewer1Purpose);
+    await addOnePurpose(assignedReviewer2Purpose);
+
+    const result = await purposeService.getPurposes(
+      {
+        eservicesIds: [],
+        consumersIds: [],
+        producersIds: [],
+        clientId: undefined,
+        states: [],
+        excludeDraft: undefined,
+        reviewerId: reviewerId1,
+      },
+      { offset: 0, limit: 50 },
+      getMockContext({ authData: getMockAuthData(producerId1, reviewerId1) })
+    );
+
+    expectSinglePageListResult(result, [
+      assignedReviewer1Purpose,
+      submittedReviewer1Purpose,
+    ]);
+
+    const emptyResult = await purposeService.getPurposes(
+      {
+        eservicesIds: [],
+        consumersIds: [],
+        producersIds: [],
+        clientId: undefined,
+        states: [],
+        excludeDraft: undefined,
+        reviewerId: reviewerIdWithoutPurposes,
+      },
+      { offset: 0, limit: 50 },
+      getMockContext({
+        authData: getMockAuthData(producerId1, reviewerIdWithoutPurposes),
+      })
+    );
+
+    expectSinglePageListResult(emptyResult, []);
+  });
+
   it("should get purposes with only archived versions (and exclude the ones with both archived and non-archived versions)", async () => {
     const mockArchivedPurpose: Purpose = {
       ...getMockPurpose(),
@@ -629,6 +1048,49 @@ describe("getPurposes", async () => {
       totalCount: 4,
       results: [mockPurpose1, mockPurpose2].map(sortPurpose),
     });
+  });
+
+  it("should paginate purposes with the same title in a deterministic order", async () => {
+    const equalTitlePurposes = [
+      "00000000-0000-0000-0000-000000000003",
+      "00000000-0000-0000-0000-000000000001",
+      "00000000-0000-0000-0000-000000000002",
+    ].map(
+      (id): Purpose => ({
+        ...getMockPurpose(),
+        id: unsafeBrandId(id),
+        title: "Same title",
+        consumerId: consumerId1,
+        eserviceId: mockEService1ByTenant1.id,
+      })
+    );
+    const clientWithEqualTitlePurposes = getMockClient({
+      consumerId: consumerId1,
+      purposes: equalTitlePurposes.map(({ id }) => id),
+    });
+    await Promise.all(equalTitlePurposes.map(addOnePurpose));
+    await addOneClient(clientWithEqualTitlePurposes);
+
+    const pages = await Promise.all(
+      equalTitlePurposes.map((_, offset) =>
+        purposeService.getPurposes(
+          {
+            eservicesIds: [],
+            consumersIds: [],
+            producersIds: [],
+            clientId: clientWithEqualTitlePurposes.id,
+            states: [],
+            excludeDraft: undefined,
+          },
+          { offset, limit: 1 },
+          getMockContext({ authData: getMockAuthData(consumerId1) })
+        )
+      )
+    );
+
+    expect(pages.flatMap(({ results }) => results.map(({ id }) => id))).toEqual(
+      equalTitlePurposes.map(({ id }) => id).toSorted()
+    );
   });
 
   it("should not get purposes if they don't exist", async () => {

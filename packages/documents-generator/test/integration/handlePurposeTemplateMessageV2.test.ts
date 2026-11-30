@@ -1,8 +1,6 @@
 /* eslint-disable functional/no-let */
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
-import path from "path";
-import { fileURLToPath } from "url";
 import {
   RefreshableInteropToken,
   dateAtRomeZone,
@@ -10,11 +8,10 @@ import {
   getFormRulesByVersion,
   dataType,
 } from "pagopa-interop-commons";
-import { getIpaCode } from "../../src/pdf-generator/pdfGenerator.js";
 import {
   getMockTenant,
   getMockValidRiskAnalysisFormTemplate,
-} from "pagopa-interop-commons-test/index.js";
+} from "pagopa-interop-commons-test";
 import {
   CorrelationId,
   PurposeTemplate,
@@ -25,6 +22,8 @@ import {
   toPurposeTemplateV2,
   unsafeBrandId,
 } from "pagopa-interop-models";
+import path from "path";
+import { fileURLToPath } from "url";
 import {
   describe,
   it,
@@ -35,6 +34,10 @@ import {
   beforeAll,
   afterAll,
 } from "vitest";
+
+import { getInteropBeClients } from "../../src/clients/clientProvider.js";
+import { handlePurposeTemplateMessageV2 } from "../../src/handler/handlePurposeTemplateMessageV2.js";
+import { getIpaCode } from "../../src/pdf-generator/pdfGenerator.js";
 import {
   cleanup,
   pdfGenerator,
@@ -42,9 +45,6 @@ import {
   fileManager,
   readModelService,
 } from "../integrationUtils.js";
-
-import { handlePurposeTemplateMessageV2 } from "../../src/handler/handlePurposeTemplateMessageV2.js";
-import { getInteropBeClients } from "../../src/clients/clientProvider.js";
 
 const clients = getInteropBeClients();
 
@@ -218,7 +218,12 @@ describe("handlePurposeTemplateMessageV2", () => {
     );
   });
 
-  it("should not process events that don't require contract generation and only log an info message", async () => {
+  it.each([
+    "PurposeTemplateAdded",
+    "PurposeTemplatePurposeTitleUpdated",
+    "PurposeTemplatePurposeDescriptionUpdated",
+    "PurposeTemplateTargetDescriptionUpdated",
+  ] as const)("should not generate documents for %s", async (type) => {
     const mockPurposeTemplate: PurposeTemplate = {
       id: generateId(),
       purposeTitle: "Mock Purpose Template Title",
@@ -238,7 +243,7 @@ describe("handlePurposeTemplateMessageV2", () => {
       stream_id: mockPurposeTemplate.id,
       version: 1,
       event_version: 2,
-      type: "PurposeTemplateAdded",
+      type,
       data: { purposeTemplate: toPurposeTemplateV2(mockPurposeTemplate) },
       log_date: new Date(),
     };

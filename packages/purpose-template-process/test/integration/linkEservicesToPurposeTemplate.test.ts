@@ -19,6 +19,7 @@ import {
   Tenant,
   dateToBigInt,
   descriptorState,
+  eserviceMode,
   generateId,
   purposeTemplateState,
   targetTenantKind,
@@ -26,9 +27,12 @@ import {
   toPurposeTemplateV2,
 } from "pagopa-interop-models";
 import { describe, expect, it, vi } from "vitest";
+
 import { config } from "../../src/config/config.js";
 import {
   eserviceAlreadyAssociatedError,
+  eserviceInReceiveMode,
+  eserviceIsInstanceOfEServiceTemplateError,
   eserviceNotFound,
   invalidDescriptorStateError,
   missingDescriptorError,
@@ -365,6 +369,33 @@ describe("linkEservicesToPurposeTemplate", () => {
     );
   });
 
+  it("should throw associationEServicesForPurposeTemplateFailed if the e-service is in receive mode", async () => {
+    const receiveModeEService: EService = {
+      ...eService1,
+      mode: eserviceMode.receive,
+    };
+
+    await addOneTenant(tenant);
+    await addOneEService(receiveModeEService);
+    await addOnePurposeTemplate(purposeTemplate);
+
+    await expect(
+      purposeTemplateService.linkEservicesToPurposeTemplate(
+        purposeTemplate.id,
+        [receiveModeEService.id],
+        getMockContext({
+          authData: getMockAuthData(tenant.id),
+        })
+      )
+    ).rejects.toThrowError(
+      associationEServicesForPurposeTemplateFailed(
+        [eserviceInReceiveMode(receiveModeEService.id)],
+        [receiveModeEService.id],
+        purposeTemplate.id
+      )
+    );
+  });
+
   it("should handle mixed valid and invalid eserviceIds", async () => {
     const nonExistentEServiceId = generateId<EServiceId>();
 
@@ -509,6 +540,40 @@ describe("linkEservicesToPurposeTemplate", () => {
       associationBetweenEServiceAndPurposeTemplateAlreadyExists(
         [eserviceAlreadyAssociatedError(eService1.id, purposeTemplate.id)],
         [eService1.id],
+        purposeTemplate.id
+      )
+    );
+  });
+
+  it("should throw associationEServicesForPurposeTemplateFailed when the eservice is an instance of an e-service template", async () => {
+    const templateOrigin = generateId<EService["templateId"] & string>();
+    const eserviceInstance: EService = {
+      ...eService1,
+      id: generateId<EServiceId>(),
+      templateId: templateOrigin,
+    };
+
+    await addOneTenant(tenant);
+    await addOnePurposeTemplate(purposeTemplate);
+    await addOneEService(eserviceInstance);
+
+    await expect(
+      purposeTemplateService.linkEservicesToPurposeTemplate(
+        purposeTemplate.id,
+        [eserviceInstance.id],
+        getMockContext({
+          authData: getMockAuthData(tenant.id),
+        })
+      )
+    ).rejects.toThrowError(
+      associationEServicesForPurposeTemplateFailed(
+        [
+          eserviceIsInstanceOfEServiceTemplateError(
+            eserviceInstance.id,
+            templateOrigin
+          ),
+        ],
+        [eserviceInstance.id],
         purposeTemplate.id
       )
     );

@@ -14,20 +14,24 @@ import {
   AgreementId,
   AttributeId,
   CorrelationId,
+  DelegationId,
   TenantId,
 } from "pagopa-interop-models";
-import { BffAppContext } from "../utilities/context.js";
-import { config } from "../config/config.js";
-import { TenantProcessClient } from "../clients/clientsProvider.js";
+
 import {
   RegistryAttributesMap,
+  tenantAttributeKind,
   toBffApiTenant,
   toBffApiCompactTenant,
   toBffApiRequesterCertifiedAttributes,
   toBffApiCertifiedTenantAttributes,
+  toBffApiCertifiedDiscreteTenantAttribute,
   toBffApiDeclaredTenantAttributes,
   toBffApiVerifiedTenantAttributes,
 } from "../api/tenantApiConverter.js";
+import { TenantProcessClient } from "../clients/clientsProvider.js";
+import { config } from "../config/config.js";
+import { BffAppContext } from "../utilities/context.js";
 import { getAllBulkAttributes } from "./attributeService.js";
 
 async function getRegistryAttributesMap(
@@ -102,8 +106,13 @@ export function tenantServiceBuilder(
         .map((v) => v.verified)
         .filter(isDefined);
 
+      const certifiedDiscreteAttributes = tenant.attributes
+        .map((v) => v.certifiedDiscrete)
+        .filter(isDefined);
+
       const allAttributeIds = [
         ...certifiedAttributes,
+        ...certifiedDiscreteAttributes,
         ...declaredAttributes,
         ...verifiedAttributes,
       ].map((v) => v.id);
@@ -221,7 +230,7 @@ export function tenantServiceBuilder(
         `Getting requester certified attributes with limit ${limit}, offset ${offset}`
       );
       const { results, totalCount } =
-        await tenantProcessClient.tenant.getCertifiedAttributes({
+        await tenantProcessClient.tenant.getCertifiedAttributesByCertifier({
           queries: {
             offset,
             limit,
@@ -251,15 +260,20 @@ export function tenantServiceBuilder(
       const certifiedAttributes = tenant.attributes
         .map((v) => v.certified)
         .filter(isDefined);
+      const certifiedDiscreteAttributes = tenant.attributes
+        .map((v) => v.certifiedDiscrete)
+        .filter(isDefined);
 
       const registryAttributesMap = await getRegistryAttributesMap(
-        certifiedAttributes.map((v) => v.id),
+        [...certifiedAttributes, ...certifiedDiscreteAttributes].map(
+          (v) => v.id
+        ),
         attributeRegistryProcessClient,
         headers
       );
 
       const attributes = toBffApiCertifiedTenantAttributes(
-        certifiedAttributes,
+        [...certifiedAttributes, ...certifiedDiscreteAttributes],
         registryAttributesMap
       );
 
@@ -332,6 +346,22 @@ export function tenantServiceBuilder(
         headers,
       });
     },
+    async addCertifiedDiscreteAttribute(
+      tenantId: TenantId,
+      seed: bffApi.CertifiedDiscreteTenantAttributeSeed,
+      { logger, headers }: WithLogger<BffAppContext>
+    ): Promise<void> {
+      logger.info(
+        `Adding certified discrete attribute ${seed.id} to tenant ${tenantId}`
+      );
+      await tenantProcessClient.tenantAttribute.addCertifiedDiscreteAttribute(
+        seed,
+        {
+          params: { tenantId },
+          headers,
+        }
+      );
+    },
     async addDeclaredAttribute(
       seed: bffApi.DeclaredTenantAttributeSeed,
       { logger, headers }: WithLogger<BffAppContext>
@@ -399,19 +429,54 @@ export function tenantServiceBuilder(
         }
       );
     },
+    async revokeCertifiedDiscreteAttribute(
+      tenantId: TenantId,
+      attributeId: AttributeId,
+      { logger, headers }: WithLogger<BffAppContext>
+    ): Promise<void> {
+      logger.info(
+        `Revoking certified discrete attribute ${attributeId} for tenant ${tenantId}`
+      );
+      await tenantProcessClient.tenantAttribute.revokeCertifiedDiscreteAttributeById(
+        undefined,
+        {
+          params: { tenantId, attributeId },
+          headers,
+        }
+      );
+    },
+    async updateCertifiedDiscreteAttribute(
+      tenantId: TenantId,
+      attributeId: AttributeId,
+      seed: bffApi.UpdateCertifiedDiscreteTenantAttributeSeed,
+      { logger, headers }: WithLogger<BffAppContext>
+    ): Promise<void> {
+      logger.info(
+        `Updating certified discrete attribute ${attributeId} for tenant ${tenantId}`
+      );
+      await tenantProcessClient.tenantAttribute.updateCertifiedDiscreteAttributeById(
+        seed,
+        {
+          params: { tenantId, attributeId },
+          headers,
+        }
+      );
+    },
     async revokeVerifiedAttribute(
       tenantId: TenantId,
       attributeId: AttributeId,
       agreementId: AgreementId,
+      delegationId: DelegationId | undefined,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<void> {
       logger.info(
         `Revoking verified attribute ${attributeId} for tenant ${tenantId}`
       );
       await tenantProcessClient.tenantAttribute.revokeVerifiedAttribute(
-        { agreementId },
+        undefined,
         {
           params: { tenantId, attributeId },
+          queries: { agreementId, delegationId },
           headers,
         }
       );
@@ -491,8 +556,13 @@ export function enhanceTenantAttributes(
     .map((attr) => getDeclaredTenantAttribute(attr, registryAttributesMap))
     .filter(isDefined);
 
-  const certified = tenantAttributes
+  const certifiedAttributes = tenantAttributes
     .map((attr) => getCertifiedTenantAttribute(attr, registryAttributesMap))
+    .filter(isDefined);
+  const certifiedDiscreteAttributes = tenantAttributes
+    .map((attr) =>
+      getCertifiedDiscreteTenantAttribute(attr, registryAttributesMap)
+    )
     .filter(isDefined);
 
   const verified = tenantAttributes
@@ -500,7 +570,7 @@ export function enhanceTenantAttributes(
     .filter(isDefined);
 
   return {
-    certified,
+    certified: [...certifiedAttributes, ...certifiedDiscreteAttributes],
     declared,
     verified,
   };
@@ -519,6 +589,7 @@ function getDeclaredTenantAttribute(
   }
 
   return {
+    kind: tenantAttributeKind.declared,
     id: attribute.declared.id,
     name: registryAttribute.name,
     description: registryAttribute.description,
@@ -541,12 +612,25 @@ function getCertifiedTenantAttribute(
   }
 
   return {
+    kind: tenantAttributeKind.certified,
     id: attribute.certified.id,
     name: registryAttribute.name,
     description: registryAttribute.description,
     assignmentTimestamp: attribute.certified.assignmentTimestamp,
     revocationTimestamp: attribute.certified.revocationTimestamp,
   };
+}
+
+function getCertifiedDiscreteTenantAttribute(
+  attribute: tenantApi.TenantAttribute,
+  registryAttributeMap: Map<string, attributeRegistryApi.Attribute>
+): bffApi.CertifiedDiscreteTenantAttribute | undefined {
+  return attribute.certifiedDiscrete
+    ? toBffApiCertifiedDiscreteTenantAttribute(
+        attribute.certifiedDiscrete,
+        registryAttributeMap
+      )
+    : undefined;
 }
 
 function toApiVerifiedTenantAttribute(
@@ -562,6 +646,7 @@ function toApiVerifiedTenantAttribute(
   }
 
   return {
+    kind: tenantAttributeKind.verified,
     id: attribute.verified.id,
     name: registryAttribute.name,
     description: registryAttribute.description,

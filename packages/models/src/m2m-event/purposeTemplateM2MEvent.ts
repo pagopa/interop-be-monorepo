@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import {
   PurposeTemplateId,
   PurposeTemplateM2MEventId,
@@ -18,6 +19,9 @@ export const PurposeTemplateM2MEventType = z.enum([
   "PurposeTemplateAnnotationDocumentUpdated",
   "PurposeTemplateAnnotationDocumentDeleted",
   "PurposeTemplateDraftUpdated",
+  "PurposeTemplatePurposeTitleUpdated",
+  "PurposeTemplatePurposeDescriptionUpdated",
+  "PurposeTemplateTargetDescriptionUpdated",
   "PurposeTemplatePublished",
   "PurposeTemplateSuspended",
   "PurposeTemplateUnsuspended",

@@ -1,7 +1,8 @@
+import { interpolateTemplateApiSpec } from "pagopa-interop-commons";
+import { generateId, invalidInterfaceData } from "pagopa-interop-models";
 // import { File } from "node:buffer";
 import { describe, expect, it } from "vitest";
-import { generateId, invalidInterfaceData } from "pagopa-interop-models";
-import { interpolateTemplateApiSpec } from "pagopa-interop-commons";
+
 import { getMockEService, readFileContent } from "../src/index.js";
 
 describe("interpolateTemplateApiSpec", async () => {
@@ -16,8 +17,8 @@ describe("interpolateTemplateApiSpec", async () => {
   };
 
   const serverUrls = [
-    "http://server1.example.com",
-    "http://server2.example.com",
+    { url: "http://server1.example.com" },
+    { url: "http://server2.example.com" },
   ];
 
   const eserviceInstanceInterfaceRestData = {
@@ -51,9 +52,6 @@ describe("interpolateTemplateApiSpec", async () => {
     });
 
     const wsdlFile: string = await readFileContent("interface-test.wsdl");
-    const expectedFileContent: string = await readFileContent(
-      "interface-test-expected.wsdl"
-    );
 
     const interfaceFileInfoWsdl = {
       id: generateId(),
@@ -66,7 +64,7 @@ describe("interpolateTemplateApiSpec", async () => {
       eservice,
       wsdlFile,
       interfaceFileInfoWsdl,
-      serverUrls,
+      [serverUrls[0]],
       undefined
     );
 
@@ -74,22 +72,32 @@ describe("interpolateTemplateApiSpec", async () => {
     expect(interpolatedFile.name).toBe(interfaceFileInfoWsdl.name);
     expect(interpolatedFile.type).toBe(interfaceFileInfoWsdl.contentType);
 
-    const fileContent = await interpolatedFile.text();
+    expect(await interpolatedFile.text()).toBe(
+      wsdlFile.replace("https://host.com/TestWS/v1", serverUrls[0].url)
+    );
+  });
+  it("should inject the per-server description into the REST servers", async () => {
+    const serverUrlsWithDescriptions = [
+      { url: "http://server1.example.com", description: "Primary server" },
+      { url: "http://server2.example.com" },
+    ];
 
-    const normalizedFileContent = fileContent
-      .replace(/\t/g, "") // Remove tabs
-      .replace(/\n/g, "") // Remove newlines
-      .replace(/\s+/g, " ") // Replace multiple spaces with a single space
-      .trim(); // Remove leading and trailing spaces
+    const result: File = await interpolateTemplateApiSpec(
+      eservice,
+      file,
+      interfaceFileInfo,
+      serverUrlsWithDescriptions,
+      eserviceInstanceInterfaceRestData
+    );
 
-    const normalizedExpectedContent = expectedFileContent
-      .toString()
-      .replace(/\t/g, "")
-      .replace(/\n/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
+    const parsedJson = JSON.parse(
+      new TextDecoder().decode(await result.arrayBuffer())
+    );
 
-    expect(normalizedFileContent).toBe(normalizedExpectedContent);
+    expect(parsedJson.servers).toEqual([
+      { url: "http://server1.example.com", description: "Primary server" },
+      { url: "http://server2.example.com" },
+    ]);
   });
   it("should throw invalidInterfaceData error for unsupported file type", async () => {
     const interfaceFileInfo = {

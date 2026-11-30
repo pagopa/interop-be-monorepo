@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { describe, it, expect, vi } from "vitest";
+import { m2mGatewayApiV3 } from "pagopa-interop-api-clients";
+import { AuthRole, authRole } from "pagopa-interop-commons";
 import {
   generateToken,
   getMockedApiVerifiedTenantAttribute,
@@ -11,17 +12,17 @@ import {
   generateId,
   pollingMaxRetriesExceeded,
 } from "pagopa-interop-models";
-import { AuthRole, authRole } from "pagopa-interop-commons";
 import request from "supertest";
-import { m2mGatewayApiV3 } from "pagopa-interop-api-clients";
-import { api, mockTenantService } from "../../vitest.api.setup.js";
+import { describe, it, expect, vi } from "vitest";
+
+import { toM2MGatewayApiTenantVerifiedAttribute } from "../../../src/api/tenantApiConverter.js";
 import { appBasePath } from "../../../src/config/appBasePath.js";
+import { config } from "../../../src/config/config.js";
 import {
   missingMetadata,
   tenantVerifiedAttributeNotFound,
 } from "../../../src/model/errors.js";
-import { toM2MGatewayApiTenantVerifiedAttribute } from "../../../src/api/tenantApiConverter.js";
-import { config } from "../../../src/config/config.js";
+import { api, mockTenantService } from "../../vitest.api.setup.js";
 
 describe("POST /tenants/:tenantId/verifiedAttributes router test", () => {
   const mockApiResponse = getMockedApiVerifiedTenantAttribute();
@@ -30,6 +31,7 @@ describe("POST /tenants/:tenantId/verifiedAttributes router test", () => {
   const mockSeed: m2mGatewayApiV3.TenantVerifiedAttributeSeed = {
     id: generateId(),
     agreementId: generateId(),
+    delegationId: generateId(),
     expirationDate: new Date().toISOString(),
   };
 
@@ -57,6 +59,9 @@ describe("POST /tenants/:tenantId/verifiedAttributes router test", () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual(mockResponse);
+      expect(
+        mockTenantService.assignTenantVerifiedAttribute
+      ).toHaveBeenCalledWith(expect.any(String), mockSeed, expect.anything());
     }
   );
 
@@ -74,6 +79,7 @@ describe("POST /tenants/:tenantId/verifiedAttributes router test", () => {
     { ...mockSeed, id: "invalidId" },
     { ...mockSeed, agreementId: undefined },
     { ...mockSeed, agreementId: "invalidId" },
+    { ...mockSeed, delegationId: "invalidId" },
     { ...mockSeed, expirationDate: "invalidDate" },
   ] as m2mGatewayApiV3.TenantVerifiedAttributeSeed[])(
     "Should return 400 if passed an invalid seed",

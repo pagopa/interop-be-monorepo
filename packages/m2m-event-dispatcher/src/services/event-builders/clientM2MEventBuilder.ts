@@ -4,6 +4,7 @@ import {
   m2mEventVisibility,
 } from "pagopa-interop-models";
 import { match, P } from "ts-pattern";
+
 import { generateM2MEventId } from "../../utils/uuidv7.js";
 
 export function createClientM2MEvent(
@@ -32,7 +33,12 @@ function getClientM2MEventVisibility(
 ): ClientM2MEvent["visibility"] {
   return match(eventType)
     .with(
-      P.union("ClientAdded", "ClientDeleted"),
+      P.union(
+        "ClientAdded",
+        "ClientDeleted",
+        "ClientNameUpdated",
+        "ClientDescriptionUpdated"
+      ),
       () => m2mEventVisibility.public
     )
     .with(
