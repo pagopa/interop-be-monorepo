@@ -1,5 +1,5 @@
 import { alias } from "drizzle-orm/pg-core";
-import { ParentTenant } from "pagopa-interop-models";
+import { ParentTenant, ParentTenants } from "pagopa-interop-models";
 import { toParentTenants } from "pagopa-interop-readmodel";
 import { tenantInReadmodelTenant } from "pagopa-interop-readmodel-models";
 
@@ -47,7 +47,7 @@ export function getHierarchyByTenantId(
     parent: AncestorRow | null;
     root: Pick<AncestorRow, "id" | "name"> | null;
   }>
-): Map<string, ParentTenant[] | undefined> {
+): Map<string, ParentTenants | undefined> {
   return new Map(
     rows.map((row) => {
       const parent = toParentTenant(row.parent);
