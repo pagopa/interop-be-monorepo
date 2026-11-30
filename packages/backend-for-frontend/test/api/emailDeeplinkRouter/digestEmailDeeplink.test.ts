@@ -141,6 +141,18 @@ describe("API GET /emailDeepLink/:digestNotificationType (with optional entityId
       );
     });
 
+    it("Should return 302 and redirect to token-exchange for the reviewer risk analysis section", async () => {
+      const res = await makeRequest("riskAnalysisToReviewer", { selfcareId });
+      expect(res.status).toBe(302);
+
+      const location = new URL(res.headers.location);
+      expect(location.pathname).toBe("/token-exchange");
+      expect(location.searchParams.get("institutionId")).toBe(selfcareId);
+      expect(location.searchParams.get("redirectUrl")).toBe(
+        "/analisi-del-rischio"
+      );
+    });
+
     it("Should return 302 and redirect to token-exchange for delegations", async () => {
       const entityId = generateId();
       const res = await makeRequest("delegation", { entityId, selfcareId });

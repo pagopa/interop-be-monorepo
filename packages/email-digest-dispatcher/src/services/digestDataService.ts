@@ -31,6 +31,7 @@ import {
   viewAllSentAgreementsLink,
   viewAllSentPurposesLink,
   viewAllRiskAnalysisPurposesLink,
+  viewAllReviewerRiskAnalysesLink,
   viewAllReceivedAgreementsLink,
   viewAllReceivedPurposesLink,
   viewAllReceivedDelegationsLink,
@@ -486,7 +487,8 @@ export function digestDataServiceBuilder(
         tenantId,
         tenantName: tenantData?.name ?? "Tenant Name Placeholder",
         notificationSettingsLink: notificationSettingsLink(selfcareId),
-        viewAllReviewerPurposesLink: viewAllSentPurposesLink(selfcareId),
+        viewAllReviewerPurposesLink:
+          viewAllReviewerRiskAnalysesLink(selfcareId),
         riskAnalysesToApprove:
           await reviewerRiskAnalysesWithEserviceLinkToDigest(
             riskAnalysesToApproveRows,

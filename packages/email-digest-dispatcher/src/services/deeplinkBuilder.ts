@@ -144,6 +144,16 @@ export function viewAllRiskAnalysisPurposesLink(
   });
 }
 
+/**
+ * "View all" link for the reviewer digest: the risk analysis section
+ * (default "Da fare" tab) where the reviewer finds the assigned risk analyses.
+ */
+export function viewAllReviewerRiskAnalysesLink(
+  selfcareId: string | null
+): string {
+  return buildDeeplinkUrl("riskAnalysisToReviewer", { selfcareId });
+}
+
 export function viewAllReceivedAgreementsLink(
   selfcareId: string | null
 ): string {
