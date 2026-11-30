@@ -1932,14 +1932,14 @@ paths:
       tags:
         - clients
       summary: Partially update a Consumer Client
-      description: Partially update a Consumer Client by its ID
-      operationId: updateClient
+      description: Partially update the name and/or description of a Consumer Client by its ID. API Clients are not supported.
+      operationId: patchUpdateClient
       requestBody:
         required: true
         content:
           application/merge-patch+json:
             schema:
-              $ref: "#/components/schemas/ClientUpdateSeed"
+              $ref: "#/components/schemas/PatchUpdateClientSeed"
       responses:
         "200":
           description: Consumer Client updated successfully
@@ -2426,14 +2426,14 @@ paths:
       tags:
         - producerKeychains
       summary: Partially update a Producer Keychain
-      description: Partially update a Producer Keychain by its ID
-      operationId: updateProducerKeychain
+      description: Partially update the name and/or description of a Producer Keychain by its ID.
+      operationId: patchUpdateProducerKeychain
       requestBody:
         required: true
         content:
           application/merge-patch+json:
             schema:
-              $ref: "#/components/schemas/ProducerKeychainUpdateSeed"
+              $ref: "#/components/schemas/PatchUpdateProducerKeychainSeed"
       responses:
         "200":
           description: Producer Keychain updated successfully
@@ -2954,8 +2954,11 @@ paths:
       tags:
         - eservices
       summary: Partially update an E-Service
-      description: Partially update an E-Service
       operationId: updateDraftEService
+      description: >-
+        Partially update an E-Service that is not an instance of a template.
+        Name and description can be updated outside Draft; operational fields
+        can only be updated while the E-Service is Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -6123,8 +6126,11 @@ paths:
       tags:
         - eserviceTemplates
       summary: Partially update an E-Service Template
-      description: Partially update an E-Service Template
       operationId: updateDraftEServiceTemplate
+      description: >-
+        Partially update an E-Service Template. Name, description and
+        intendedTarget can be updated outside Draft; operational fields can
+        only be updated when all versions are Draft (or there are no versions).
       requestBody:
         content:
           application/merge-patch+json:
@@ -8416,8 +8422,12 @@ paths:
       tags:
         - purposes
       summary: Partially update a Purpose
-      description: Partially update a Purpose
       operationId: updateDraftPurpose
+      description: >-
+        Partially update a Purpose. For a Purpose not created from a template,
+        title and description can be updated outside Draft; operational fields
+        can only be updated while it is Draft. For a Purpose created from a
+        template, all updates, including title, are allowed only in Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -9041,8 +9051,11 @@ paths:
       tags:
         - purposes
       summary: Partially update a reverse Purpose
-      description: Partially update a Purpose for an E-Service in receive mode
       operationId: updateDraftReversePurpose
+      description: >-
+        Partially update a Purpose not created from a template for an E-Service
+        in receive mode. Title and description can be updated outside Draft;
+        operational fields can only be updated while the Purpose is Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -10203,8 +10216,11 @@ paths:
       tags:
         - purposeTemplates
       summary: Partially update a Purpose Template
-      description: Partially update a Purpose Template
       operationId: updateDraftPurposeTemplate
+      description: >-
+        Partially update a Purpose Template. purposeTitle, purposeDescription
+        and targetDescription can be updated outside Draft; operational fields
+        can only be updated while the Purpose Template is Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -13651,7 +13667,7 @@ components:
           $ref: "#/components/schemas/PurposeId"
       required:
         - purposeId
-    ClientUpdateSeed:
+    PatchUpdateClientSeed:
       description: Client update request body
       anyOf:
         - type: object
@@ -13760,7 +13776,7 @@ components:
       required:
         - results
         - pagination
-    ProducerKeychainUpdateSeed:
+    PatchUpdateProducerKeychainSeed:
       description: Producer keychain update request body
       anyOf:
         - type: object
