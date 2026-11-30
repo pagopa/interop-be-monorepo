@@ -1,4 +1,4 @@
-import { m2mGatewayApiV3 } from "pagopa-interop-api-clients";
+import { m2mGatewayApiV3, tenantApi } from "pagopa-interop-api-clients";
 import {
   getMockedApiTenant,
   getMockWithMetadata,
@@ -21,7 +21,7 @@ import { getMockM2MAdminAppContext } from "../../mockUtils.js";
 describe("getTenant", () => {
   const parentTenantId = generateId();
   const rootTenantId = generateId();
-  const mockApiTenant = getMockWithMetadata({
+  const mockApiTenant = getMockWithMetadata<tenantApi.Tenant>({
     ...getMockedApiTenant(),
     subUnitType: tenantUnitType.UO,
     parentTenants: [
@@ -85,7 +85,7 @@ describe("getTenant", () => {
   });
 
   it("Should return the root as the only parent of an AOO", async () => {
-    const mockAoo = {
+    const mockAoo: tenantApi.Tenant = {
       ...getMockedApiTenant(),
       subUnitType: tenantUnitType.AOO,
       parentTenants: [{ id: rootTenantId, name: "Tenant root" }],
