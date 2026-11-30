@@ -279,7 +279,7 @@ describe("catalogApiConverter", () => {
     it("should return the producer parent and root tenants when available", async () => {
       const parentTenantId = generateId<TenantId>();
       const rootTenantId = generateId<TenantId>();
-      const producer = {
+      const producer: tenantApi.Tenant = {
         ...getMockedApiTenant(),
         subUnitType: tenantUnitType.UO,
         parentTenants: [
@@ -291,7 +291,7 @@ describe("catalogApiConverter", () => {
           { id: rootTenantId, name: "Tenant root" },
         ],
       };
-      const eservice = {
+      const eservice: catalogApi.EService = {
         ...getMockedApiEservice(),
         producerId: producer.id,
         riskAnalysis: [],
@@ -327,7 +327,7 @@ describe("catalogApiConverter", () => {
     it("should return the producer parent and root tenants when available", () => {
       const parentTenantId = generateId<TenantId>();
       const rootTenantId = generateId<TenantId>();
-      const producer = {
+      const producer: tenantApi.Tenant = {
         ...getMockedApiTenant(),
         subUnitType: tenantUnitType.UO,
         parentTenants: [
@@ -339,7 +339,7 @@ describe("catalogApiConverter", () => {
           { id: rootTenantId, name: "Tenant root" },
         ],
       };
-      const eservice = {
+      const eservice: catalogApi.EService = {
         ...getMockedApiEservice(),
         producerId: producer.id,
       };
