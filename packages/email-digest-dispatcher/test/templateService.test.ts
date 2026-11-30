@@ -249,6 +249,25 @@ describe("Template Service", () => {
     expect(compiledText).toContain("Attributo revocato 1");
   });
 
+  it("Should render the attributes section as the last section, after archiving and delegations", () => {
+    const archivingProducerIndex = compiledText.indexOf(
+      "In fase di archiviazione - erogazione"
+    );
+    const delegationsIndex = compiledText.indexOf("Delega in attesa 1");
+    const attributesIndex = compiledText.indexOf(
+      "Ti sono stati assegnati 12 nuovi attributi"
+    );
+    const closingTextIndex = compiledText.indexOf(
+      "Questa comunicazione riguarda l'ente"
+    );
+
+    expect(archivingProducerIndex).toBeGreaterThan(-1);
+    expect(delegationsIndex).toBeGreaterThan(-1);
+    expect(attributesIndex).toBeGreaterThan(archivingProducerIndex);
+    expect(attributesIndex).toBeGreaterThan(delegationsIndex);
+    expect(closingTextIndex).toBeGreaterThan(attributesIndex);
+  });
+
   it("Should render the section alert messages", () => {
     expect(compiledText).toContain("Ora puoi creare almeno una finalità");
     expect(compiledText).toContain("per ogni richiesta approvata.");
