@@ -492,15 +492,21 @@ describe("ReadModelService - getCertifiedAssignedAttributes", () => {
     test("should order certified assigned attributes by date desc", async () => {
       const tenantId = generateId<TenantId>();
 
-      await createCertifiedAssignedAttributeScenario({
-        tenantId,
-        attributeName: "Older Certified Assigned",
-        assignmentDaysAgo: 3,
-      });
-      await createCertifiedDiscreteAttributeScenario({
-        tenantId,
-        attributeName: "Newer Discrete Certified Assigned",
-        assignmentDaysAgo: 1,
+      const { tenant: olderTenant } =
+        await createCertifiedAssignedAttributeScenario({
+          tenantId,
+          attributeName: "Old Certified Assigned",
+          assignmentDaysAgo: 3,
+        });
+      const { tenant: newerTenant } =
+        await createCertifiedDiscreteAttributeScenario({
+          tenantId,
+          attributeName: "New Certified Assigned",
+          assignmentDaysAgo: 1,
+        });
+      await addOneTenant({
+        ...olderTenant,
+        attributes: [...olderTenant.attributes, ...newerTenant.attributes],
       });
 
       const result =
@@ -630,17 +636,23 @@ describe("ReadModelService - getCertifiedRevokedAttributes", () => {
     test("should order certified revoked attributes by date desc", async () => {
       const tenantId = generateId<TenantId>();
 
-      await createCertifiedRevokedAttributeScenario({
-        tenantId,
-        attributeName: "Old Certified Revoked",
-        assignmentDaysAgo: TEST_TIME_WINDOWS.OUTSIDE_RANGE,
-        revocationDaysAgo: 3,
-      });
-      await createCertifiedDiscreteAttributeScenario({
-        tenantId,
-        attributeName: "New Certified Revoked",
-        assignmentDaysAgo: TEST_TIME_WINDOWS.OUTSIDE_RANGE,
-        revocationDaysAgo: 1,
+      const { tenant: olderTenant } =
+        await createCertifiedRevokedAttributeScenario({
+          tenantId,
+          attributeName: "Old Certified Revoked",
+          assignmentDaysAgo: TEST_TIME_WINDOWS.OUTSIDE_RANGE,
+          revocationDaysAgo: 3,
+        });
+      const { tenant: newerTenant } =
+        await createCertifiedDiscreteAttributeScenario({
+          tenantId,
+          attributeName: "New Certified Revoked",
+          assignmentDaysAgo: TEST_TIME_WINDOWS.OUTSIDE_RANGE,
+          revocationDaysAgo: 1,
+        });
+      await addOneTenant({
+        ...olderTenant,
+        attributes: [...olderTenant.attributes, ...newerTenant.attributes],
       });
 
       const result =
