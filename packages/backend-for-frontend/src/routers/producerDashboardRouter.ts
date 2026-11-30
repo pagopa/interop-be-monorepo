@@ -15,6 +15,7 @@ import {
   getProducerDashboardConsumerErrorMapper,
   getProducerDashboardSaturationErrorMapper,
   getProducerEServiceMonitoringArchivingErrorMapper,
+  getProducerEServiceMonitoringArchivingAgreementsErrorMapper,
 } from "../utilities/errorMappers.js";
 
 const producerDashboardRouter = (
@@ -24,6 +25,37 @@ const producerDashboardRouter = (
   const producerDashboardRouter = ctx.router(bffApi.producersDashboardApi.api, {
     validationErrorHandler: zodiosValidationErrorToApiProblem,
   });
+
+  producerDashboardRouter.get(
+    "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/archivingAgreements",
+    async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+
+      try {
+        const result =
+          await producerDashboardService.getProducerEServiceMonitoringArchivingAgreements(
+            unsafeBrandId(req.params.eserviceId),
+            unsafeBrandId(req.params.descriptorId),
+            req.query,
+            ctx
+          );
+
+        return res
+          .status(200)
+          .send(
+            bffApi.ProducerEServiceMonitoringArchivingAgreements.parse(result)
+          );
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getProducerEServiceMonitoringArchivingAgreementsErrorMapper,
+          ctx,
+          `Error retrieving archiving agreements for e-service ${req.params.eserviceId}, descriptor ${req.params.descriptorId}, q ${req.query.q}, sortBy ${req.query.sortBy}, offset ${req.query.offset}, limit ${req.query.limit}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    }
+  );
 
   producerDashboardRouter.get(
     "/producers/dashboard/saturation",

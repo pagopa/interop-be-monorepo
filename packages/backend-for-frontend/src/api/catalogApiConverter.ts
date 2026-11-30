@@ -536,6 +536,33 @@ export function toBffEServiceTemplateInstance(
   };
 }
 
+export function toBffProducerEServiceMonitoringArchivingAgreements(
+  archivingAgreements: catalogApi.ProducerEServiceMonitoringArchivingAgreements
+): bffApi.ProducerEServiceMonitoringArchivingAgreements {
+  return {
+    eservice: {
+      id: archivingAgreements.eservice.id,
+      name: archivingAgreements.eservice.name,
+    },
+    version: archivingAgreements.version,
+    otherVersions: archivingAgreements.otherVersions.map((v) => ({
+      descriptorId: v.descriptorId,
+      version: v.version,
+    })),
+    archivableOn: archivingAgreements.archivableOn,
+    results: archivingAgreements.results.map((r) => ({
+      agreement: { id: r.agreement.id, state: r.agreement.state },
+      consumer: {
+        id: r.consumer.id,
+        name: r.consumer.name,
+        kind: r.consumer.kind,
+      },
+      submittedAt: r.submittedAt,
+    })),
+    pagination: archivingAgreements.pagination,
+  };
+}
+
 export function apiTechnologyToTechnology(
   input: catalogApi.EServiceTechnology
 ): Technology {
