@@ -6933,6 +6933,7 @@ paths:
       summary: Link a resource to a purpose template
       description: |
         Link a single resource (concrete e-service or e-service template) to a purpose template.
+        E-service templates in RECEIVE mode cannot be linked.
         The kind of resource is specified by the `resourceKind` discriminator in the request body.
         Symmetric to the unified retrieval endpoint `/linkableResources`.
         Returns the created link with its `resourceKind` discriminator (raw link, no enrichment).
