@@ -49,17 +49,16 @@ const catalogRouter = (
     validationErrorHandler: zodiosValidationErrorToApiProblem,
   });
 
-  const commonCatalogProducerPlaceholderMapper = async (
-    usedFor: "EService" | "Template",
-    id: string,
-    ctx: WithLogger<BffAppContext>
+  const commonCatalogIdentifyingWordPlaceholderMapper = async <
+    T extends { instanceLabel?: string | undefined },
+  >(
+    ctx: WithLogger<BffAppContext>,
+    body: T
   ) =>
     placeholderMapperGenerator(
-      async () =>
-        usedFor === "Template"
-          ? catalogService.getEserviceTemplateById(unsafeBrandId(id), ctx)
-          : catalogService.getProducerEServiceDetails(unsafeBrandId(id), ctx),
-      (value, message) => message.replace("{identifyingWord}", value.name),
+      () => body,
+      (value, message) =>
+        message.replace("{identifyingWord}", () => value.instanceLabel ?? ""),
       (error) => ctx.logger.warn(`Error retrieving placeholder data: ${error}`)
     );
 
@@ -236,12 +235,7 @@ const catalogRouter = (
             `Error creating EService instance from template ${req.params.templateId}`
           ),
           ["{identifyingWord}"],
-          () =>
-            commonCatalogProducerPlaceholderMapper(
-              "Template",
-              req.params.templateId,
-              ctx
-            )
+          () => commonCatalogIdentifyingWordPlaceholderMapper(ctx, req.body)
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -967,12 +961,7 @@ const catalogRouter = (
             `Error updating EService ${req.params.eServiceId} template instance`
           ),
           ["{identifyingWord}"],
-          () =>
-            commonCatalogProducerPlaceholderMapper(
-              "EService",
-              req.params.eServiceId,
-              ctx
-            )
+          () => commonCatalogIdentifyingWordPlaceholderMapper(ctx, req.body)
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -1499,12 +1488,7 @@ const catalogRouter = (
               `Error updating instance label for eservice with Id: ${req.params.eServiceId}`
             ),
             ["{identifyingWord}"],
-            () =>
-              commonCatalogProducerPlaceholderMapper(
-                "EService",
-                req.params.eServiceId,
-                ctx
-              )
+            () => commonCatalogIdentifyingWordPlaceholderMapper(ctx, req.body)
           );
           return res.status(errorRes.status).send(errorRes);
         }
