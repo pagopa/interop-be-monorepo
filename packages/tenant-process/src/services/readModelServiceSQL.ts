@@ -55,7 +55,7 @@ import {
 
 import {
   ApiGetTenantsFilters,
-  TenantHierarchy,
+  TenantWithHierarchy,
 } from "../model/domain/models.js";
 import {
   getHierarchyByTenantId,
@@ -89,7 +89,7 @@ export function readModelServiceBuilderSQL(
       externalIdValue,
       offset,
       limit,
-    }: ApiGetTenantsFilters): Promise<ListResult<Tenant & TenantHierarchy>> {
+    }: ApiGetTenantsFilters): Promise<ListResult<TenantWithHierarchy>> {
       return await readModelDB.transaction(async (tx) => {
         const queryResult = await tx
           .selectDistinct({
