@@ -1,4 +1,4 @@
-import { AxiosError, InternalAxiosRequestConfig } from "axios";
+import { AxiosError, AxiosHeaders, InternalAxiosRequestConfig } from "axios";
 import { bffApi, purposeTemplateApi } from "pagopa-interop-api-clients";
 import { authRole } from "pagopa-interop-commons";
 import { generateToken } from "pagopa-interop-commons-test";
@@ -97,6 +97,41 @@ describe("API POST /purposeTemplates/:purposeTemplateId/linkResource", () => {
     expect(
       clients.purposeTemplateProcessClient.linkEServicesToPurposeTemplate
     ).toHaveBeenCalledTimes(0);
+  });
+
+  it("Should return 400 when the process rejects linking a RECEIVE e-service template", async () => {
+    const detail = `E-service template ${mockEServiceTemplateId} is in RECEIVE mode and cannot be linked to a purpose template.`;
+    const problem = {
+      type: "about:blank",
+      title: "Association of e-service templates to purpose template failed",
+      status: 400,
+      detail,
+      correlationId: generateId(),
+      errors: [{ code: "015-0029", detail }],
+    };
+    const upstreamError = new AxiosError(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        status: 400,
+        data: problem,
+        statusText: "Bad Request",
+        config: { headers: new AxiosHeaders() },
+        headers: {},
+      }
+    );
+    clients.purposeTemplateProcessClient.linkEServiceTemplatesToPurposeTemplate =
+      vi.fn().mockRejectedValue(upstreamError);
+
+    const res = await makeRequest(generateToken(authRole.ADMIN_ROLE), {
+      resourceKind: "ESERVICE_TEMPLATE",
+      eserviceTemplateId: mockEServiceTemplateId,
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(problem);
   });
 
   it.each([
