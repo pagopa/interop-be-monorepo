@@ -8,21 +8,24 @@ import { contact } from "pagopa-interop-contact-data-db-models";
 import {
   generateId,
   ContactId,
-  operationForbidden,
+  TenantId,
   tenantMailKind,
 } from "pagopa-interop-models";
 import { describe, expect, it } from "vitest";
 
-import { tenantContactNotFound } from "../../src/model/domain/errors.js";
+import {
+  tenantContactNotFound,
+  tenantNotFound,
+} from "../../src/model/domain/errors.js";
 import { addOneTenant, contactDB, tenantService } from "../integrationUtils.js";
 
 describe("getTenantContact", () => {
   const tenant = getMockTenant();
-  const ctx = getMockContext({ authData: getMockAuthData(tenant.id) });
+  const ctx = getMockContext({ authData: getMockAuthData() });
   const address = "contact@example.org";
   const id = generateId<ContactId>();
 
-  it("reads the current reference for an organization member", async () => {
+  it("reads another tenant's current contact", async () => {
     await contactDB
       .insert(contact)
       .values({ id, email: address, createdAt: new Date().toISOString() });
@@ -32,13 +35,14 @@ describe("getTenantContact", () => {
     ).resolves.toEqual({ address });
   });
 
-  it("checks ownership before reading a tenant or its legacy mail", async () => {
+  it("returns not found if the requested tenant does not exist", async () => {
+    const missingId = generateId<TenantId>();
     await expect(
-      tenantService.getTenantContact(generateId(), ctx)
-    ).rejects.toThrow(operationForbidden);
+      tenantService.getTenantContact(missingId, ctx)
+    ).rejects.toThrow(tenantNotFound(missingId));
   });
 
-  it("uses the latest legacy contact email including its description", async () => {
+  it("reads another tenant's latest legacy contact with its description", async () => {
     const latest = {
       ...getMockTenantMail(),
       address,

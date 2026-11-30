@@ -22,7 +22,6 @@ import type {
   TenantProcessClient,
 } from "../src/clients/clientsProvider.js";
 
-import { TENANT_OPERATION_FORBIDDEN_CODE } from "../src/config/constants.js";
 import { purposeServiceBuilder } from "../src/services/purposeService.js";
 import { fileManager, getBffMockContext } from "./utils.js";
 
@@ -152,9 +151,7 @@ describe("getPurpose — reviewer enrichment", () => {
   );
 
   beforeEach(() => {
-    mockGetTenantContact
-      .mockReset()
-      .mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
+    mockGetTenantContact.mockClear();
     mockGetPurpose.mockReset();
     mockGetPurposes.mockReset();
     mockGetEServiceById.mockReset();
@@ -173,7 +170,7 @@ describe("getPurpose — reviewer enrichment", () => {
     mockGetAgreements.mockResolvedValue({ results: [agreement] });
   });
 
-  it("keeps delegation members and their contact responses paired", async () => {
+  it("returns the consumer and delegation members without looking up their contacts", async () => {
     const delegationId = generateId();
     mockGetPurpose.mockResolvedValue({
       data: { ...basePurpose, delegationId, reviewerWorkflow: undefined },
@@ -183,41 +180,25 @@ describe("getPurpose — reviewer enrichment", () => {
       delegateId: producerId,
       delegatorId: consumerId,
     });
-    mockGetTenantContact.mockImplementation(
-      ({ params }: { params: { tenantId: string } }) =>
-        params.tenantId === consumerId
-          ? Promise.resolve({ address: "consumer@example.org" })
-          : Promise.reject({
-              isAxiosError: true,
-              response: {
-                status: 403,
-                data: { errors: [{ code: TENANT_OPERATION_FORBIDDEN_CODE }] },
-              },
-            })
-    );
     const ctx = getBffMockContext(
       getMockContext({ authData: getMockAuthData(consumerId) })
     );
     const result = await purposeService.getPurpose(mockPurposeId, ctx);
+    expect(result.data.consumer).not.toHaveProperty("contactMail");
     expect(result.data.delegation).toEqual({
       id: delegationId,
       delegate: {
         id: producerId,
         name: producer.name,
         kind: producer.kind,
-        contactMail: undefined,
       },
       delegator: {
         id: consumerId,
         name: consumer.name,
         kind: consumer.kind,
-        contactMail: { address: "consumer@example.org" },
       },
     });
-    expect(mockGetTenantContact).toHaveBeenCalledWith({
-      params: { tenantId: producerId },
-      headers: ctx.headers,
-    });
+    expect(mockGetTenantContact).not.toHaveBeenCalled();
   });
 
   it.each([userRole.ADMIN_ROLE, userRole.VIEWER_ROLE, userRole.REVIEWER_ROLE])(
@@ -502,6 +483,7 @@ describe("getPurpose — reviewer enrichment", () => {
 
         const result = await retrieve({}, 0, 10, ctx);
 
+        expect(mockGetTenantContact).not.toHaveBeenCalled();
         expect(result.results[0]?.currentVersion).toBeUndefined();
         expect(result.results[0]?.waitingForApprovalVersion).toMatchObject(
           expectedWaitingVersion

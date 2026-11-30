@@ -43,9 +43,8 @@ import {
   purposeNotFound,
   tenantNotFound,
 } from "../model/errors.js";
-import { BffAppContext } from "../utilities/context.js";
+import { BffAppContext, Headers } from "../utilities/context.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
-import { omitUnavailableTenantContact } from "../utilities/tenantContactErrors.js";
 import { getLatestAgreement } from "./agreementService.js";
 import { getAllClients } from "./clientService.js";
 import { getSelfcareCompactUserById } from "./selfcareService.js";
@@ -126,7 +125,7 @@ export function purposeServiceBuilder(
 ) {
   async function enrichPurposeDelegation(
     delegationId: string,
-    { headers, logger }: WithLogger<BffAppContext>
+    headers: Headers
   ): Promise<bffApi.DelegationWithCompactTenants> {
     const delegation = await delegationProcessClient.delegation.getDelegation({
       params: { delegationId },
@@ -134,15 +133,10 @@ export function purposeServiceBuilder(
     });
     const [delegate, delegator] = await Promise.all(
       [delegation.delegateId, delegation.delegatorId].map(async (tenantId) => {
-        const [tenant, contactMail] = await Promise.all([
-          tenantProcessClient.tenant.getTenant({
-            params: { id: tenantId },
-            headers,
-          }),
-          tenantProcessClient.tenant
-            .getTenantContact({ params: { tenantId }, headers })
-            .catch(omitUnavailableTenantContact(logger)),
-        ]);
+        const tenant = await tenantProcessClient.tenant.getTenant({
+          params: { id: tenantId },
+          headers,
+        });
         if (!tenant) {
           throw tenantNotFound(tenantId);
         }
@@ -150,7 +144,6 @@ export function purposeServiceBuilder(
           id: tenant.id,
           name: tenant.name,
           kind: tenant.kind,
-          contactMail,
         };
       })
     );
@@ -169,7 +162,7 @@ export function purposeServiceBuilder(
     notifications: string[]
     // eslint-disable-next-line max-params, sonarjs/cognitive-complexity
   ): Promise<bffApi.Purpose> => {
-    const { authData, headers, correlationId, logger } = ctx;
+    const { authData, headers, correlationId } = ctx;
     const eservice = eservices.find((e) => e.id === purpose.eserviceId);
     if (!eservice) {
       throw eServiceNotFound(unsafeBrandId(purpose.eserviceId));
@@ -236,7 +229,7 @@ export function purposeServiceBuilder(
         : undefined;
 
     const delegation = purpose.delegationId
-      ? await enrichPurposeDelegation(purpose.delegationId, ctx)
+      ? await enrichPurposeDelegation(purpose.delegationId, headers)
       : undefined;
 
     const clients =
@@ -279,9 +272,6 @@ export function purposeServiceBuilder(
       }
     }
 
-    const consumerContactMail = await tenantProcessClient.tenant
-      .getTenantContact({ params: { tenantId: consumer.id }, headers })
-      .catch(omitUnavailableTenantContact(logger));
     return {
       id: purpose.id,
       title: purpose.title,
@@ -291,7 +281,6 @@ export function purposeServiceBuilder(
         id: consumer.id,
         name: consumer.name,
         kind: consumer.kind,
-        contactMail: consumerContactMail,
       },
       riskAnalysisForm:
         purpose.riskAnalysisForm &&

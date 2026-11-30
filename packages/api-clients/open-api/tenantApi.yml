@@ -1278,12 +1278,12 @@ paths:
     get:
       tags:
         - tenant
-      summary: Read the contact of the caller's organization
-      description: Returns the current contact email for a UI caller belonging to the specified tenant, including the latest legacy contact before migration.
+      summary: Read a tenant's contact email
+      description: Any authenticated UI user can read the specified tenant's contact email, including the latest legacy contact before migration.
       operationId: getTenantContact
       responses:
         "200":
-          description: The contact mail of the authenticated tenant
+          description: The contact email of the requested tenant
           content:
             application/json:
               schema:

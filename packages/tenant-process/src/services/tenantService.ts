@@ -2259,9 +2259,8 @@ export function tenantServiceBuilder(
 
     async getTenantContact(
       tenantId: TenantId,
-      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+      { logger }: WithLogger<AppContext<UIAuthData>>
     ): Promise<tenantApi.TenantContactMail> {
-      await assertRequesterAllowed(tenantId, authData);
       const { data: tenant } = await retrieveTenant(tenantId, readModelService);
       if (tenant.contactId) {
         const address = await readContactEmail(

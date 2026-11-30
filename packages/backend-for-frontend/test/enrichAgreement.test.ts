@@ -15,7 +15,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { tenantAttributeKind } from "../src/api/tenantApiConverter.js";
 import { PagoPAInteropBeClients } from "../src/clients/clientsProvider.js";
-import { TENANT_OPERATION_FORBIDDEN_CODE } from "../src/config/constants.js";
 import { enrichAgreement } from "../src/services/agreementService.js";
 import { BffAppContext } from "../src/utilities/context.js";
 import {
@@ -143,18 +142,12 @@ describe("enrichAgreement", () => {
     };
 
     const getTenantContact = vi.fn(
-      async ({ params }: { params: { tenantId: string } }) => {
-        if (params.tenantId === consumerId) {
-          return { address: "consumer@example.org" };
-        }
-        throw {
-          isAxiosError: true,
-          response: {
-            status: 403,
-            data: { errors: [{ code: TENANT_OPERATION_FORBIDDEN_CODE }] },
-          },
-        };
-      }
+      async ({ params }: { params: { tenantId: string } }) => ({
+        address:
+          params.tenantId === consumerId
+            ? "consumer@example.org"
+            : "producer@example.org",
+      })
     );
     const clients = {
       tenantProcessClient: {
@@ -209,7 +202,9 @@ describe("enrichAgreement", () => {
       params: { tenantId: consumerId },
       headers: ctx.headers,
     });
-    expect(actualAgreement.producer.contactMail).toBeUndefined();
+    expect(actualAgreement.producer.contactMail).toEqual({
+      address: "producer@example.org",
+    });
     expect(actualAgreement.consumer.contactMail).toEqual({
       address: "consumer@example.org",
     });

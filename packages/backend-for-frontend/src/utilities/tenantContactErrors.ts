@@ -1,8 +1,5 @@
 import { AxiosError, isAxiosError } from "axios";
 import { Logger } from "pagopa-interop-commons";
-import { Problem } from "pagopa-interop-models";
-
-import { TENANT_OPERATION_FORBIDDEN_CODE } from "../config/constants.js";
 
 // Zodios diagnostics can contain the request or response body, including the address.
 export function tenantContactRequestError(error: unknown): Error {
@@ -16,18 +13,10 @@ export function tenantContactRequestError(error: unknown): Error {
 export const omitUnavailableTenantContact =
   (logger: Logger) =>
   (error: unknown): undefined => {
-    if (!isAxiosError<Problem>(error)) {
+    if (!isAxiosError(error)) {
       throw tenantContactRequestError(error);
     }
     const response = error.response;
-    if (
-      response?.status === 403 &&
-      response.data?.errors?.some(
-        ({ code }) => code === TENANT_OPERATION_FORBIDDEN_CODE
-      )
-    ) {
-      return undefined;
-    }
     if (response?.status === 404) {
       return undefined;
     }

@@ -320,7 +320,6 @@ export const getTenantContactErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
   match(error.code)
-    .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
     .with(
       "tenantNotFound",
       "tenantContactNotFound",
