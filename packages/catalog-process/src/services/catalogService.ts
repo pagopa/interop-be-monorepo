@@ -1199,6 +1199,8 @@ export function catalogServiceBuilder(
         `Retrieving archiving monitoring for e-service ${eserviceId}, offset ${offset}, limit ${limit}`
       );
 
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
       const eservice = await retrieveEService(eserviceId, readModelService);
       await assertRequesterIsDelegateProducerOrProducer(
         eservice.data.producerId,

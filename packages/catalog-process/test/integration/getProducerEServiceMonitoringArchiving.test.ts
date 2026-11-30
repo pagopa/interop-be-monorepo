@@ -17,12 +17,14 @@ import {
   DescriptorState,
   descriptorState,
   EService,
+  featureFlagNotEnabled,
   generateId,
   operationForbidden,
   TenantId,
 } from "pagopa-interop-models";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { config } from "../../src/config/config.js";
 import { eServiceNotFound } from "../../src/model/domain/errors.js";
 import { ArchivingRow } from "../../src/model/domain/models.js";
 import {
@@ -40,6 +42,14 @@ describe("getProducerEServiceMonitoringArchiving", () => {
   const producerId: TenantId = generateId();
   const context = getMockContext({ authData: getMockAuthData(producerId) });
   const pagination = { offset: 0, limit: 50 };
+
+  beforeEach(() => {
+    config.featureFlagProducerDashboard = true;
+  });
+
+  afterEach(() => {
+    config.featureFlagProducerDashboard = false;
+  });
 
   const scheduledDescriptor = (
     version: string,
@@ -278,6 +288,20 @@ describe("getProducerEServiceMonitoringArchiving", () => {
         context
       )
     ).rejects.toThrowError(operationForbidden);
+  });
+
+  it("should throw featureFlagNotEnabled when the feature flag is disabled", async () => {
+    config.featureFlagProducerDashboard = false;
+
+    await expect(
+      catalogService.getProducerEServiceMonitoringArchiving(
+        generateId<EService["id"]>(),
+        pagination,
+        context
+      )
+    ).rejects.toThrowError(
+      featureFlagNotEnabled("featureFlagProducerDashboard")
+    );
   });
 
   it("should allow the delegate producer", async () => {
