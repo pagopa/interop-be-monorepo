@@ -2281,7 +2281,7 @@ export function tenantServiceBuilder(
           UIAuthData | M2MAuthData | M2MAdminAuthData | InternalAuthData
         >
       >
-    ): Promise<WithMetadata<Tenant & TenantHierarchy>> {
+    ): Promise<WithMetadata<TenantWithHierarchy>> {
       logger.info(`Retrieving tenant ${id}`);
       const tenant = await readModelService.getTenantByIdWithHierarchy(id);
       if (!tenant) {

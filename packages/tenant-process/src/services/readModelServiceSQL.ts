@@ -169,7 +169,7 @@ export function readModelServiceBuilderSQL(
 
     async getTenantByIdWithHierarchy(
       id: TenantId
-    ): Promise<WithMetadata<Tenant & TenantHierarchy> | undefined> {
+    ): Promise<WithMetadata<TenantWithHierarchy> | undefined> {
       return await readModelDB.transaction(async (tx) => {
         const tenant = await tenantReadModelService.getTenantById(id, tx);
         if (!tenant) {
