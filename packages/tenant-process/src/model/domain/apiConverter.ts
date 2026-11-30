@@ -2,7 +2,6 @@ import { tenantApi } from "pagopa-interop-api-clients";
 import {
   ExternalId,
   ParentTenant,
-  Tenant,
   TenantKind,
   tenantKind,
   TenantAttribute,
@@ -19,7 +18,7 @@ import {
 import { match, P } from "ts-pattern";
 
 import { invalidTenantFeature } from "./errors.js";
-import { TenantHierarchy } from "./models.js";
+import { TenantWithHierarchy } from "./models.js";
 
 function toApiTenantKind(input: TenantKind): tenantApi.TenantKind {
   return match<TenantKind, tenantApi.TenantKind>(input)
@@ -146,9 +145,7 @@ function toApiParentTenants(
   }));
 }
 
-export function toApiTenant(
-  tenant: Tenant & TenantHierarchy
-): tenantApi.Tenant {
+export function toApiTenant(tenant: TenantWithHierarchy): tenantApi.Tenant {
   return {
     id: tenant.id,
     kind: tenant.kind ? toApiTenantKind(tenant.kind) : undefined,

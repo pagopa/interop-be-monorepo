@@ -1,4 +1,9 @@
-import { bffApi } from "pagopa-interop-api-clients";
+import {
+  bffApi,
+  catalogApi,
+  delegationApi,
+  tenantApi,
+} from "pagopa-interop-api-clients";
 import {
   getMockedApiEservice,
   getMockedApiTenant,
@@ -17,7 +22,7 @@ describe("delegationApiConverter", () => {
   const delegateParentId = generateId();
   const producerParentId = generateId();
   const rootId = generateId();
-  const delegator = {
+  const delegator: tenantApi.Tenant = {
     ...getMockedApiTenant(),
     subUnitType: tenantUnitType.UO,
     parentTenants: [
@@ -29,7 +34,7 @@ describe("delegationApiConverter", () => {
       { id: rootId, name: "Tenant root" },
     ],
   };
-  const delegate = {
+  const delegate: tenantApi.Tenant = {
     ...getMockedApiTenant(),
     subUnitType: tenantUnitType.UO,
     parentTenants: [
@@ -41,7 +46,7 @@ describe("delegationApiConverter", () => {
       { id: rootId, name: "Tenant root" },
     ],
   };
-  const producer = {
+  const producer: tenantApi.Tenant = {
     ...getMockedApiTenant(),
     subUnitType: tenantUnitType.UO,
     parentTenants: [
@@ -53,8 +58,11 @@ describe("delegationApiConverter", () => {
       { id: rootId, name: "Tenant root" },
     ],
   };
-  const eservice = { ...getMockedApiEservice(), producerId: producer.id };
-  const delegation = {
+  const eservice: catalogApi.EService = {
+    ...getMockedApiEservice(),
+    producerId: producer.id,
+  };
+  const delegation: delegationApi.Delegation = {
     ...getMockDelegationApiDelegation(),
     delegatorId: delegator.id,
     delegateId: delegate.id,

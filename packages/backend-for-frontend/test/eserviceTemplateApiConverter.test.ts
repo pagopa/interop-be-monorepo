@@ -1,4 +1,8 @@
-import { bffApi, eserviceTemplateApi } from "pagopa-interop-api-clients";
+import {
+  bffApi,
+  eserviceTemplateApi,
+  tenantApi,
+} from "pagopa-interop-api-clients";
 import {
   getMockedApiEserviceTemplateVersion,
   getMockedApiEServiceTemplate,
@@ -48,7 +52,7 @@ describe("eserviceTemplateApiConverter", () => {
           }),
         ],
       });
-      const creator = {
+      const creator: tenantApi.Tenant = {
         ...getMockedApiTenant(),
         name: "Tenant UO",
         subUnitType: tenantUnitType.UO,

@@ -17,17 +17,17 @@ describe("API GET /consumer/delegatorsWithAgreements test", () => {
   const { subUnitType, parentTenants } = getMockTenantHierarchy({
     populateHierarchy: true,
   });
-  const mockDelegator1 = {
+  const mockDelegator1: delegationApi.CompactTenant = {
     ...tenantToApiCompactTenant(getMockTenant()),
     name: "Comune di Burione",
     ...(subUnitType !== undefined ? { subUnitType } : {}),
     ...(parentTenants !== undefined ? { parentTenants } : {}),
   };
-  const mockDelegator2 = {
+  const mockDelegator2: delegationApi.CompactTenant = {
     ...tenantToApiCompactTenant(getMockTenant()),
     name: "Comune di Milano",
   };
-  const mockDelegator3 = {
+  const mockDelegator3: delegationApi.CompactTenant = {
     ...tenantToApiCompactTenant(getMockTenant()),
     name: "DeleganteTre",
   };

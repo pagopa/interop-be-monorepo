@@ -1,4 +1,4 @@
-import { bffApi } from "pagopa-interop-api-clients";
+import { bffApi, tenantApi } from "pagopa-interop-api-clients";
 import {
   getMockedApiPurposeTemplate,
   getMockedApiTenant,
@@ -29,7 +29,7 @@ describe("toBffCatalogPurposeTemplate", () => {
     const parentTenantId = generateId<TenantId>();
     const rootTenantId = generateId<TenantId>();
     const template = getMockedApiPurposeTemplate();
-    const creator = {
+    const creator: tenantApi.Tenant = {
       ...getMockedApiTenant(),
       name: "Tenant UO",
       subUnitType: tenantUnitType.UO,
