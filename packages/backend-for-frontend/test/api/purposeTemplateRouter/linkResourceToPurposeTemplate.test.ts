@@ -98,7 +98,7 @@ describe("API POST /purposeTemplates/:purposeTemplateId/linkResource", () => {
       clients.purposeTemplateProcessClient.linkEServicesToPurposeTemplate
     ).toHaveBeenCalledTimes(0);
   });
-
+  
   it("Should return 400 when the process rejects linking a RECEIVE e-service template", async () => {
     const detail = `E-service template ${mockEServiceTemplateId} is in RECEIVE mode and cannot be linked to a purpose template.`;
     const problem = {
