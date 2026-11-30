@@ -200,6 +200,7 @@ export const createPurposeErrorMapper = (error: ApiError<ErrorCodes>): number =>
       () => HTTP_STATUS_FORBIDDEN
     )
     .with(
+      "eServiceModeNotAllowed",
       "invalidFreeOfChargeReason",
       "missingFreeOfChargeReason",
       "agreementNotFound",

@@ -1946,6 +1946,7 @@ export function purposeServiceBuilder(
       const createdAt = new Date();
 
       const eservice = await retrieveEService(eserviceId, readModelService);
+      assertEserviceMode(eservice, eserviceMode.deliver);
 
       const tenantKindToWriteInRA = await retrieveTenantKind(
         unsafeBrandId<TenantId>(purposeSeed.consumerId),
