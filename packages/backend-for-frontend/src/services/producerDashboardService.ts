@@ -160,8 +160,6 @@ export function producerDashboardServiceBuilder({
       descriptorId: string,
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.ProducerEServiceMonitoring> {
-      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
-
       logger.info(
         `Retrieving e-service monitoring for e-service ${eserviceId}, descriptor ${descriptorId}`
       );

@@ -1,10 +1,9 @@
 import { catalogApi, purposeApi } from "pagopa-interop-api-clients";
 import { getMockContext } from "pagopa-interop-commons-test";
-import { featureFlagNotEnabled, generateId } from "pagopa-interop-models";
+import { generateId } from "pagopa-interop-models";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PagoPAInteropBeClients } from "../src/clients/clientsProvider.js";
-import { config } from "../src/config/config.js";
 import { producerDashboardServiceBuilder } from "../src/services/producerDashboardService.js";
 import { BffAppContext } from "../src/utilities/context.js";
 
@@ -50,7 +49,6 @@ describe("getProducerEServiceMonitoring", () => {
     BffAppContext;
 
   beforeEach(() => {
-    config.featureFlagProducerDashboard = true;
     mockGetProducerEServiceMonitoringPurposes.mockResolvedValue(
       purposesResponse
     );
@@ -60,7 +58,6 @@ describe("getProducerEServiceMonitoring", () => {
   });
 
   afterEach(() => {
-    config.featureFlagProducerDashboard = false;
     vi.clearAllMocks();
   });
 
@@ -128,15 +125,5 @@ describe("getProducerEServiceMonitoring", () => {
     await expect(
       service.getProducerEServiceMonitoring(eserviceId, descriptorId, ctx)
     ).rejects.toThrow(error);
-  });
-
-  it("should throw featureFlagNotEnabled when the feature flag is disabled", async () => {
-    config.featureFlagProducerDashboard = false;
-
-    await expect(
-      service.getProducerEServiceMonitoring(eserviceId, descriptorId, ctx)
-    ).rejects.toThrow(featureFlagNotEnabled("featureFlagProducerDashboard"));
-    expect(mockGetProducerEServiceMonitoringPurposes).not.toHaveBeenCalled();
-    expect(mockGetProducerEServiceMonitoringAgreements).not.toHaveBeenCalled();
   });
 });
