@@ -38,7 +38,7 @@ import {
   getAttributeByIdErrorMapper,
   getAttributeByOriginAndCodeErrorMapper,
   getAttributesByNameErrorMapper,
-  updateAttributesSubunitPropagationErrorMapper,
+  updateAttributesSubunitPropagationFlagErrorMapper,
 } from "../utilities/errorMappers.js";
 
 const readModelDB = makeDrizzleConnection(config);
@@ -420,7 +420,7 @@ const attributeRouter = (
       try {
         validateAuthorization(ctx, [ADMIN_ROLE, M2M_ADMIN_ROLE]);
 
-        await attributeRegistryService.updateAttributesSubunitPropagation(
+        await attributeRegistryService.updateAttributesSubunitPropagationFlag(
           {
             attributeIds: req.body.attributeIds.map((id) => unsafeBrandId(id)),
           },
@@ -431,7 +431,7 @@ const attributeRouter = (
       } catch (error) {
         const errorRes = makeApiProblem(
           error,
-          updateAttributesSubunitPropagationErrorMapper,
+          updateAttributesSubunitPropagationFlagErrorMapper,
           ctx
         );
         return res.status(errorRes.status).send(errorRes);

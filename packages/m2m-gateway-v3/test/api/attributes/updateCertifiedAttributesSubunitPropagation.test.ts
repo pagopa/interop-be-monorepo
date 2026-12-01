@@ -24,7 +24,7 @@ describe("POST /certifiedAttributes/subunitPropagation/update router test", () =
   it.each(authorizedRoles)(
     "Should return 200 and perform service calls for user with role %s",
     async (role) => {
-      mockAttributeService.updateCertifiedAttributesSubunitPropagation =
+      mockAttributeService.updateCertifiedAttributesSubunitPropagationFlag =
         vi.fn();
 
       const token = generateToken(role);
@@ -33,7 +33,7 @@ describe("POST /certifiedAttributes/subunitPropagation/update router test", () =
       expect(res.status).toBe(200);
       expect(res.body).toEqual({});
       expect(
-        mockAttributeService.updateCertifiedAttributesSubunitPropagation
+        mockAttributeService.updateCertifiedAttributesSubunitPropagationFlag
       ).toHaveBeenCalledWith(seed, expect.any(Object)); // context
     }
   );

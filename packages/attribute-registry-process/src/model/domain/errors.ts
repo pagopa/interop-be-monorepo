@@ -68,31 +68,30 @@ export function tenantIsNotACertifier(
   });
 }
 
-export function attributeSubunitPropagationSelectionNotValid(): ApiError<ErrorCodes> {
+export function invalidSubunitPropagationRequest(): ApiError<ErrorCodes> {
   return new ApiError({
-    detail:
-      "The attribute selection must not contain duplicates nor more than one attribute",
-    code: "attributeSubunitPropagationSelectionNotValid",
-    title: "Subunit propagation selection not valid",
+    detail: "At most one attribute ID can be provided for subunit propagation",
+    code: "invalidSubunitPropagationRequest",
+    title: "Invalid subunit propagation request",
   });
 }
 
 export function manualSubunitPropagationUpdateDisabled(): ApiError<ErrorCodes> {
   return new ApiError({
     detail:
-      "Manual update of subunit propagation is disabled because propagation to subunits is forced",
+      "Manual update of subunit propagation is disabled because propagation to subunits is forced regardless of the attribute's propagation flag",
     code: "manualSubunitPropagationUpdateDisabled",
     title: "Manual subunit propagation update disabled",
   });
 }
 
-export function attributeNotEligibleForSubunitPropagation(
+export function attributeCannotBePropagatedToSubunits(
   attributeId: AttributeId,
   tenantId: TenantId
 ): ApiError<ErrorCodes> {
   return new ApiError({
-    detail: `Attribute ${attributeId} is not an eligible certified attribute of tenant ${tenantId} for subunit propagation`,
-    code: "attributeNotEligibleForSubunitPropagation",
-    title: "Attribute not eligible for subunit propagation",
+    detail: `Attribute ${attributeId} cannot be propagated to the subunits of tenant ${tenantId}`,
+    code: "attributeCannotBePropagatedToSubunits",
+    title: "Attribute cannot be propagated to subunits",
   });
 }

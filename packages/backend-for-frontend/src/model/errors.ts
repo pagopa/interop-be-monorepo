@@ -433,7 +433,7 @@ export function templateInstanceNotAllowed(
 export function manualSubunitPropagationUpdateDisabled(): ApiError<ErrorCodes> {
   return new ApiError({
     detail:
-      "Manual update of subunit propagation is disabled because propagation to subunits is forced",
+      "Manual update of subunit propagation is disabled because propagation to subunits is forced regardless of the attribute's propagation flag",
     code: "manualSubunitPropagationUpdateDisabled",
     title: "Manual subunit propagation update disabled",
   });

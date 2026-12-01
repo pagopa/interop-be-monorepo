@@ -7,8 +7,8 @@ import request from "supertest";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import {
-  attributeNotEligibleForSubunitPropagation,
-  attributeSubunitPropagationSelectionNotValid,
+  attributeCannotBePropagatedToSubunits,
+  invalidSubunitPropagationRequest,
   manualSubunitPropagationUpdateDisabled,
   tenantNotFound,
 } from "../../src/model/domain/errors.js";
@@ -20,7 +20,7 @@ describe("API POST /attributes/subunitPropagation/update", () => {
   };
 
   beforeEach(() => {
-    attributeRegistryService.updateAttributesSubunitPropagation = vi
+    attributeRegistryService.updateAttributesSubunitPropagationFlag = vi
       .fn()
       .mockResolvedValue(undefined);
   });
@@ -42,7 +42,7 @@ describe("API POST /attributes/subunitPropagation/update", () => {
       const res = await makeRequest(generateToken(role));
       expect(res.status).toBe(204);
       expect(
-        attributeRegistryService.updateAttributesSubunitPropagation
+        attributeRegistryService.updateAttributesSubunitPropagationFlag
       ).toHaveBeenCalledWith(seed, expect.anything());
     }
   );
@@ -67,11 +67,11 @@ describe("API POST /attributes/subunitPropagation/update", () => {
 
   it.each([
     {
-      error: attributeSubunitPropagationSelectionNotValid(),
+      error: invalidSubunitPropagationRequest(),
       expectedStatus: 400,
     },
     {
-      error: attributeNotEligibleForSubunitPropagation(
+      error: attributeCannotBePropagatedToSubunits(
         generateId<AttributeId>(),
         generateId<TenantId>()
       ),
@@ -82,7 +82,7 @@ describe("API POST /attributes/subunitPropagation/update", () => {
   ])(
     "Should return $expectedStatus if the service throws $error.code",
     async ({ error, expectedStatus }) => {
-      attributeRegistryService.updateAttributesSubunitPropagation = vi
+      attributeRegistryService.updateAttributesSubunitPropagationFlag = vi
         .fn()
         .mockRejectedValue(error);
       const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));

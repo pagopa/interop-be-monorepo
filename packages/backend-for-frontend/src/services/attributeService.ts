@@ -146,7 +146,7 @@ export function attributeServiceBuilder(
       };
     },
 
-    async updateAttributesSubunitPropagation(
+    async updateAttributesSubunitPropagationFlag(
       seed: bffApi.AttributeSubunitPropagationUpdateSeed,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<void> {
@@ -163,7 +163,7 @@ export function attributeServiceBuilder(
         throw manualSubunitPropagationUpdateDisabled();
       }
 
-      await attributeClient.updateAttributesSubunitPropagation(seed, {
+      await attributeClient.updateAttributesSubunitPropagationFlag(seed, {
         headers,
       });
     },

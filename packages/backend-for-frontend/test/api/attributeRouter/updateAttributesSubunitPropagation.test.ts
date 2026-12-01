@@ -16,7 +16,7 @@ describe("API POST /attributes/subunitPropagation/update", () => {
   };
 
   beforeEach(() => {
-    clients.attributeProcessClient.updateAttributesSubunitPropagation = vi
+    clients.attributeProcessClient.updateAttributesSubunitPropagationFlag = vi
       .fn()
       .mockResolvedValue(undefined);
   });
@@ -32,7 +32,7 @@ describe("API POST /attributes/subunitPropagation/update", () => {
     const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
     expect(res.status).toBe(204);
     expect(
-      clients.attributeProcessClient.updateAttributesSubunitPropagation
+      clients.attributeProcessClient.updateAttributesSubunitPropagationFlag
     ).toHaveBeenCalledWith(seed, expect.anything());
   });
 
@@ -45,7 +45,7 @@ describe("API POST /attributes/subunitPropagation/update", () => {
       config.featureFlagAooUoAttributesForcedPropagation = false;
     }
     expect(
-      clients.attributeProcessClient.updateAttributesSubunitPropagation
+      clients.attributeProcessClient.updateAttributesSubunitPropagationFlag
     ).not.toHaveBeenCalled();
   });
 

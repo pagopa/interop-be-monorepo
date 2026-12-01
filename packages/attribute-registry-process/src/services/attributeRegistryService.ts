@@ -35,8 +35,8 @@ import {
   originNotCompliant,
   tenantNotFound,
   attributeDuplicateByCodeOriginOrName,
-  attributeSubunitPropagationSelectionNotValid,
-  attributeNotEligibleForSubunitPropagation,
+  invalidSubunitPropagationRequest,
+  attributeCannotBePropagatedToSubunits,
   manualSubunitPropagationUpdateDisabled,
 } from "../model/domain/errors.js";
 import {
@@ -492,7 +492,7 @@ export function attributeRegistryServiceBuilder(
       return newInternalCertifiedDiscreteAttribute;
     },
 
-    async updateAttributesSubunitPropagation(
+    async updateAttributesSubunitPropagationFlag(
       { attributeIds }: { attributeIds: AttributeId[] },
       {
         authData,
@@ -514,37 +514,41 @@ export function attributeRegistryServiceBuilder(
       }
 
       if (attributeIds.length > 1) {
-        throw attributeSubunitPropagationSelectionNotValid();
+        throw invalidSubunitPropagationRequest();
       }
 
       const tenant = await retrieveTenant(
         authData.organizationId,
         readModelService
       );
-      const eligibleAttributes = await retrieveEligibleAttributes(
-        tenant,
-        readModelService
-      );
+      const attributesPropagatableToSubunits =
+        await retrieveAttributesPropagatableToSubunits(
+          tenant,
+          readModelService
+        );
 
-      const eligibleIds = eligibleAttributes.map(({ data }) => data.id);
-      const notEligibleId = attributeIds.find(
-        (id) => !eligibleIds.includes(id)
+      const attributeIdsPropagatableToSubunits =
+        attributesPropagatableToSubunits.map(({ data }) => data.id);
+      const attributeIdNotPropagatableToSubunits = attributeIds.find(
+        (id) => !attributeIdsPropagatableToSubunits.includes(id)
       );
-      if (notEligibleId) {
-        throw attributeNotEligibleForSubunitPropagation(
-          notEligibleId,
+      if (attributeIdNotPropagatableToSubunits) {
+        throw attributeCannotBePropagatedToSubunits(
+          attributeIdNotPropagatableToSubunits,
           tenant.id
         );
       }
 
-      const isPropagationChanged = (attribute: Attribute): boolean => {
+      const hasAttributeSubunitPropagationFlagChanged = (
+        attribute: Attribute
+      ): boolean => {
         const isCurrentlyEnabled = attribute.subunitPropagationEnabled ?? false;
         const isSelected = attributeIds.includes(attribute.id);
         return isCurrentlyEnabled !== isSelected;
       };
 
-      const events = eligibleAttributes
-        .filter(({ data }) => isPropagationChanged(data))
+      const events = attributesPropagatableToSubunits
+        .filter(({ data }) => hasAttributeSubunitPropagationFlagChanged(data))
         .map(({ data, metadata }) =>
           toCreateEventAttributeSubunitPropagationUpdated(
             {
@@ -563,8 +567,12 @@ export function attributeRegistryServiceBuilder(
   };
 }
 
-// The eligible attribute is the certified attribute identifying the main entity: origin IPA and code equal to its IPA code
-async function retrieveEligibleAttributes(
+// Retrieves the certified IPA attribute identifying the tenant's main entity,
+// regardless of whether propagation is enabled. The tenant must be a main entity
+// with an IPA external identifier, and the attribute's code must match that
+// identifier. Returns the attribute with its metadata, or an empty array if
+// these conditions are not met or no matching attribute exists.
+async function retrieveAttributesPropagatableToSubunits(
   tenant: Tenant,
   readModelService: ReadModelServiceSQL
 ): Promise<Array<WithMetadata<Attribute>>> {

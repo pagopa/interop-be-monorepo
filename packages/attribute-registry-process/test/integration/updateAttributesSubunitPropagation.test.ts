@@ -19,8 +19,8 @@ import { describe, it, expect } from "vitest";
 
 import { config } from "../../src/config/config.js";
 import {
-  attributeNotEligibleForSubunitPropagation,
-  attributeSubunitPropagationSelectionNotValid,
+  attributeCannotBePropagatedToSubunits,
+  invalidSubunitPropagationRequest,
   manualSubunitPropagationUpdateDisabled,
   tenantNotFound,
 } from "../../src/model/domain/errors.js";
@@ -31,13 +31,13 @@ import {
   readLastAttributeEvent,
 } from "../integrationUtils.js";
 
-describe("updateAttributesSubunitPropagation", () => {
+describe("updateAttributesSubunitPropagationFlag", () => {
   const ipaCode = "ipa-code";
   const tenant: Tenant = {
     ...getMockTenant(),
     externalId: { origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER, value: ipaCode },
   };
-  const getEligibleAttribute = (
+  const getAttributePropagatableToSubunits = (
     subunitPropagationEnabled?: boolean
   ): Attribute => ({
     ...getMockAttribute(attributeKind.certified),
@@ -50,18 +50,21 @@ describe("updateAttributesSubunitPropagation", () => {
   const ctx = getMockContext({ authData: getMockAuthData(tenant.id) });
 
   it("should enable the propagation and write the event", async () => {
-    const eligibleAttribute = getEligibleAttribute();
+    const attributePropagatableToSubunits =
+      getAttributePropagatableToSubunits();
     await addOneTenant(tenant);
-    await addOneAttribute(eligibleAttribute);
+    await addOneAttribute(attributePropagatableToSubunits);
 
-    await attributeRegistryService.updateAttributesSubunitPropagation(
-      { attributeIds: [eligibleAttribute.id] },
+    await attributeRegistryService.updateAttributesSubunitPropagationFlag(
+      { attributeIds: [attributePropagatableToSubunits.id] },
       ctx
     );
 
-    const event = await readLastAttributeEvent(eligibleAttribute.id);
+    const event = await readLastAttributeEvent(
+      attributePropagatableToSubunits.id
+    );
     expect(event).toMatchObject({
-      stream_id: eligibleAttribute.id,
+      stream_id: attributePropagatableToSubunits.id,
       version: "1",
       type: "AttributeSubunitPropagationUpdated",
       event_version: 1,
@@ -72,23 +75,26 @@ describe("updateAttributesSubunitPropagation", () => {
     });
     expect(payload.attribute).toEqual(
       toAttributeV1({
-        ...eligibleAttribute,
+        ...attributePropagatableToSubunits,
         subunitPropagationEnabled: true,
       })
     );
   });
 
   it("should disable the propagation if the attribute is not in the selection", async () => {
-    const eligibleAttribute = getEligibleAttribute(true);
+    const attributePropagatableToSubunits =
+      getAttributePropagatableToSubunits(true);
     await addOneTenant(tenant);
-    await addOneAttribute(eligibleAttribute);
+    await addOneAttribute(attributePropagatableToSubunits);
 
-    await attributeRegistryService.updateAttributesSubunitPropagation(
+    await attributeRegistryService.updateAttributesSubunitPropagationFlag(
       { attributeIds: [] },
       ctx
     );
 
-    const event = await readLastAttributeEvent(eligibleAttribute.id);
+    const event = await readLastAttributeEvent(
+      attributePropagatableToSubunits.id
+    );
     expect(event.version).toBe("1");
     expect(
       decodeProtobufPayload({
@@ -99,90 +105,104 @@ describe("updateAttributesSubunitPropagation", () => {
   });
 
   it("should not write any event if the selection matches the current state", async () => {
-    const eligibleAttribute = getEligibleAttribute(true);
+    const attributePropagatableToSubunits =
+      getAttributePropagatableToSubunits(true);
     await addOneTenant(tenant);
-    await addOneAttribute(eligibleAttribute);
+    await addOneAttribute(attributePropagatableToSubunits);
 
-    await attributeRegistryService.updateAttributesSubunitPropagation(
-      { attributeIds: [eligibleAttribute.id] },
+    await attributeRegistryService.updateAttributesSubunitPropagationFlag(
+      { attributeIds: [attributePropagatableToSubunits.id] },
       ctx
     );
 
-    const event = await readLastAttributeEvent(eligibleAttribute.id);
+    const event = await readLastAttributeEvent(
+      attributePropagatableToSubunits.id
+    );
     expect(event.version).toBe("0");
   });
 
-  it("should throw attributeSubunitPropagationSelectionNotValid if the selection has duplicates or more than one attribute", async () => {
-    const eligibleAttribute = getEligibleAttribute();
+  it("should throw invalidSubunitPropagationRequest if more than one attribute ID is provided", async () => {
+    const attributePropagatableToSubunits =
+      getAttributePropagatableToSubunits();
     await addOneTenant(tenant);
-    await addOneAttribute(eligibleAttribute);
+    await addOneAttribute(attributePropagatableToSubunits);
 
     await expect(
-      attributeRegistryService.updateAttributesSubunitPropagation(
-        { attributeIds: [eligibleAttribute.id, eligibleAttribute.id] },
+      attributeRegistryService.updateAttributesSubunitPropagationFlag(
+        {
+          attributeIds: [
+            attributePropagatableToSubunits.id,
+            attributePropagatableToSubunits.id,
+          ],
+        },
         ctx
       )
-    ).rejects.toThrowError(attributeSubunitPropagationSelectionNotValid());
+    ).rejects.toThrowError(invalidSubunitPropagationRequest());
     await expect(
-      attributeRegistryService.updateAttributesSubunitPropagation(
-        { attributeIds: [eligibleAttribute.id, generateId()] },
+      attributeRegistryService.updateAttributesSubunitPropagationFlag(
+        { attributeIds: [attributePropagatableToSubunits.id, generateId()] },
         ctx
       )
-    ).rejects.toThrowError(attributeSubunitPropagationSelectionNotValid());
+    ).rejects.toThrowError(invalidSubunitPropagationRequest());
   });
 
   it.each([
     {
       description: "belongs to another tenant",
-      attribute: { ...getEligibleAttribute(), code: "other-ipa-code" },
+      attribute: {
+        ...getAttributePropagatableToSubunits(),
+        code: "other-ipa-code",
+      },
     },
   ])(
-    "should throw attributeNotEligibleForSubunitPropagation if the attribute $description",
+    "should throw attributeCannotBePropagatedToSubunits if the attribute $description",
     async ({ attribute }) => {
       await addOneTenant(tenant);
-      await addOneAttribute(getEligibleAttribute());
+      await addOneAttribute(getAttributePropagatableToSubunits());
       await addOneAttribute(attribute);
 
       await expect(
-        attributeRegistryService.updateAttributesSubunitPropagation(
+        attributeRegistryService.updateAttributesSubunitPropagationFlag(
           { attributeIds: [attribute.id] },
           ctx
         )
       ).rejects.toThrowError(
-        attributeNotEligibleForSubunitPropagation(attribute.id, tenant.id)
+        attributeCannotBePropagatedToSubunits(attribute.id, tenant.id)
       );
     }
   );
 
-  it("should throw attributeNotEligibleForSubunitPropagation if the requester is a subunit", async () => {
+  it("should throw attributeCannotBePropagatedToSubunits if the requester is a subunit", async () => {
     const subunit: Tenant = { ...tenant, subUnitType: "AOO" };
-    const eligibleAttribute = getEligibleAttribute();
+    const attributePropagatableToSubunits =
+      getAttributePropagatableToSubunits();
     await addOneTenant(subunit);
-    await addOneAttribute(eligibleAttribute);
+    await addOneAttribute(attributePropagatableToSubunits);
 
     await expect(
-      attributeRegistryService.updateAttributesSubunitPropagation(
-        { attributeIds: [eligibleAttribute.id] },
+      attributeRegistryService.updateAttributesSubunitPropagationFlag(
+        { attributeIds: [attributePropagatableToSubunits.id] },
         ctx
       )
     ).rejects.toThrowError(
-      attributeNotEligibleForSubunitPropagation(
-        eligibleAttribute.id,
+      attributeCannotBePropagatedToSubunits(
+        attributePropagatableToSubunits.id,
         subunit.id
       )
     );
   });
 
   it("should throw manualSubunitPropagationUpdateDisabled and write no event if the forced propagation feature flag is enabled", async () => {
-    const eligibleAttribute = getEligibleAttribute();
+    const attributePropagatableToSubunits =
+      getAttributePropagatableToSubunits();
     await addOneTenant(tenant);
-    await addOneAttribute(eligibleAttribute);
+    await addOneAttribute(attributePropagatableToSubunits);
 
     config.featureFlagAooUoAttributesForcedPropagation = true;
     try {
       await expect(
-        attributeRegistryService.updateAttributesSubunitPropagation(
-          { attributeIds: [eligibleAttribute.id] },
+        attributeRegistryService.updateAttributesSubunitPropagationFlag(
+          { attributeIds: [attributePropagatableToSubunits.id] },
           ctx
         )
       ).rejects.toThrowError(manualSubunitPropagationUpdateDisabled());
@@ -190,14 +210,16 @@ describe("updateAttributesSubunitPropagation", () => {
       config.featureFlagAooUoAttributesForcedPropagation = false;
     }
 
-    const event = await readLastAttributeEvent(eligibleAttribute.id);
+    const event = await readLastAttributeEvent(
+      attributePropagatableToSubunits.id
+    );
     expect(event.version).toBe("0");
   });
 
   it("should throw tenantNotFound if the requester tenant does not exist", async () => {
     const unknownTenantId = generateId<TenantId>();
     await expect(
-      attributeRegistryService.updateAttributesSubunitPropagation(
+      attributeRegistryService.updateAttributesSubunitPropagationFlag(
         { attributeIds: [] },
         getMockContext({ authData: getMockAuthData(unknownTenantId) })
       )

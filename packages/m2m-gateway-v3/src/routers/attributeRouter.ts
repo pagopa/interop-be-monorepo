@@ -200,7 +200,7 @@ const attributeRouter = (
         try {
           validateAuthorization(ctx, [M2M_ADMIN_ROLE]);
 
-          await attributeService.updateCertifiedAttributesSubunitPropagation(
+          await attributeService.updateCertifiedAttributesSubunitPropagationFlag(
             req.body,
             ctx
           );

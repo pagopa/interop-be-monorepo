@@ -10,16 +10,17 @@ import {
 } from "../../integrationUtils.js";
 import { getMockM2MAdminAppContext } from "../../mockUtils.js";
 
-describe("updateCertifiedAttributesSubunitPropagation", () => {
-  const mockUpdateAttributesSubunitPropagation = vi.fn();
+describe("updateCertifiedAttributesSubunitPropagationFlag", () => {
+  const mockUpdateAttributesSubunitPropagationFlag = vi.fn();
 
   mockInteropBeClients.attributeProcessClient = {
-    updateAttributesSubunitPropagation: mockUpdateAttributesSubunitPropagation,
+    updateAttributesSubunitPropagationFlag:
+      mockUpdateAttributesSubunitPropagationFlag,
   } as unknown as PagoPAInteropBeClients["attributeProcessClient"];
 
   beforeEach(() => {
     // Clear mock counters and call information before each test
-    mockUpdateAttributesSubunitPropagation.mockClear();
+    mockUpdateAttributesSubunitPropagationFlag.mockClear();
   });
 
   it("Should succeed and perform API clients calls", async () => {
@@ -28,7 +29,7 @@ describe("updateCertifiedAttributesSubunitPropagation", () => {
     };
 
     const result =
-      await attributeService.updateCertifiedAttributesSubunitPropagation(
+      await attributeService.updateCertifiedAttributesSubunitPropagationFlag(
         seed,
         getMockM2MAdminAppContext()
       );
@@ -37,7 +38,7 @@ describe("updateCertifiedAttributesSubunitPropagation", () => {
     expectApiClientPostToHaveBeenCalledWith({
       mockPost:
         mockInteropBeClients.attributeProcessClient
-          .updateAttributesSubunitPropagation,
+          .updateAttributesSubunitPropagationFlag,
       body: seed,
     });
   });

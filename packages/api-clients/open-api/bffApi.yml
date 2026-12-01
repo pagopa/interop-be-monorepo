@@ -9036,8 +9036,8 @@ paths:
       summary: Updates certified attributes propagation to subunits
       tags:
         - attributes
-      operationId: updateAttributesSubunitPropagation
-      description: Updates the selection of the certified attributes of the requester extended to its subunits (AOO/UO)
+      operationId: updateAttributesSubunitPropagationFlag
+      description: Updates the flag that enables propagation of the certified attribute to subunits (AOO/UO).
       requestBody:
         required: true
         content:
@@ -17975,7 +17975,9 @@ components:
           format: date-time
         subunitPropagationEnabled:
           type: boolean
-          description: "whether the certified attribute is extended to the subunits (AOO/UO) of the holder; absent means disabled"
+          description: >-
+            indicates whether propagation of the certified attribute to the tenant's
+            subunits (AOO/UO) is enabled.
       required:
         - id
         - description

@@ -19,7 +19,7 @@ const {
   HTTP_STATUS_UNAUTHORIZED,
 } = constants;
 
-export const updateAttributesSubunitPropagationErrorMapper = (
+export const updateAttributesSubunitPropagationFlagErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
   match(error.code)
