@@ -7,11 +7,11 @@ import request from "supertest";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { toApiTenant } from "../../src/model/domain/apiConverter.js";
-import { TenantHierarchy } from "../../src/model/domain/models.js";
+import { TenantWithHierarchy } from "../../src/model/domain/models.js";
 import { api, tenantService } from "../vitest.api.setup.js";
 
 describe("API GET /consumers test", () => {
-  const tenant1: Tenant & TenantHierarchy = {
+  const tenant1: TenantWithHierarchy = {
     ...getMockTenant(),
     name: "Tenant 1",
     subUnitType: tenantUnitType.UO,

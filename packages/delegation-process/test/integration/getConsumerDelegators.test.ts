@@ -24,7 +24,7 @@ import {
 } from "../integrationUtils.js";
 
 describe("getConsumerDelegators", () => {
-  const rootTenant = { ...getMockTenant(), name: "Regione" };
+  const rootTenant: Tenant = { ...getMockTenant(), name: "Regione" };
   const parentTenant: Tenant = {
     ...getMockTenant(),
     name: "Direzione",

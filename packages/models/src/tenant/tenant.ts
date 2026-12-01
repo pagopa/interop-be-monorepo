@@ -211,6 +211,12 @@ export const ParentTenant = z.object({
 });
 export type ParentTenant = z.infer<typeof ParentTenant>;
 
+export const ParentTenants = z.union([
+  z.tuple([ParentTenant]),
+  z.tuple([ParentTenant, ParentTenant]),
+]);
+export type ParentTenants = z.infer<typeof ParentTenants>;
+
 export const CompactTenant = z.object({
   id: TenantId,
   attributes: z.array(TenantAttribute),
@@ -221,6 +227,8 @@ export const CompactOrganization = z.object({
   id: TenantId,
   name: z.string(),
   subUnitType: TenantUnitType.optional(),
-  parentTenants: z.array(ParentTenant).max(2).optional(),
+  parentTenants: z
+    .union([z.tuple([ParentTenant]), z.tuple([ParentTenant, ParentTenant])])
+    .optional(),
 });
 export type CompactOrganization = z.infer<typeof CompactOrganization>;

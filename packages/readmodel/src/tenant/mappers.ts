@@ -1,4 +1,4 @@
-import { ParentTenant } from "pagopa-interop-models";
+import { ParentTenant, ParentTenants } from "pagopa-interop-models";
 
 export function toParentTenants({
   parentTenantId,
@@ -12,7 +12,7 @@ export function toParentTenants({
   parentTenantSubUnitType: string | null;
   rootTenantId: string | null;
   rootTenantName: string | null;
-}): ParentTenant[] | undefined {
+}): ParentTenants | undefined {
   if (parentTenantId === null || parentTenantName === null) {
     return undefined;
   }
