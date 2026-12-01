@@ -891,6 +891,7 @@ export const getProducerEServiceMonitoringArchivingAgreementsErrorMapper = (
     )
     .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
     .with("notValidDescriptor", () => HTTP_STATUS_BAD_REQUEST)
+    .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
 export const submitDelegatedArchivingErrorMapper = (

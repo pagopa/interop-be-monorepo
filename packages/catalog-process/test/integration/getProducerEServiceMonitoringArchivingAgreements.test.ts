@@ -24,6 +24,7 @@ import {
   DescriptorState,
   EService,
   EServiceId,
+  featureFlagNotEnabled,
   generateId,
   operationForbidden,
   Tenant,
@@ -32,8 +33,9 @@ import {
   tenantKind,
   UserId,
 } from "pagopa-interop-models";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { config } from "../../src/config/config.js";
 import {
   eServiceDescriptorNotFound,
   eServiceNotFound,
@@ -87,6 +89,7 @@ describe("getProducerEServiceMonitoringArchivingAgreements", () => {
   let eservice: EService;
 
   beforeEach(() => {
+    config.featureFlagProducerDashboard = true;
     producerId = generateId<TenantId>();
     descriptor = getArchivingDescriptor("2");
     eservice = {
@@ -94,6 +97,10 @@ describe("getProducerEServiceMonitoringArchivingAgreements", () => {
       name: "Anagrafe",
       descriptors: [descriptor],
     };
+  });
+
+  afterEach(() => {
+    config.featureFlagProducerDashboard = false;
   });
 
   const addConsumer = async (
@@ -370,6 +377,15 @@ describe("getProducerEServiceMonitoringArchivingAgreements", () => {
 
     await expect(getArchivingAgreements()).rejects.toThrowError(
       notValidDescriptorState(descriptor.id, descriptorState.archiving)
+    );
+  });
+
+  it("should throw featureFlagNotEnabled when the feature flag is disabled", async () => {
+    config.featureFlagProducerDashboard = false;
+    await addOneEService(eservice);
+
+    await expect(getArchivingAgreements()).rejects.toThrowError(
+      featureFlagNotEnabled("featureFlagProducerDashboard")
     );
   });
 

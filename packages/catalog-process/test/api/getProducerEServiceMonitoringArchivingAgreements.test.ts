@@ -6,6 +6,7 @@ import {
   DescriptorId,
   descriptorState,
   EServiceId,
+  featureFlagNotEnabled,
   generateId,
   operationForbidden,
 } from "pagopa-interop-models";
@@ -103,6 +104,10 @@ describe("API GET /producers/eservices/{eserviceId}/descriptors/{descriptorId}/m
     {
       error: notValidDescriptorState(descriptorId, descriptorState.published),
       expectedStatus: 400,
+    },
+    {
+      error: featureFlagNotEnabled("featureFlagProducerDashboard"),
+      expectedStatus: 501,
     },
     { error: new Error("Unexpected error"), expectedStatus: 500 },
   ])(
