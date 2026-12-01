@@ -33,6 +33,7 @@ import {
   isValidDescriptor,
 } from "../services/validators.js";
 import { toBffCompactAgreement } from "./agreementApiConverter.js";
+import { toBffApiParentTenants } from "./tenantApiConverter.js";
 
 export function toEserviceCatalogProcessQueryParams(
   queryParams: bffApi.BffGetCatalogQueryParam
@@ -88,6 +89,8 @@ export function toBffCatalogTenant(
     name: organization.name,
     hasUnreadNotifications: hasNotifications || false,
     selfcareId: organization.selfcareId,
+    subUnitType: organization.subUnitType,
+    parentTenants: toBffApiParentTenants(organization.parentTenants),
   };
 }
 
@@ -116,6 +119,8 @@ export function toBffCatalogApiEService(
       id: eservice.producerId,
       name: producerTenant.name,
       selfcareId: producerTenant.selfcareId,
+      subUnitType: producerTenant.subUnitType,
+      parentTenants: toBffApiParentTenants(producerTenant.parentTenants),
     },
     isMine: isRequesterEqProducer,
   };
@@ -157,6 +162,8 @@ export async function toBffCatalogDescriptorEService(
       id: producerTenant.id,
       name: producerTenant.name,
       kind: producerTenant.kind,
+      subUnitType: producerTenant.subUnitType,
+      parentTenants: toBffApiParentTenants(producerTenant.parentTenants),
     },
     description: eservice.description,
     technology: eservice.technology,
@@ -475,6 +482,8 @@ export function toCompactEservice(
       id: producer.id,
       name: producer.name,
       kind: producer.kind,
+      subUnitType: producer.subUnitType,
+      parentTenants: toBffApiParentTenants(producer.parentTenants),
     },
   };
 }
@@ -530,6 +539,8 @@ export function toBffEServiceTemplateInstance(
     name: eservice.name,
     producerId: producer.id,
     producerName: producer.name,
+    producerSubUnitType: producer.subUnitType,
+    producerParentTenants: toBffApiParentTenants(producer.parentTenants),
     latestDescriptor: descriptorsToInclude.at(-1),
     descriptors: descriptorsToInclude,
     instanceLabel: eservice.instanceLabel,

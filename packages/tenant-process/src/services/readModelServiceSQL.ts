@@ -167,6 +167,42 @@ export function readModelServiceBuilderSQL(
       return await tenantReadModelService.getTenantById(id);
     },
 
+    async getTenantByIdWithHierarchy(
+      id: TenantId
+    ): Promise<WithMetadata<TenantWithHierarchy> | undefined> {
+      return await readModelDB.transaction(async (tx) => {
+        const tenant = await tenantReadModelService.getTenantById(id, tx);
+        if (!tenant) {
+          return undefined;
+        }
+
+        const queryResult = await tx
+          .select({
+            tenantId: tenantInReadmodelTenant.id,
+            ...tenantHierarchySelection,
+          })
+          .from(tenantInReadmodelTenant)
+          .leftJoin(
+            parentTenantTable,
+            eq(tenantInReadmodelTenant.parentTenantId, parentTenantTable.id)
+          )
+          .leftJoin(
+            rootTenantTable,
+            eq(tenantInReadmodelTenant.rootTenantId, rootTenantTable.id)
+          )
+          .where(eq(tenantInReadmodelTenant.id, id));
+        const parentTenants = getHierarchyByTenantId(queryResult).get(id);
+
+        return {
+          ...tenant,
+          data: {
+            ...tenant.data,
+            ...(parentTenants ? { parentTenants } : {}),
+          },
+        };
+      });
+    },
+
     async getTenantByName(
       name: string
     ): Promise<WithMetadata<Tenant> | undefined> {
@@ -274,15 +310,24 @@ export function readModelServiceBuilderSQL(
       producerId: string;
       offset: number;
       limit: number;
-    }): Promise<ListResult<Tenant>> {
+    }): Promise<ListResult<TenantWithHierarchy>> {
       return await readModelDB.transaction(async (tx) => {
         const queryResult = await tx
-          .select(
-            withTotalCount({
+          .select({
+            ...withTotalCount({
               tenantId: tenantInReadmodelTenant.id,
-            })
-          )
+            }),
+            ...tenantHierarchySelection,
+          })
           .from(tenantInReadmodelTenant)
+          .leftJoin(
+            parentTenantTable,
+            eq(tenantInReadmodelTenant.parentTenantId, parentTenantTable.id)
+          )
+          .leftJoin(
+            rootTenantTable,
+            eq(tenantInReadmodelTenant.rootTenantId, rootTenantTable.id)
+          )
           .innerJoin(
             agreementInReadmodelAgreement,
             and(
@@ -300,15 +345,26 @@ export function readModelServiceBuilderSQL(
           .where(
             and(
               consumerName
-                ? ilikeEscaped(
+                ? getTenantHierarchyNameFilter(
+                    consumerName,
                     tenantInReadmodelTenant.name,
-                    `%${escapeSqlLike(consumerName)}%`
+                    tenantInReadmodelTenant.parentTenantId,
+                    parentTenantTable.name,
+                    tenantInReadmodelTenant.rootTenantId,
+                    rootTenantTable.name
                   )
                 : undefined,
               isNotNull(tenantInReadmodelTenant.selfcareId)
             )
           )
-          .groupBy(tenantInReadmodelTenant.id)
+          .groupBy(
+            tenantInReadmodelTenant.id,
+            parentTenantTable.id,
+            parentTenantTable.name,
+            parentTenantTable.subUnitType,
+            rootTenantTable.id,
+            rootTenantTable.name
+          )
           .orderBy(ascLower(tenantInReadmodelTenant.name))
           .limit(limit)
           .offset(offset);
@@ -318,8 +374,15 @@ export function readModelServiceBuilderSQL(
           tenantIds,
           tx
         );
+        const hierarchyById = getHierarchyByTenantId(queryResult);
         return createListResult(
-          tenants.map((tenantWithMetadata) => tenantWithMetadata.data),
+          tenants.map(({ data }) => {
+            const parentTenants = hierarchyById.get(data.id);
+            return {
+              ...data,
+              ...(parentTenants ? { parentTenants } : {}),
+            };
+          }),
           queryResult[0]?.totalCount
         );
       });
@@ -333,15 +396,24 @@ export function readModelServiceBuilderSQL(
       producerName: string | undefined;
       offset: number;
       limit: number;
-    }): Promise<ListResult<Tenant>> {
+    }): Promise<ListResult<TenantWithHierarchy>> {
       return await readModelDB.transaction(async (tx) => {
         const queryResult = await tx
-          .select(
-            withTotalCount({
+          .select({
+            ...withTotalCount({
               tenantId: tenantInReadmodelTenant.id,
-            })
-          )
+            }),
+            ...tenantHierarchySelection,
+          })
           .from(tenantInReadmodelTenant)
+          .leftJoin(
+            parentTenantTable,
+            eq(tenantInReadmodelTenant.parentTenantId, parentTenantTable.id)
+          )
+          .leftJoin(
+            rootTenantTable,
+            eq(tenantInReadmodelTenant.rootTenantId, rootTenantTable.id)
+          )
           .innerJoin(
             eserviceInReadmodelCatalog,
             and(
@@ -354,15 +426,26 @@ export function readModelServiceBuilderSQL(
           .where(
             and(
               producerName
-                ? ilikeEscaped(
+                ? getTenantHierarchyNameFilter(
+                    producerName,
                     tenantInReadmodelTenant.name,
-                    `%${escapeSqlLike(producerName)}%`
+                    tenantInReadmodelTenant.parentTenantId,
+                    parentTenantTable.name,
+                    tenantInReadmodelTenant.rootTenantId,
+                    rootTenantTable.name
                   )
                 : undefined,
               isNotNull(tenantInReadmodelTenant.selfcareId)
             )
           )
-          .groupBy(tenantInReadmodelTenant.id)
+          .groupBy(
+            tenantInReadmodelTenant.id,
+            parentTenantTable.id,
+            parentTenantTable.name,
+            parentTenantTable.subUnitType,
+            rootTenantTable.id,
+            rootTenantTable.name
+          )
           .orderBy(ascLower(tenantInReadmodelTenant.name))
           .limit(limit)
           .offset(offset);
@@ -372,8 +455,15 @@ export function readModelServiceBuilderSQL(
           tenantIds,
           tx
         );
+        const hierarchyById = getHierarchyByTenantId(queryResult);
         return createListResult(
-          tenants.map((tenantWithMetadata) => tenantWithMetadata.data),
+          tenants.map(({ data }) => {
+            const parentTenants = hierarchyById.get(data.id);
+            return {
+              ...data,
+              ...(parentTenants ? { parentTenants } : {}),
+            };
+          }),
           queryResult[0]?.totalCount
         );
       });
@@ -444,10 +534,12 @@ export function readModelServiceBuilderSQL(
       limit: number;
     }): Promise<ListResult<tenantApi.CertifiedAttribute>> {
       const res = await readModelDB
-        .select(
-          withTotalCount({
+        .select({
+          ...withTotalCount({
+            tenantId: tenantInReadmodelTenant.id,
             id: tenantInReadmodelTenant.id,
             name: tenantInReadmodelTenant.name,
+            subUnitType: tenantInReadmodelTenant.subUnitType,
             attributeId: attributeInReadmodelAttribute.id,
             attributeName: attributeInReadmodelAttribute.name,
             kind: sql<tenantApi.CertifiedAttributeKind>`CASE
@@ -457,8 +549,9 @@ export function readModelServiceBuilderSQL(
             END`.as("kind"),
             discreteValue:
               tenantCertifiedDiscreteAttributeInReadmodelTenant.discreteValue,
-          })
-        )
+          }),
+          ...tenantHierarchySelection,
+        })
         .from(attributeInReadmodelAttribute)
         .leftJoin(
           tenantCertifiedAttributeInReadmodelTenant,
@@ -502,6 +595,14 @@ export function readModelServiceBuilderSQL(
             )
           )
         )
+        .leftJoin(
+          parentTenantTable,
+          eq(tenantInReadmodelTenant.parentTenantId, parentTenantTable.id)
+        )
+        .leftJoin(
+          rootTenantTable,
+          eq(tenantInReadmodelTenant.rootTenantId, rootTenantTable.id)
+        )
         .where(
           and(
             eq(attributeInReadmodelAttribute.origin, certifierId),
@@ -518,10 +619,15 @@ export function readModelServiceBuilderSQL(
         .limit(limit)
         .offset(offset);
 
+      const hierarchyByTenantId = getHierarchyByTenantId(res);
       return createListResult(
         res.map((row) => ({
           id: row.id,
           name: row.name,
+          subUnitType: row.subUnitType
+            ? tenantApi.TenantUnitType.parse(row.subUnitType)
+            : undefined,
+          parentTenants: hierarchyByTenantId.get(row.tenantId),
           attributeId: row.attributeId,
           attributeName: row.attributeName,
           kind: row.kind,
