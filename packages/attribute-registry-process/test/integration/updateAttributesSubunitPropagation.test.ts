@@ -49,7 +49,7 @@ describe("updateAttributesSubunitPropagationFlag", () => {
   });
   const ctx = getMockContext({ authData: getMockAuthData(tenant.id) });
 
-  it("should enable the propagation and write the event", async () => {
+  it("should enable the subunit propagation flag and write an event when the attribute ID is selected", async () => {
     const attributePropagatableToSubunits =
       getAttributePropagatableToSubunits();
     await addOneTenant(tenant);
@@ -81,7 +81,7 @@ describe("updateAttributesSubunitPropagationFlag", () => {
     );
   });
 
-  it("should disable the propagation if the attribute is not in the selection", async () => {
+  it("should disable the subunit propagation flag when the attribute ID list is empty", async () => {
     const attributePropagatableToSubunits =
       getAttributePropagatableToSubunits(true);
     await addOneTenant(tenant);
@@ -104,7 +104,7 @@ describe("updateAttributesSubunitPropagationFlag", () => {
     ).toBe(false);
   });
 
-  it("should not write any event if the selection matches the current state", async () => {
+  it("should not write an event when the selected attribute's subunit propagation flag is already enabled", async () => {
     const attributePropagatableToSubunits =
       getAttributePropagatableToSubunits(true);
     await addOneTenant(tenant);
@@ -146,31 +146,24 @@ describe("updateAttributesSubunitPropagationFlag", () => {
     ).rejects.toThrowError(invalidSubunitPropagationRequest());
   });
 
-  it.each([
-    {
-      description: "belongs to another tenant",
-      attribute: {
-        ...getAttributePropagatableToSubunits(),
-        code: "other-ipa-code",
-      },
-    },
-  ])(
-    "should throw attributeCannotBePropagatedToSubunits if the attribute $description",
-    async ({ attribute }) => {
-      await addOneTenant(tenant);
-      await addOneAttribute(getAttributePropagatableToSubunits());
-      await addOneAttribute(attribute);
+  it("should throw attributeCannotBePropagatedToSubunits if the attribute identifies an IPA entity other than the requesting tenant", async () => {
+    const attribute = {
+      ...getAttributePropagatableToSubunits(),
+      code: "other-ipa-code",
+    };
+    await addOneTenant(tenant);
+    await addOneAttribute(getAttributePropagatableToSubunits());
+    await addOneAttribute(attribute);
 
-      await expect(
-        attributeRegistryService.updateAttributesSubunitPropagationFlag(
-          { attributeIds: [attribute.id] },
-          ctx
-        )
-      ).rejects.toThrowError(
-        attributeCannotBePropagatedToSubunits(attribute.id, tenant.id)
-      );
-    }
-  );
+    await expect(
+      attributeRegistryService.updateAttributesSubunitPropagationFlag(
+        { attributeIds: [attribute.id] },
+        ctx
+      )
+    ).rejects.toThrowError(
+      attributeCannotBePropagatedToSubunits(attribute.id, tenant.id)
+    );
+  });
 
   it("should throw attributeCannotBePropagatedToSubunits if the requester is a subunit", async () => {
     const subunit: Tenant = { ...tenant, subUnitType: "AOO" };
