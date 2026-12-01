@@ -4,10 +4,9 @@ import { authRole } from "pagopa-interop-commons";
 import { generateToken } from "pagopa-interop-commons-test";
 import { featureFlagNotEnabled, generateId } from "pagopa-interop-models";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appBasePath } from "../../../src/config/appBasePath.js";
-import { config } from "../../../src/config/config.js";
 import { api, services } from "../../vitest.api.setup.js";
 
 describe("API GET /producers/dashboard/consumers/{consumerId} test", () => {
@@ -29,14 +28,9 @@ describe("API GET /producers/dashboard/consumers/{consumerId} test", () => {
   };
 
   beforeEach(() => {
-    config.featureFlagProducerDashboard = true;
     services.producerDashboardService.getProducerDashboardConsumer = vi
       .fn()
       .mockResolvedValue(mockConsumer);
-  });
-
-  afterEach(() => {
-    config.featureFlagProducerDashboard = false;
   });
 
   const makeRequest = async (

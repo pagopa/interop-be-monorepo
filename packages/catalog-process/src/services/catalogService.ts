@@ -1160,6 +1160,9 @@ export function catalogServiceBuilder(
       logger.info(
         `Retrieving producer dashboard consumer ${consumerId} for ${authData.organizationId}, q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
       );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
       return readModelService.getProducerDashboardConsumer(
         authData.organizationId,
         consumerId,
@@ -1305,6 +1308,8 @@ export function catalogServiceBuilder(
       logger.info(
         `Retrieving archiving monitoring for e-service ${eserviceId}, offset ${offset}, limit ${limit}`
       );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
 
       const eservice = await retrieveEService(eserviceId, readModelService);
       await assertRequesterIsDelegateProducerOrProducer(
