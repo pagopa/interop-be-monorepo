@@ -8,7 +8,12 @@ import {
   getMockedApiAttribute,
   getMockedApiTenant,
 } from "pagopa-interop-commons-test";
-import { AttributeId, TenantId, generateId } from "pagopa-interop-models";
+import {
+  AttributeId,
+  TenantId,
+  generateId,
+  tenantUnitType,
+} from "pagopa-interop-models";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -23,6 +28,8 @@ describe("tenantServiceBuilder.getTenant", () => {
     const tenantId = generateId<TenantId>();
     const certifiedAttributeId = generateId<AttributeId>();
     const certifiedDiscreteAttributeId = generateId<AttributeId>();
+    const parentTenantId = generateId<TenantId>();
+    const rootTenantId = generateId<TenantId>();
     const assignmentTimestamp = new Date().toISOString();
 
     const tenant: tenantApi.Tenant = {
@@ -46,6 +53,17 @@ describe("tenantServiceBuilder.getTenant", () => {
       id: tenantId,
       mails: [],
       features: [],
+      parentTenants: [
+        {
+          id: parentTenantId,
+          name: "Tenant AOO",
+          subUnitType: tenantUnitType.AOO,
+        },
+        {
+          id: rootTenantId,
+          name: "Tenant root",
+        },
+      ],
     };
 
     const registryCertifiedAttribute: attributeRegistryApi.Attribute = {
@@ -101,6 +119,14 @@ describe("tenantServiceBuilder.getTenant", () => {
 
     const result = await service.getTenant(tenantId, ctx);
 
+    expect(result.parentTenants).toEqual([
+      {
+        id: parentTenantId,
+        name: "Tenant AOO",
+        subUnitType: tenantUnitType.AOO,
+      },
+      { id: rootTenantId, name: "Tenant root" },
+    ]);
     expect(result.attributes.certified).toStrictEqual([
       {
         kind: tenantAttributeKind.certified,
@@ -370,6 +396,132 @@ describe("tenantServiceBuilder.getCertifiedAttributes", () => {
   });
 });
 
+describe("tenantServiceBuilder.getProducers", () => {
+  it("should preserve producer hierarchy from tenant-process", async () => {
+    const producerId = generateId<TenantId>();
+    const parentTenantId = generateId<TenantId>();
+    const rootTenantId = generateId<TenantId>();
+    const producer: tenantApi.Tenant = {
+      ...getMockedApiTenant(),
+      id: producerId,
+      name: "Tenant UO",
+      subUnitType: tenantUnitType.UO,
+      parentTenants: [
+        {
+          id: parentTenantId,
+          name: "Tenant AOO",
+          subUnitType: tenantUnitType.AOO,
+        },
+        { id: rootTenantId, name: "Tenant root" },
+      ],
+    };
+    const service = tenantServiceBuilder(
+      {
+        tenant: {
+          getProducers: vi.fn().mockResolvedValue({
+            results: [producer],
+            totalCount: 1,
+          }),
+        },
+      } as never,
+      {} as never,
+      {} as never
+    );
+    const ctx = {
+      headers: {
+        "X-Correlation-Id": generateId(),
+        Authorization: "authorization",
+        "X-Forwarded-For": "x-forwarded-for",
+      },
+      logger: genericLogger,
+    } as WithLogger<BffAppContext>;
+
+    const result = await service.getProducers("Tenant AOO", 0, 10, ctx);
+    bffApi.CompactOrganizations.parse(result);
+
+    expect(result.results).toEqual([
+      {
+        id: producerId,
+        name: "Tenant UO",
+        subUnitType: tenantUnitType.UO,
+        parentTenants: [
+          {
+            id: parentTenantId,
+            name: "Tenant AOO",
+            subUnitType: tenantUnitType.AOO,
+          },
+          { id: rootTenantId, name: "Tenant root" },
+        ],
+      },
+    ]);
+  });
+});
+
+describe("tenantServiceBuilder.getConsumers", () => {
+  it("should preserve consumer hierarchy from tenant-process", async () => {
+    const consumerId = generateId<TenantId>();
+    const parentTenantId = generateId<TenantId>();
+    const rootTenantId = generateId<TenantId>();
+    const consumer: tenantApi.Tenant = {
+      ...getMockedApiTenant(),
+      id: consumerId,
+      name: "Tenant UO",
+      subUnitType: tenantUnitType.UO,
+      parentTenants: [
+        {
+          id: parentTenantId,
+          name: "Tenant AOO",
+          subUnitType: tenantUnitType.AOO,
+        },
+        { id: rootTenantId, name: "Tenant root" },
+      ],
+    };
+    const getConsumers = vi.fn().mockResolvedValue({
+      results: [consumer],
+      totalCount: 1,
+    });
+    const service = tenantServiceBuilder(
+      {
+        tenant: { getConsumers },
+      } as never,
+      {} as never,
+      {} as never
+    );
+    const ctx = {
+      headers: {
+        "X-Correlation-Id": generateId(),
+        Authorization: "authorization",
+        "X-Forwarded-For": "x-forwarded-for",
+      },
+      logger: genericLogger,
+    } as WithLogger<BffAppContext>;
+
+    const result = await service.getConsumers("Tenant AOO", 0, 10, ctx);
+    bffApi.CompactOrganizations.parse(result);
+
+    expect(getConsumers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queries: { name: "Tenant AOO", offset: 0, limit: 10 },
+      })
+    );
+    expect(result.results).toEqual([
+      {
+        id: consumerId,
+        name: "Tenant UO",
+        subUnitType: tenantUnitType.UO,
+        parentTenants: [
+          {
+            id: parentTenantId,
+            name: "Tenant AOO",
+            subUnitType: tenantUnitType.AOO,
+          },
+          { id: rootTenantId, name: "Tenant root" },
+        ],
+      },
+    ]);
+  });
+});
+
 describe("toBffApiRequesterCertifiedAttributes", () => {
   const testCases: Array<{
     inputKind: tenantApi.CertifiedAttributeKind;
@@ -426,5 +578,41 @@ describe("toBffApiRequesterCertifiedAttributes", () => {
     bffApi.RequesterCertifiedAttribute.parse(result);
 
     expect(result.discreteValue).toBe(input.discreteValue);
+  });
+
+  it("should propagate the assigned tenant hierarchy", () => {
+    const parentTenantId = generateId<TenantId>();
+    const rootTenantId = generateId<TenantId>();
+    const input: tenantApi.CertifiedAttribute = {
+      id: generateId(),
+      name: "Tenant UO",
+      subUnitType: tenantUnitType.UO,
+      parentTenants: [
+        {
+          id: parentTenantId,
+          name: "Tenant AOO",
+          subUnitType: tenantUnitType.AOO,
+        },
+        { id: rootTenantId, name: "Tenant root" },
+      ],
+      attributeId: generateId(),
+      attributeName: "attribute",
+      kind: "CERTIFIED",
+    };
+
+    const result = toBffApiRequesterCertifiedAttributes(input);
+
+    expect(result).toMatchObject({
+      tenantSubUnitType: tenantUnitType.UO,
+      parentTenants: [
+        {
+          id: parentTenantId,
+          name: "Tenant AOO",
+          subUnitType: tenantUnitType.AOO,
+        },
+        { id: rootTenantId, name: "Tenant root" },
+      ],
+    });
+    bffApi.RequesterCertifiedAttribute.parse(result);
   });
 });
