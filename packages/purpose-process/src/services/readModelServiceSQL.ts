@@ -391,7 +391,7 @@ const customizedDailyCallsPerConsumer = (
   const certified = tenantCertifiedAttributeInReadmodelTenant;
   const discrete = tenantCertifiedDiscreteAttributeInReadmodelTenant;
 
-  const perTable = [
+  const customizedDailyCallsSubqueries = [
     {
       table: certified,
       rules: rules
@@ -413,13 +413,13 @@ const customizedDailyCallsPerConsumer = (
       customizedDailyCallsInTable(db, table, rules, consumerId)
     );
 
-  if (perTable.length === 0) {
+  if (customizedDailyCallsSubqueries.length === 0) {
     return sql`NULL::integer`;
   }
   // GREATEST ignores NULLs: NULL only when no table has a satisfied rule
-  return perTable.length === 1
-    ? perTable[0]
-    : sql`GREATEST(${sql.join(perTable, sql`, `)})`;
+  return customizedDailyCallsSubqueries.length === 1
+    ? customizedDailyCallsSubqueries[0]
+    : sql`GREATEST(${sql.join(customizedDailyCallsSubqueries, sql`, `)})`;
 };
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
@@ -1335,8 +1335,8 @@ export function readModelServiceBuilderSQL({
         };
       }
 
-      // Window counts are absent when the requested page has no rows. Compute
-      // the unfiltered summary and filtered result count independently.
+      // The summary is embedded in the query results,
+      // so we need to evaluate it independently when the filtered result set is empty.
       const [emptyPageSummary] = await readModelDB
         .with(scope, load)
         .select({
