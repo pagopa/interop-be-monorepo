@@ -4,6 +4,7 @@ import { AuthRole, authRole } from "pagopa-interop-commons";
 import { generateToken } from "pagopa-interop-commons-test";
 import {
   EServiceId,
+  featureFlagNotEnabled,
   generateId,
   operationForbidden,
 } from "pagopa-interop-models";
@@ -71,6 +72,10 @@ describe("API GET /producers/eservices/{eserviceId}/monitoring/agreements", () =
   it.each([
     { error: eServiceNotFound(eserviceId), expectedStatus: 404 },
     { error: operationForbidden, expectedStatus: 403 },
+    {
+      error: featureFlagNotEnabled("featureFlagProducerDashboard"),
+      expectedStatus: 501,
+    },
   ])(
     "Should return $expectedStatus for $error.code",
     async ({ error, expectedStatus }) => {
