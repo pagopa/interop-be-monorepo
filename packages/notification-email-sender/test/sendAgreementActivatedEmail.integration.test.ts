@@ -15,6 +15,9 @@ import {
   generateId,
   tenantMailKind,
   toAgreementV2,
+  Agreement,
+  EService,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -354,40 +357,40 @@ describe("sendAgreementActivatedEmail", () => {
 
   it("should include tenant hierarchy names and keep the consumer contact email", async () => {
     vi.spyOn(sesEmailManager, "send");
-    const root = { ...getMockTenant(), name: "Comune di Roma" };
-    const producer: Tenant = {
+    const rootTenant: Tenant = { ...getMockTenant(), name: "Comune di Roma" };
+    const producerTenant: Tenant = {
       ...getMockTenant(),
       name: "AOO Protocollo",
-      subUnitType: "AOO",
-      parentTenantId: root.id,
-      rootTenantId: root.id,
+      subUnitType: tenantUnitType.AOO,
+      parentTenantId: rootTenant.id,
+      rootTenantId: rootTenant.id,
     };
     const consumerEmail = getMockTenantMail(tenantMailKind.ContactEmail);
-    const consumer: Tenant = {
+    const consumerTenant: Tenant = {
       ...getMockTenant(),
       name: "UO Servizi",
-      subUnitType: "UO",
-      parentTenantId: producer.id,
-      rootTenantId: root.id,
+      subUnitType: tenantUnitType.UO,
+      parentTenantId: producerTenant.id,
+      rootTenantId: rootTenant.id,
       mails: [consumerEmail],
     };
-    await addOneTenant(root);
-    await addOneTenant(producer);
-    await addOneTenant(consumer);
+    await addOneTenant(rootTenant);
+    await addOneTenant(producerTenant);
+    await addOneTenant(consumerTenant);
     const descriptor = getMockDescriptor();
-    const eservice = {
+    const eservice: EService = {
       ...getMockEService(),
-      producerId: producer.id,
+      producerId: producerTenant.id,
       descriptors: [descriptor],
     };
     await addOneEService(eservice);
-    const agreement = {
+    const agreement: Agreement = {
       ...getMockAgreement(),
       stamps: { activation: { when: new Date(), who: generateId<UserId>() } },
-      producerId: producer.id,
+      producerId: producerTenant.id,
       descriptorId: descriptor.id,
       eserviceId: eservice.id,
-      consumerId: consumer.id,
+      consumerId: consumerTenant.id,
     };
 
     await notificationEmailSenderService.sendAgreementActivatedEmail(

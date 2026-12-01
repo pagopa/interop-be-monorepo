@@ -33,6 +33,7 @@ import {
   riskAnalysisReviewMode,
   toPurposeV2,
   unsafeBrandId,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -268,7 +269,7 @@ describe("handleDelegationMessageV2", () => {
       ...getMockTenant(),
       kind: "PA",
       name: "AOO Protocollo",
-      subUnitType: "AOO",
+      subUnitType: tenantUnitType.AOO,
       parentTenantId: rootTenant.id,
       rootTenantId: rootTenant.id,
     };
@@ -276,14 +277,14 @@ describe("handleDelegationMessageV2", () => {
       ...getMockTenant(),
       kind: "PA",
       name: "UO Servizi",
-      subUnitType: "UO",
+      subUnitType: tenantUnitType.UO,
       parentTenantId: mockProducer.id,
       rootTenantId: rootTenant.id,
     };
     const mockConsumerDelegate: Tenant = {
       ...getMockTenant(),
       name: "AOO Delegata",
-      subUnitType: "AOO",
+      subUnitType: tenantUnitType.AOO,
       parentTenantId: rootTenant.id,
       rootTenantId: rootTenant.id,
     };

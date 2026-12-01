@@ -19,6 +19,7 @@ import {
   TenantNotificationConfigId,
   toTenantV2,
   unsafeBrandId,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import { attributeNotFound } from "pagopa-interop-notification-commons";
 import { match } from "ts-pattern";
@@ -300,16 +301,16 @@ describe("handleTenantCertifiedAttributeAssigned", async () => {
   );
 
   it("should include the certifier hierarchy in the email body", async () => {
-    const root = { ...getMockTenant(), name: "Comune di Roma" };
-    const certifier: Tenant = {
+    const rootTenant: Tenant = { ...getMockTenant(), name: "Comune di Roma" };
+    const updatedCertifierTenant: Tenant = {
       ...certifierTenant,
       name: "AOO Protocollo",
-      subUnitType: "AOO",
-      parentTenantId: root.id,
-      rootTenantId: root.id,
+      subUnitType: tenantUnitType.AOO,
+      parentTenantId: rootTenant.id,
+      rootTenantId: rootTenant.id,
     };
-    await addOneTenant(root);
-    await addOneTenant(certifier);
+    await addOneTenant(rootTenant);
+    await addOneTenant(updatedCertifierTenant);
 
     const messages = await handleTenantCertifiedAttributeAssigned({
       tenantV2Msg: toTenantV2(targetTenant),

@@ -25,6 +25,9 @@ import {
   toDelegationV2,
   unsafeBrandId,
   CorrelationId,
+  Delegation,
+  Tenant,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -493,7 +496,7 @@ describe("handleDelegationMessageV2", () => {
   });
 
   it("should compose AOO/UO names with their parent and root tenants in the contract payload", async () => {
-    const mockDelegation = {
+    const mockDelegation: Delegation = {
       ...getMockDelegation({
         kind: delegationKind.delegatedProducer,
         delegatorId: mockDelegatorId,
@@ -508,18 +511,18 @@ describe("handleDelegationMessageV2", () => {
       id: mockDelegationId,
     };
 
-    const rootTenant = { ...getMockTenant(), name: "Comune di Roma" };
-    const mockDelegate = {
+    const rootTenant: Tenant = { ...getMockTenant(), name: "Comune di Roma" };
+    const mockDelegate: Tenant = {
       ...getMockTenant(mockDelegateId),
       name: "AOO Protocollo",
-      subUnitType: "AOO" as const,
+      subUnitType: tenantUnitType.AOO,
       parentTenantId: rootTenant.id,
       rootTenantId: rootTenant.id,
     };
-    const mockDelegator = {
+    const mockDelegator: Tenant = {
       ...getMockTenant(mockDelegatorId),
       name: "UO Servizi",
-      subUnitType: "UO" as const,
+      subUnitType: tenantUnitType.UO,
       parentTenantId: mockDelegate.id,
       rootTenantId: rootTenant.id,
     };

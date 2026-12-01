@@ -22,6 +22,7 @@ import {
   toAgreementV2,
   unsafeBrandId,
   UserId,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import {
   eserviceNotFound,
@@ -291,24 +292,24 @@ describe("handleAgreementActivated", async () => {
   });
 
   it("should include the consumer hierarchy without changing recipients", async () => {
-    const root = { ...getMockTenant(), name: "Comune di Roma" };
-    const aoo: Tenant = {
+    const rootTenant: Tenant = { ...getMockTenant(), name: "Comune di Roma" };
+    const aooTenant: Tenant = {
       ...getMockTenant(),
       name: "AOO Protocollo",
-      subUnitType: "AOO",
-      parentTenantId: root.id,
-      rootTenantId: root.id,
+      subUnitType: tenantUnitType.AOO,
+      parentTenantId: rootTenant.id,
+      rootTenantId: rootTenant.id,
     };
-    const consumer: Tenant = {
+    const updatedConsumerTenant: Tenant = {
       ...consumerTenant,
       name: "UO Servizi",
-      subUnitType: "UO",
-      parentTenantId: aoo.id,
-      rootTenantId: root.id,
+      subUnitType: tenantUnitType.UO,
+      parentTenantId: aooTenant.id,
+      rootTenantId: rootTenant.id,
     };
-    await addOneTenant(root);
-    await addOneTenant(aoo);
-    await addOneTenant(consumer);
+    await addOneTenant(rootTenant);
+    await addOneTenant(aooTenant);
+    await addOneTenant(updatedConsumerTenant);
     const agreement: Agreement = {
       ...getMockAgreement(),
       stamps: { activation: { when: new Date(), who: generateId<UserId>() } },

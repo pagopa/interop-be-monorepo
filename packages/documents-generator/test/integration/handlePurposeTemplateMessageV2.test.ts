@@ -21,6 +21,7 @@ import {
   generateId,
   toPurposeTemplateV2,
   unsafeBrandId,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -224,7 +225,7 @@ describe("handlePurposeTemplateMessageV2", () => {
     const aooTenant: Tenant = {
       ...getMockTenant(),
       name: "AOO Protocollo",
-      subUnitType: "AOO",
+      subUnitType: tenantUnitType.AOO,
       parentTenantId: rootTenant.id,
       rootTenantId: rootTenant.id,
     };
@@ -232,7 +233,7 @@ describe("handlePurposeTemplateMessageV2", () => {
       ...getMockTenant(),
       kind: "PA",
       name: "UO Servizi",
-      subUnitType: "UO",
+      subUnitType: tenantUnitType.UO,
       parentTenantId: aooTenant.id,
       rootTenantId: rootTenant.id,
     };
