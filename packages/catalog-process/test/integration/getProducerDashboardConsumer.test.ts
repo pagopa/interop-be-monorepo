@@ -190,6 +190,28 @@ describe("getProducerDashboardConsumer", () => {
     });
   });
 
+  it("should return an empty result when the consumer tenant is missing from the read model", async () => {
+    const missingConsumerId = generateId<TenantId>();
+    await addAgreement(
+      await addEService("Anagrafe"),
+      agreementState.active,
+      missingConsumerId
+    );
+
+    expect(
+      await catalogService.getProducerDashboardConsumer(
+        missingConsumerId,
+        defaultQueries,
+        context
+      )
+    ).toEqual({
+      consumer: undefined,
+      eservicesCount: 0,
+      totalCount: 0,
+      results: [],
+    });
+  });
+
   it("should return the header and rows of Active and Suspended agreements only", async () => {
     const active = await addEService("Active");
     const activeAgreement = await addAgreement(

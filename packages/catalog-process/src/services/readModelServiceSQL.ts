@@ -1882,7 +1882,12 @@ export function readModelServiceBuilderSQL(
         .orderBy(asc(page.position));
 
       const [header] = rows;
-      if (!header || header.eservicesCount === 0) {
+      if (
+        !header ||
+        header.eservicesCount === 0 ||
+        !header.tenantId ||
+        header.tenantName === null
+      ) {
         return {
           consumer: undefined,
           eservicesCount: 0,
@@ -1892,16 +1897,13 @@ export function readModelServiceBuilderSQL(
       }
 
       return {
-        consumer:
-          header.tenantId && header.tenantName
-            ? {
-                id: unsafeBrandId<TenantId>(header.tenantId),
-                name: header.tenantName,
-                kind: header.tenantKind
-                  ? TenantKind.parse(header.tenantKind)
-                  : undefined,
-              }
+        consumer: {
+          id: unsafeBrandId<TenantId>(header.tenantId),
+          name: header.tenantName,
+          kind: header.tenantKind
+            ? TenantKind.parse(header.tenantKind)
             : undefined,
+        },
         eservicesCount: header.eservicesCount,
         totalCount: header.filteredCount,
         results: rows.flatMap((r) =>
