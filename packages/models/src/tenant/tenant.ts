@@ -226,5 +226,9 @@ export type CompactTenant = z.infer<typeof CompactTenant>;
 export const CompactOrganization = z.object({
   id: TenantId,
   name: z.string(),
+  subUnitType: TenantUnitType.optional(),
+  parentTenants: z
+    .union([z.tuple([ParentTenant]), z.tuple([ParentTenant, ParentTenant])])
+    .optional(),
 });
 export type CompactOrganization = z.infer<typeof CompactOrganization>;

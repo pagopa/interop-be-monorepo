@@ -104,6 +104,10 @@ export const toBffApiRequesterCertifiedAttributes = (
   attributeName: input.attributeName,
   kind: input.kind,
   discreteValue: input.discreteValue,
+  ...(input.subUnitType ? { tenantSubUnitType: input.subUnitType } : {}),
+  ...(input.parentTenants
+    ? { parentTenants: toBffApiParentTenants(input.parentTenants) }
+    : {}),
 });
 
 export type RegistryAttributesMap = Map<
@@ -254,6 +258,7 @@ export function toBffApiTenant(
     features: tenant.features,
     onboardedAt: tenant.onboardedAt,
     subUnitType: tenant.subUnitType,
+    parentTenants: toBffApiParentTenants(tenant.parentTenants),
     remoteIds: tenant.remoteIds,
     selfcareInstitutionType: tenant.selfcareInstitutionType,
     contactMail: getLatestTenantContactEmail(tenant),
@@ -274,7 +279,7 @@ export function toBffApiTenant(
   };
 }
 
-function toBffApiParentTenants(
+export function toBffApiParentTenants(
   parentTenants: tenantApi.ParentTenant[] | undefined
 ): bffApi.ParentTenant[] | undefined {
   return parentTenants?.map(({ id, name, subUnitType }) => ({

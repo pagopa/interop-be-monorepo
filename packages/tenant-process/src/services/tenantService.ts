@@ -2233,7 +2233,7 @@ export function tenantServiceBuilder(
         limit: number;
       },
       { logger }: WithLogger<AppContext<UIAuthData>>
-    ): Promise<ListResult<Tenant>> {
+    ): Promise<ListResult<TenantWithHierarchy>> {
       logger.info(
         `Retrieving Producers with name = ${producerName}, limit = ${limit}, offset = ${offset}`
       );
@@ -2250,7 +2250,7 @@ export function tenantServiceBuilder(
         limit: number;
       },
       { logger, authData }: WithLogger<AppContext<UIAuthData>>
-    ): Promise<ListResult<Tenant>> {
+    ): Promise<ListResult<TenantWithHierarchy>> {
       logger.info(
         `Retrieving Consumers with name = ${consumerName}, limit = ${limit}, offset = ${offset}`
       );
@@ -2281,9 +2281,13 @@ export function tenantServiceBuilder(
           UIAuthData | M2MAuthData | M2MAdminAuthData | InternalAuthData
         >
       >
-    ): Promise<WithMetadata<Tenant>> {
+    ): Promise<WithMetadata<TenantWithHierarchy>> {
       logger.info(`Retrieving tenant ${id}`);
-      return await retrieveTenant(id, readModelService);
+      const tenant = await readModelService.getTenantByIdWithHierarchy(id);
+      if (!tenant) {
+        throw tenantNotFound(id);
+      }
+      return tenant;
     },
     async getTenantByExternalId(
       externalId: ExternalId,

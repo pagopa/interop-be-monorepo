@@ -4,7 +4,7 @@ import {
   TenantFeatureType,
 } from "pagopa-interop-models";
 
-export type TenantHierarchy = {
+type TenantHierarchy = {
   parentTenants?: ParentTenants;
 };
 
