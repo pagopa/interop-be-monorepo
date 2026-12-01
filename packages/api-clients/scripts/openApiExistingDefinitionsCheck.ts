@@ -29,7 +29,7 @@ type OpenApiSpec = {
   tags?: Array<{ name: string; [key: string]: unknown }>;
 };
 
-export type OpenApiAdditiveDiff = {
+export type OpenApiDiff = {
   addedOperations: string[];
   removedOperations: string[];
   modifiedOperations: string[];
@@ -109,7 +109,7 @@ function collectTags(spec: OpenApiSpec): Map<string, unknown> {
 export function compareOpenApiSpecs(
   baseSpec: OpenApiSpec,
   headSpec: OpenApiSpec
-): OpenApiAdditiveDiff {
+): OpenApiDiff {
   const operations = diffByKey(
     collectOperations(baseSpec),
     collectOperations(headSpec)
@@ -136,14 +136,14 @@ export function compareOpenApiSpecs(
 }
 
 export function formatReport(
-  diff: OpenApiAdditiveDiff,
+  diff: OpenApiDiff,
   unreferencedChanges?: string[]
 ): string {
   const failed = unreferencedChanges
     ? unreferencedChanges.length > 0
-    : hasNonAdditiveChanges(diff);
+    : hasChangesToExistingDefinitions(diff);
   const lines = [
-    "BFF OpenAPI additive comparison",
+    "Check changes to existing BFF OpenAPI definitions",
     `Status: ${failed ? "FAIL" : "PASS"}`,
     separator,
     `Spec version: ${diff.baseVersion ?? "unknown"} -> ${diff.headVersion ?? "unknown"}`,
@@ -189,7 +189,7 @@ export function formatReport(
   return `${lines.join("\n")}\n`;
 }
 
-export function hasNonAdditiveChanges(diff: OpenApiAdditiveDiff): boolean {
+export function hasChangesToExistingDefinitions(diff: OpenApiDiff): boolean {
   return (
     diff.modifiedOperations.length > 0 ||
     diff.removedOperations.length > 0 ||
@@ -212,7 +212,7 @@ function operationIdOf(spec: OpenApiSpec, operationKey: string): string {
 
 // e.g. "edited endpoint getEServiceById", "deleted component EService".
 function requiredDeclarations(
-  diff: OpenApiAdditiveDiff,
+  diff: OpenApiDiff,
   baseSpec: OpenApiSpec,
   headSpec: OpenApiSpec
 ): string[] {
@@ -265,7 +265,7 @@ function parseDeclaredChanges(description: string | undefined): Set<string> {
 }
 
 export function findUnreferencedChanges(
-  diff: OpenApiAdditiveDiff,
+  diff: OpenApiDiff,
   baseSpec: OpenApiSpec,
   headSpec: OpenApiSpec,
   prDescription: string | undefined
@@ -280,7 +280,9 @@ async function parseSpecAtCommit(commit: string): Promise<OpenApiSpec> {
   const content = execFileSync("git", ["show", `${commit}:${specPath}`], {
     encoding: "utf8",
   });
-  const tempDirectory = mkdtempSync(join(tmpdir(), "openapi-additive-check-"));
+  const tempDirectory = mkdtempSync(
+    join(tmpdir(), "openapi-existing-definitions-check-")
+  );
   const tempPath = join(tempDirectory, "bffApi.yml");
 
   try {
@@ -317,7 +319,7 @@ async function main(): Promise<void> {
   if (unreferencedChanges.length > 0) {
     console.log(separator);
     throw new Error(
-      `OpenAPI additive check failed: existing operations or shared definitions changed without being declared in the PR description. Add a ${declarationMarker} line followed by one line per change, e.g. "edited endpoint <operationId>" or "deleted component <name>" (see the report above)`
+      `BFF OpenAPI check failed: changes to existing definitions were not declared in the PR description. Add a ${declarationMarker} line followed by one line per change, e.g. "edited endpoint <operationId>" or "deleted component <name>" (see the report above)`
     );
   }
 }

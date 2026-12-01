@@ -4,8 +4,8 @@ import {
   compareOpenApiSpecs,
   findUnreferencedChanges,
   formatReport,
-  hasNonAdditiveChanges,
-} from "../scripts/openApiAdditiveCheck.js";
+  hasChangesToExistingDefinitions,
+} from "../scripts/openApiExistingDefinitionsCheck.js";
 
 const baseSpec = {
   openapi: "3.0.3",
@@ -108,7 +108,7 @@ describe("compareOpenApiSpecs", () => {
       baseVersion: "1.0.0",
       headVersion: "1.1.0",
     });
-    expect(hasNonAdditiveChanges(diff)).toBe(false);
+    expect(hasChangesToExistingDefinitions(diff)).toBe(false);
   });
 
   it("detects modifications and removals of existing operations", () => {
@@ -133,14 +133,14 @@ describe("compareOpenApiSpecs", () => {
       modifiedOperations: ["GET /items/{itemId}"],
       removedOperations: [],
     });
-    expect(hasNonAdditiveChanges(modifiedDiff)).toBe(true);
+    expect(hasChangesToExistingDefinitions(modifiedDiff)).toBe(true);
 
     const removedDiff = compareOpenApiSpecs(baseSpec, {
       ...baseSpec,
       paths: {},
     });
     expect(removedDiff.removedOperations).toEqual(["GET /items/{itemId}"]);
-    expect(hasNonAdditiveChanges(removedDiff)).toBe(true);
+    expect(hasChangesToExistingDefinitions(removedDiff)).toBe(true);
   });
 
   it("detects changes to path-level parameters and existing shared components", () => {
@@ -173,7 +173,7 @@ describe("compareOpenApiSpecs", () => {
       modifiedOperations: ["GET /items/{itemId}"],
       modifiedComponents: ["responses/Ok"],
     });
-    expect(hasNonAdditiveChanges(diff)).toBe(true);
+    expect(hasChangesToExistingDefinitions(diff)).toBe(true);
   });
 
   it("detects changes to existing tag definitions", () => {
@@ -191,7 +191,7 @@ describe("compareOpenApiSpecs", () => {
     expect(diff).toMatchObject({
       modifiedTags: ["items"],
     });
-    expect(hasNonAdditiveChanges(diff)).toBe(true);
+    expect(hasChangesToExistingDefinitions(diff)).toBe(true);
   });
 });
 
