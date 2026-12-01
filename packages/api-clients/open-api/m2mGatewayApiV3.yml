@@ -1377,7 +1377,7 @@ paths:
     post:
       tags:
         - attributes
-      summary: Update the subunit propagation of Certified Attributes
+      summary: Updates the subunit propagation flag for certified attributes
       description:
         Updates the flag that enables propagation of the certified attribute
         to subunits (AOO/UO). Not available when propagation is forced.

@@ -39,7 +39,7 @@ paths:
       tags:
         - attribute
       operationId: updateAttributesSubunitPropagationFlag
-      summary: Updates certified attributes propagation to subunits
+      summary: Updates the subunit propagation flag for certified attributes
       description: Updates the flag that enables propagation of the certified attribute to subunits (AOO/UO).
       requestBody:
         required: true
