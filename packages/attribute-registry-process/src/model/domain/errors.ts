@@ -70,7 +70,8 @@ export function tenantIsNotACertifier(
 
 export function invalidSubunitPropagationRequest(): ApiError<ErrorCodes> {
   return new ApiError({
-    detail: "At most one attribute ID can be provided for subunit propagation",
+    detail:
+      "At most one attribute ID can be provided because only the certified IPA attribute identifying the tenant's main entity can be selected for subunit propagation",
     code: "invalidSubunitPropagationRequest",
     title: "Invalid subunit propagation request",
   });
