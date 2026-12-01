@@ -1157,6 +1157,8 @@ export function catalogServiceBuilder(
         `Retrieving agreements monitoring for e-service ${eserviceId}`
       );
 
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
       const eservice = await retrieveEService(eserviceId, readModelService);
       await assertRequesterIsDelegateProducerOrProducer(
         eservice.data.producerId,
