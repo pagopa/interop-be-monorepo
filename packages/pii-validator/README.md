@@ -1,6 +1,6 @@
 # PII validator
 
-Interop HTTP service scaffold for the future deterministic validation of supported PII categories.
+Deterministic PII recognition engine with an HTTP service scaffold. The engine is directly tested but is not yet connected to the production detection endpoint.
 
 ## Current behavior
 
@@ -14,17 +14,17 @@ The closed API vocabulary contains:
 - `EMAIL_ADDRESS`
 - `IT_FISCAL_CODE`
 - `IT_VAT_CODE`
-- `IBAN_CODE`
+- `IT_IBAN_CODE`
 - `CREDIT_CARD`
-- `PHONE_NUMBER`
-- `IT_IDENTITY_CARD`
+- `IT_PHONE_NUMBER`
+- `IT_CIE`
 - `IT_DRIVER_LICENSE`
 
-These categories define the future API response shape. They are not implemented detection coverage. `PERSON` is deliberately excluded.
+The engine recognizes these categories using Moo candidate extraction, validator.js checks and category-specific adapters. `detectCategories(text)` returns unique categories in vocabulary order, never source text or candidates. Tokenization and recognition failures produce fixed, sanitized internal errors without raw causes. Direct unit tests cover candidate spans, boundaries, lazy lexer caching, interleaved scans, validators and recognizer behavior. These are deterministic format checks, not proof of document authenticity or measured accuracy. `PERSON` is deliberately excluded.
 
 ## Deferred work
 
-This scaffold contains no recognizers, candidate extraction, regular expressions for detection, NLP model, persistence, process integration or accuracy evaluation. A later implementation will select and validate deterministic recognizers before enabling the production `200` path.
+The HTTP service remains disconnected from the engine and still returns a redacted `501` for valid batches. HTTP activation, privacy integration, persistence, process integration and accuracy evaluation are deferred. No NLP model is included.
 
 ## Local development
 

@@ -1,4 +1,22 @@
-import { ApiError, makeApiProblemBuilder } from "pagopa-interop-models";
+import {
+  ApiError,
+  InternalError,
+  makeApiProblemBuilder,
+} from "pagopa-interop-models";
+
+export function piiRecognitionFailed(): InternalError<"piiRecognitionFailed"> {
+  return new InternalError({
+    code: "piiRecognitionFailed",
+    detail: "PII recognition failed",
+  });
+}
+
+export function piiTokenizationFailed(): InternalError<"piiTokenizationFailed"> {
+  return new InternalError({
+    code: "piiTokenizationFailed",
+    detail: "PII tokenization failed",
+  });
+}
 
 const errorCodes = {
   detectionNotImplemented: "0001",
