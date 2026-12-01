@@ -9,10 +9,8 @@ import * as piiValidatorApi from "./generated/piiValidatorApi.js";
 
 export function createPiiValidatorTransport({
   baseUrl,
-  tokenProvider,
 }: {
   baseUrl: string;
-  tokenProvider: () => Promise<string>;
 }): DetectionTransport {
   // Reuse generated endpoints, not the generated factory's logging interceptors.
   const client = new Zodios(baseUrl, piiValidatorApi.detectionEndpoints, {
@@ -25,40 +23,46 @@ export function createPiiValidatorTransport({
     },
   });
   return async (request, context): Promise<DetectionResponse> => {
+    // Also sanitize exceptions from caller-supplied property getters.
+    const parsed = await piiValidatorApi.DetectionRequest.safeParseAsync(
+      request
+    ).catch(() => undefined);
+    if (
+      !parsed?.success ||
+      new Set(parsed.data.fields.map((field) => field.fieldId)).size !==
+        parsed.data.fields.length
+    ) {
+      throw personalDataPreventionUnavailable();
+    }
+
+    let response: unknown;
     try {
-      const parsed = piiValidatorApi.DetectionRequest.parse(request);
-      if (
-        new Set(parsed.fields.map((field) => field.fieldId)).size !==
-        parsed.fields.length
-      ) {
-        throw personalDataPreventionUnavailable();
-      }
-      const token = await tokenProvider();
-      const response = piiValidatorApi.DetectionResponse.parse(
-        await client.detectPii(parsed, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "X-Correlation-Id": context.correlationId,
-          },
-        })
-      );
-      if (
-        response.results.length !== parsed.fields.length ||
-        response.results.some((result, index) => {
-          const field = parsed.fields[index];
-          return (
-            result.fieldId !== field.fieldId ||
-            new Set(result.detectedCategories).size !==
-              result.detectedCategories.length ||
-            (field.text === "" && result.detectedCategories.length !== 0)
-          );
-        })
-      ) {
-        throw personalDataPreventionUnavailable();
-      }
-      return response;
+      response = await client.detectPii(parsed.data, {
+        headers: {
+          Authorization: `Bearer ${context.token}`,
+          "X-Correlation-Id": context.correlationId,
+        },
+      });
     } catch {
       throw personalDataPreventionUnavailable();
     }
+
+    const verdict = piiValidatorApi.DetectionResponse.safeParse(response);
+    if (
+      !verdict.success ||
+      verdict.data.results.length !== parsed.data.fields.length ||
+      verdict.data.results.some((result, index) => {
+        const field = parsed.data.fields[index];
+        return (
+          result.fieldId !== field.fieldId ||
+          new Set(result.detectedCategories).size !==
+            result.detectedCategories.length ||
+          (field.text === "" && result.detectedCategories.length !== 0)
+        );
+      })
+    ) {
+      throw personalDataPreventionUnavailable();
+    }
+    return verdict.data;
   };
 }

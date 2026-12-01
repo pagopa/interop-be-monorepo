@@ -5,19 +5,23 @@ import {
   Server,
 } from "node:http";
 import { AddressInfo } from "node:net";
-import { piiValidatorApi } from "pagopa-interop-api-clients";
 import {
   createPersonalDataPrevention,
   genericLogger,
 } from "pagopa-interop-commons";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { piiValidatorApi } from "../src/index.js";
+
 const { createPiiValidatorTransport } = piiValidatorApi;
 
 const request = {
   fields: [{ fieldId: "notes", text: "SYNTHETIC_PRIVATE_TEXT" }],
 };
-const context = { correlationId: "synthetic-correlation" };
+const context = {
+  correlationId: "synthetic-correlation",
+  token: "SYNTHETIC_TECHNICAL_TOKEN",
+};
 const verdict = { results: [{ fieldId: "notes", detectedCategories: [] }] };
 const servers: Server[] = [];
 async function listen(
@@ -57,7 +61,6 @@ describe("PII validator real HTTP transport", () => {
       });
       const error = await createPiiValidatorTransport({
         baseUrl,
-        tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
       })(request, context).catch((caught: unknown) => caught);
       expect(
         error instanceof Error &&
@@ -75,29 +78,6 @@ describe("PII validator real HTTP transport", () => {
     }
   );
 
-  it("sanitizes token provider failure before any HTTP request", async () => {
-    const received = vi.fn((_req: IncomingMessage, res: ServerResponse) =>
-      res.end()
-    );
-    const baseUrl = await listen(received);
-    const error = await createPiiValidatorTransport({
-      baseUrl,
-      tokenProvider: async () => {
-        throw new Error("SYNTHETIC_TECHNICAL_TOKEN");
-      },
-    })(request, context).catch((caught: unknown) => caught);
-    expect(
-      error instanceof Error &&
-        error.message === "Personal data prevention unavailable"
-    ).toBe(true);
-    expect(
-      JSON.stringify(Object.getOwnPropertyDescriptors(error)).includes(
-        "SYNTHETIC_"
-      )
-    ).toBe(false);
-    expect(received).not.toHaveBeenCalled();
-  });
-
   it.each([301, 302, 303, 307, 308])(
     "never follows HTTP %s redirects to another server",
     async (status) => {
@@ -113,7 +93,6 @@ describe("PII validator real HTTP transport", () => {
       });
       const error = await createPiiValidatorTransport({
         baseUrl,
-        tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
       })(request, context).catch((caught: unknown) => caught);
       expect(
         error instanceof Error &&
@@ -131,7 +110,6 @@ describe("PII validator real HTTP transport", () => {
     });
     const error = await createPiiValidatorTransport({
       baseUrl,
-      tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
     })(request, context).catch((caught: unknown) => caught);
     expect(
       error instanceof Error &&
@@ -144,39 +122,6 @@ describe("PII validator real HTTP transport", () => {
     ).toBe(false);
   });
 
-  it("waits for the token before starting HTTP", async () => {
-    const received = vi.fn((_req: IncomingMessage, res: ServerResponse) => {
-      res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify(verdict));
-    });
-    const baseUrl = await listen(received);
-    let releaseToken!: (token: string) => void;
-    const token = new Promise<string>((resolve) => {
-      releaseToken = resolve;
-    });
-    const transport = createPiiValidatorTransport({
-      baseUrl,
-      tokenProvider: () => token,
-    });
-    let settled = false;
-    const pending = transport(request, context).finally(() => {
-      settled = true;
-    });
-    const outcome = pending.then(
-      (value) => ({ value }),
-      (error: unknown) => ({ error })
-    );
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      expect(settled).toBe(false);
-      expect(received).not.toHaveBeenCalled();
-    } finally {
-      releaseToken("SYNTHETIC_TECHNICAL_TOKEN");
-      await expect(outcome).resolves.toEqual({ value: verdict });
-    }
-    expect(received).toHaveBeenCalledTimes(1);
-  });
-
   it.each([201, 202, 204, 206])(
     "rejects non-contract success status %s",
     async (status) => {
@@ -186,7 +131,6 @@ describe("PII validator real HTTP transport", () => {
       });
       const error = await createPiiValidatorTransport({
         baseUrl,
-        tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
       })(request, context).catch((caught: unknown) => caught);
       expect(
         error instanceof Error &&
@@ -211,10 +155,8 @@ describe("PII validator real HTTP transport", () => {
         );
         servers.pop();
       }
-      const tokenProvider = vi.fn(async () => "SYNTHETIC_TECHNICAL_TOKEN");
       const error = await createPiiValidatorTransport({
         baseUrl,
-        tokenProvider,
       })(request, context).catch((caught: unknown) => caught);
       expect(
         error instanceof Error &&
@@ -225,7 +167,7 @@ describe("PII validator real HTTP transport", () => {
           "SYNTHETIC_"
         )
       ).toBe(false);
-      expect(tokenProvider).toHaveBeenCalledTimes(1);
+
       expect(received).toHaveBeenCalledTimes(failure === "refused" ? 0 : 1);
     }
   );
@@ -242,7 +184,6 @@ describe("PII validator real HTTP transport", () => {
     await expect(
       createPiiValidatorTransport({
         baseUrl,
-        tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
       })(request, context)
     ).resolves.toEqual(verdict);
     expect(received).toHaveBeenCalledTimes(1);
@@ -292,7 +233,6 @@ describe("PII validator real HTTP transport", () => {
       try {
         const transport = createPiiValidatorTransport({
           baseUrl,
-          tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
         });
         const error = await createPersonalDataPrevention({
           transport,
@@ -319,7 +259,7 @@ describe("PII validator real HTTP transport", () => {
     }
   );
 
-  it("posts the batch with a technical bearer and correlation header", async () => {
+  it("uses the current invocation token without putting it in the batch body", async () => {
     const received = vi.fn();
     const baseUrl = await listen((req, res) => {
       let body = "";
@@ -338,14 +278,22 @@ describe("PII validator real HTTP transport", () => {
         res.end(JSON.stringify(verdict));
       });
     });
-    const tokenProvider = vi.fn(async () => "SYNTHETIC_TECHNICAL_TOKEN");
-    const transport = createPiiValidatorTransport({ baseUrl, tokenProvider });
+    const transport = createPiiValidatorTransport({ baseUrl });
     await expect(transport(request, context)).resolves.toEqual(verdict);
-    expect(tokenProvider).toHaveBeenCalledTimes(1);
-    expect(received).toHaveBeenCalledExactlyOnceWith({
+
+    expect(received).toHaveBeenNthCalledWith(1, {
       method: "POST",
       path: "/detect",
       authorization: "Bearer SYNTHETIC_TECHNICAL_TOKEN",
+      correlationId: context.correlationId,
+      body: request,
+    });
+    const nextContext = { ...context, token: "SYNTHETIC_REFRESHED_TOKEN" };
+    await expect(transport(request, nextContext)).resolves.toEqual(verdict);
+    expect(received).toHaveBeenNthCalledWith(2, {
+      method: "POST",
+      path: "/detect",
+      authorization: "Bearer SYNTHETIC_REFRESHED_TOKEN",
       correlationId: context.correlationId,
       body: request,
     });
@@ -379,24 +327,17 @@ describe("validated batch contract and public-export composition", () => {
     { fields: [{ fieldId: "notes", text: 17 }] },
     { ...batch, extra: "SYNTHETIC_PRIVATE" },
     { fields: [{ ...batch.fields[0], extra: "SYNTHETIC_PRIVATE" }] },
-  ])(
-    "rejects invalid input before token acquisition or HTTP: %j",
-    async (input) => {
-      const received = vi.fn((_req: IncomingMessage, res: ServerResponse) =>
-        res.end(JSON.stringify(accepted))
-      );
-      const baseUrl = await listen(received);
-      const tokenProvider = vi.fn(async () => "SYNTHETIC_TECHNICAL_TOKEN");
-      await expect(
-        createPiiValidatorTransport({ baseUrl, tokenProvider })(
-          input as typeof batch,
-          context
-        )
-      ).rejects.toMatchObject({ code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE" });
-      expect(tokenProvider).not.toHaveBeenCalled();
-      expect(received).not.toHaveBeenCalled();
-    }
-  );
+  ])("rejects invalid input before HTTP: %j", async (input) => {
+    const received = vi.fn((_req: IncomingMessage, res: ServerResponse) =>
+      res.end(JSON.stringify(accepted))
+    );
+    const baseUrl = await listen(received);
+    await expect(
+      createPiiValidatorTransport({ baseUrl })(input as typeof batch, context)
+    ).rejects.toMatchObject({ code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE" });
+
+    expect(received).not.toHaveBeenCalled();
+  });
   it.each([
     {},
     { results: [] },
@@ -452,7 +393,6 @@ describe("validated batch contract and public-export composition", () => {
     });
     const transport = createPiiValidatorTransport({
       baseUrl,
-      tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
     });
     const error = await transport(batch, context).catch(
       (caught: unknown) => caught
@@ -485,7 +425,6 @@ describe("validated batch contract and public-export composition", () => {
       });
       const transport = createPiiValidatorTransport({
         baseUrl,
-        tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
       });
       const outcome = createPersonalDataPrevention({ transport }).assertAllowed(
         input,
@@ -520,7 +459,6 @@ describe("validated batch contract and public-export composition", () => {
       });
       const transport = createPiiValidatorTransport({
         baseUrl,
-        tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
       });
       await expect(
         createPersonalDataPrevention({ transport }).assertAllowed(
@@ -542,10 +480,8 @@ describe("validated batch contract and public-export composition", () => {
         throw new Error(sentinel, { cause: sentinel });
       },
     };
-    const tokenProvider = vi.fn(async () => "SYNTHETIC_TECHNICAL_TOKEN");
     const error = await createPiiValidatorTransport({
       baseUrl: "http://127.0.0.1:1",
-      tokenProvider,
     })(input, context).catch((caught: unknown) => caught);
     expect(error).toMatchObject({
       code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE",
@@ -554,7 +490,6 @@ describe("validated batch contract and public-export composition", () => {
     expect(
       JSON.stringify(Object.getOwnPropertyDescriptors(error))
     ).not.toContain(sentinel);
-    expect(tokenProvider).not.toHaveBeenCalled();
   });
 
   it("validates the complete batch before rejecting detected personal data", async () => {
@@ -571,7 +506,6 @@ describe("validated batch contract and public-export composition", () => {
     });
     const transport = createPiiValidatorTransport({
       baseUrl,
-      tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
     });
     await expect(
       createPersonalDataPrevention({ transport }).assertAllowed(batch, context)

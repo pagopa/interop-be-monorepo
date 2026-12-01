@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { createPersonalDataPrevention } from "../src/index.js";
 
 const request = { fields: [{ fieldId: "title", text: "Synthetic title" }] };
-const context = { correlationId: "synthetic-correlation" };
+const context = {
+  correlationId: "synthetic-correlation",
+  token: "SYNTHETIC_TECHNICAL_TOKEN",
+};
 
 describe("reusable personal data prevention", () => {
   it("rejects a detected category without a configurable policy", async () => {
@@ -21,7 +24,7 @@ describe("reusable personal data prevention", () => {
       message: "Personal data rejected",
     });
   });
-  it("allows a neutral second context and forwards the batch and correlation", async () => {
+  it("allows a neutral second context and forwards the batch, token and correlation", async () => {
     const input = {
       fields: [
         { fieldId: "subject", text: "Synthetic subject" },

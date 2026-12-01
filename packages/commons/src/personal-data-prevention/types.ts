@@ -1,7 +1,7 @@
 export type DetectionRequest = {
   fields: Array<{ fieldId: string; text: string }>;
 };
-export type DetectionContext = { correlationId: string };
+export type DetectionContext = { correlationId: string; token: string };
 export type DetectionResponse = {
   results: Array<{ fieldId: string; detectedCategories: string[] }>;
 };
