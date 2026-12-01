@@ -5,6 +5,7 @@ import { generateToken } from "pagopa-interop-commons-test";
 import {
   DescriptorId,
   EServiceId,
+  featureFlagNotEnabled,
   generateId,
   ListResult,
   operationForbidden,
@@ -87,6 +88,10 @@ describe("API GET /producers/eservices/{eserviceId}/monitoring/archiving", () =>
   it.each([
     { error: eServiceNotFound(eserviceId), expectedStatus: 404 },
     { error: operationForbidden, expectedStatus: 403 },
+    {
+      error: featureFlagNotEnabled("featureFlagProducerDashboard"),
+      expectedStatus: 501,
+    },
   ])(
     "Should return $expectedStatus for $error.code",
     async ({ error, expectedStatus }) => {
