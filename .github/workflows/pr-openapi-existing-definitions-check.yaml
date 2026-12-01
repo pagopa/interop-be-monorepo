@@ -14,7 +14,7 @@ permissions:
 jobs:
   openapi-existing-definitions-check:
     name: Check changes to existing BFF OpenAPI definitions
-    if: ${{ !contains(github.head_ref, 'feature') && !contains(github.head_ref, 'align') }}
+    if: ${{ !contains(github.head_ref, 'align') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
