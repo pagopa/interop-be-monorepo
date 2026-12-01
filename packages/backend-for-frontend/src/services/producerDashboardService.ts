@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { bffApi } from "pagopa-interop-api-clients";
-import { assertFeatureFlagEnabled, WithLogger } from "pagopa-interop-commons";
+import { WithLogger } from "pagopa-interop-commons";
 import { EServiceId } from "pagopa-interop-models";
 
 import {
@@ -13,7 +13,6 @@ import {
   toBffProducerEServiceMonitoringSaturation,
 } from "../api/purposeApiConverter.js";
 import { PagoPAInteropBeClients } from "../clients/clientsProvider.js";
-import { config } from "../config/config.js";
 import { BffAppContext } from "../utilities/context.js";
 
 export function producerDashboardServiceBuilder({
@@ -46,8 +45,6 @@ export function producerDashboardServiceBuilder({
       queries: { offset: number; limit: number },
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.MonitoringArchiving> {
-      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
-
       logger.info(
         `Retrieving archiving monitoring for e-service ${eserviceId}, offset ${queries.offset}, limit ${queries.limit}`
       );
@@ -95,8 +92,6 @@ export function producerDashboardServiceBuilder({
       },
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.ProducerDashboardConsumer> {
-      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
-
       logger.info(
         `Retrieving producer dashboard consumer ${consumerId} for q ${queries.q}, sortBy ${queries.sortBy}, offset ${queries.offset}, limit ${queries.limit}`
       );
