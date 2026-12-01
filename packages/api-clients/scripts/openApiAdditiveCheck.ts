@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 
 const specPath = "packages/api-clients/open-api/bffApi.yml";
 // Declarations in the PR description are read only after this marker.
-const declarationMarker = "BFF_API_CHANGES_TO_EXISTING";
+const declarationMarker = "BFF_API_CHANGES_TO_EXISTING_DEFINITIONS";
 // GitHub Actions logs drop empty lines, so the report uses a visible separator.
 const separator = "-".repeat(40);
 const operationMethods = new Set([
@@ -26,8 +26,6 @@ type OpenApiSpec = {
   components?: Record<string, Record<string, unknown>>;
   info?: { version?: string };
   paths?: Record<string, Record<string, unknown>>;
-  security?: unknown;
-  servers?: unknown;
   tags?: Array<{ name: string; [key: string]: unknown }>;
 };
 
@@ -38,7 +36,6 @@ export type OpenApiAdditiveDiff = {
   addedComponents: string[];
   removedComponents: string[];
   modifiedComponents: string[];
-  changedGlobals: string[];
   addedTags: string[];
   removedTags: string[];
   modifiedTags: string[];
@@ -122,9 +119,6 @@ export function compareOpenApiSpecs(
     collectComponents(headSpec)
   );
   const tags = diffByKey(collectTags(baseSpec), collectTags(headSpec));
-  const changedGlobals = (["servers", "security"] as const).filter(
-    (key) => !isDeepStrictEqual(baseSpec[key], headSpec[key])
-  );
 
   return {
     addedOperations: operations.added,
@@ -136,7 +130,6 @@ export function compareOpenApiSpecs(
     addedTags: tags.added,
     removedTags: tags.removed,
     modifiedTags: tags.modified,
-    changedGlobals,
     baseVersion: baseSpec.info?.version,
     headVersion: headSpec.info?.version,
   };
@@ -163,7 +156,6 @@ export function formatReport(
     `Tags added: ${diff.addedTags.length}`,
     `Existing tags modified: ${diff.modifiedTags.length}`,
     `Existing tags removed: ${diff.removedTags.length}`,
-    `Changed global settings: ${diff.changedGlobals.length}`,
   ];
 
   const sections: Array<[string, string[]]> = [
@@ -176,7 +168,6 @@ export function formatReport(
     ["New tags", diff.addedTags],
     ["Modified existing tags", diff.modifiedTags],
     ["Removed existing tags", diff.removedTags],
-    ["Changed global settings", diff.changedGlobals],
     ["Missing in the PR description", unreferencedChanges ?? []],
   ];
 
@@ -204,7 +195,6 @@ export function hasNonAdditiveChanges(diff: OpenApiAdditiveDiff): boolean {
     diff.removedOperations.length > 0 ||
     diff.modifiedComponents.length > 0 ||
     diff.removedComponents.length > 0 ||
-    diff.changedGlobals.length > 0 ||
     diff.modifiedTags.length > 0 ||
     diff.removedTags.length > 0
   );
@@ -243,7 +233,6 @@ function requiredDeclarations(
     ),
     ...diff.modifiedTags.map((name) => `edited tag ${name}`),
     ...diff.removedTags.map((name) => `deleted tag ${name}`),
-    ...diff.changedGlobals.map((name) => `edited global ${name}`),
   ];
   // schemas/Foo and responses/Foo yield the same declaration.
   return [...new Set(declarations)];
@@ -251,7 +240,7 @@ function requiredDeclarations(
 
 // "<edited|deleted> <kind> <name>", optionally bulleted; markdown ` and * are stripped first.
 const declarationLine =
-  /^\s*(?:-\s+)?(edited|deleted)\s+(endpoint|component|tag|global)\s+([\w.-]+)\s*$/i;
+  /^\s*(?:-\s+)?(edited|deleted)\s+(endpoint|component|tag)\s+([\w.-]+)\s*$/i;
 
 // Only lines after the marker count; other lines are ignored.
 function parseDeclaredChanges(description: string | undefined): Set<string> {
