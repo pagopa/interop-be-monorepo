@@ -9,6 +9,7 @@ export interface PiiSuspectsStore {
 
 export function createPiiSuspectsStore(
   bucket: string,
+  path: string,
   fileManager: FileManager,
   logger: Logger
 ): PiiSuspectsStore {
@@ -16,7 +17,7 @@ export function createPiiSuspectsStore(
     async save(piiSuspects): Promise<void> {
       await fileManager.storeBytesByKey(
         bucket,
-        `detection-samples/${randomUUID()}.json`,
+        `${path}/${randomUUID()}.json`,
         Buffer.from(JSON.stringify(piiSuspects)),
         logger
       );

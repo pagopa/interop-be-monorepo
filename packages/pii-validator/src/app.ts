@@ -47,6 +47,7 @@ export async function createApp(
     options.piiSuspectsStore ??
     createPiiSuspectsStore(
       config.PII_DETECTIONS_S3_BUCKET,
+      config.PII_DETECTIONS_S3_PATH,
       initFileManager({ ...config, logLevel: "info" }),
       logger({ serviceName })
     );

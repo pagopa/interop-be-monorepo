@@ -69,6 +69,27 @@ afterEach(() => {
 });
 
 describe("detection piiSuspects S3 store", () => {
+  it("configures the S3 path with the existing prefix as default", async () => {
+    const { PiiValidatorConfig } = await import("../../src/config/config.js");
+    const env = { ...process.env, PII_DETECTIONS_S3_PATH: undefined };
+    expect(PiiValidatorConfig.parse(env).PII_DETECTIONS_S3_PATH).toBe(
+      "detection-samples"
+    );
+    expect(
+      PiiValidatorConfig.parse({
+        ...env,
+        PII_DETECTIONS_S3_PATH: "custom/nested",
+      }).PII_DETECTIONS_S3_PATH
+    ).toBe("custom/nested");
+    for (const path of ["", "  "]) {
+      expect(
+        PiiValidatorConfig.safeParse({
+          ...env,
+          PII_DETECTIONS_S3_PATH: path,
+        }).success
+      ).toBe(false);
+    }
+  });
   it("rejects missing, empty and whitespace-only buckets at startup configuration", async () => {
     const { PiiValidatorConfig } = await import("../../src/config/config.js");
     for (const bucket of [undefined, "", "  "]) {
@@ -110,10 +131,15 @@ describe("detection piiSuspects S3 store", () => {
     const error = vi.fn();
     const sdk = vi.spyOn(console, "debug");
     try {
-      const store = createPiiSuspectsStore("synthetic-bucket", manager(port), {
-        info,
-        error,
-      } as unknown as Logger);
+      const store = createPiiSuspectsStore(
+        "synthetic-bucket",
+        "detection-samples",
+        manager(port),
+        {
+          info,
+          error,
+        } as unknown as Logger
+      );
       await store.save(piiSuspects);
       await store.save(piiSuspects);
       expect(uploads).toHaveLength(2);
@@ -167,10 +193,15 @@ describe("detection piiSuspects S3 store", () => {
     const info = vi.fn();
     const error = vi.fn();
     try {
-      await createPiiSuspectsStore("synthetic-bucket", manager(port), {
-        info,
-        error,
-      } as unknown as Logger).save(piiSuspects);
+      await createPiiSuspectsStore(
+        "synthetic-bucket",
+        "detection-samples",
+        manager(port),
+        {
+          info,
+          error,
+        } as unknown as Logger
+      ).save(piiSuspects);
       expect(attempts).toBeGreaterThan(1);
       expect(bodies.every((body) => body === JSON.stringify(piiSuspects))).toBe(
         true
@@ -190,13 +221,16 @@ describe("detection piiSuspects S3 store", () => {
       const completed = new Promise<void>((resolve) => {
         uploadCompleted = resolve;
       });
+      let uploadPath = "";
       const { server, port } = await startServer((incoming, response) => {
+        uploadPath = incoming.url ?? "";
         incoming.resume();
         incoming.on("end", () => {
           response.writeHead(status).end("sensitive-sdk-body");
           uploadCompleted();
         });
       });
+      vi.stubEnv("PII_DETECTIONS_S3_PATH", "custom/nested");
       vi.stubEnv("LOG_LEVEL", "debug");
       vi.stubEnv("S3_CUSTOM_SERVER", "true");
       vi.stubEnv("S3_SERVER_HOST", "http://127.0.0.1");
@@ -231,6 +265,9 @@ describe("detection piiSuspects S3 store", () => {
           });
         expect(response.status).toBe(200);
         await completed;
+        expect(new URL(uploadPath, "http://localhost").pathname).toMatch(
+          /^\/synthetic-pii-detections\/custom\/nested\/[0-9a-f-]{36}\.json$/
+        );
         if (status === 403) {
           await vi.waitFor(() => {
             const failures = logCapture.entries
@@ -242,7 +279,7 @@ describe("detection piiSuspects S3 store", () => {
             );
             expect(failures[0]).toContain('{"code":"STORAGE_FAILED"}');
             expect(failures[0]).not.toMatch(
-              /detection-samples|synthetic-pii-detections/
+              /custom\/nested|synthetic-pii-detections/
             );
           });
         } else {
@@ -257,7 +294,7 @@ describe("detection piiSuspects S3 store", () => {
         expect(sdkError).not.toHaveBeenCalled();
         const logs = logCapture.entries.slice(offset).join("\n");
         expect(logs).toMatch(
-          /Storing file detection-samples\/[0-9a-f-]{36}\.json in bucket/
+          /Storing file custom\/nested\/[0-9a-f-]{36}\.json in bucket/
         );
         expect(logs).not.toContain(piiSuspects.fields[0].text);
         expect(logs).not.toContain("sensitive-sdk-body");
