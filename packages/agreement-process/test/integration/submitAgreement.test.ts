@@ -31,9 +31,11 @@ import {
   AgreementV2,
   Attribute,
   ContactId,
+  Descriptor,
   DescriptorId,
   DescriptorState,
   EServiceId,
+  Tenant,
   TenantAttribute,
   TenantId,
   UserId,
@@ -422,14 +424,14 @@ describe("submit agreement", () => {
     // Any contactId is enough: the agreement-process does not resolve the
     // contact, because a contactId is set only after the Contact Data Manager
     // has created the contact, which requires a valid email.
-    const consumer = {
+    const consumer: Tenant = {
       ...getMockTenant(),
       contactId: generateId<ContactId>(),
       mails: [],
     };
     const producer = getMockTenant();
 
-    const descriptor = {
+    const descriptor: Descriptor = {
       ...getMockDescriptor(),
       state: descriptorState.published,
       agreementApprovalPolicy: agreementApprovalPolicy.manual,
