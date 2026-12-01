@@ -17217,7 +17217,7 @@ components:
               $ref: "#/components/schemas/ClientName"
             description:
               $ref: "#/components/schemas/ClientDescription"
-          required: 
+          required:
             - name
         - type: object
           additionalProperties: false
@@ -17226,7 +17226,7 @@ components:
               $ref: "#/components/schemas/ClientName"
             description:
               $ref: "#/components/schemas/ClientDescription"
-          required: 
+          required:
             - description
     ClientName:
       type: string
@@ -17976,8 +17976,8 @@ components:
         subunitPropagationEnabled:
           type: boolean
           description: >-
-            indicates whether propagation of the certified attribute to the tenant's
-            subunits (AOO/UO) is enabled.
+            Indicates whether propagation of the certified attribute to the tenant's
+            subunits (AOO/UO) is enabled
       required:
         - id
         - description

@@ -573,8 +573,8 @@ components:
         subunitPropagationEnabled:
           type: boolean
           description: >-
-            indicates whether propagation of the certified attribute to the tenant's
-            subunits (AOO/UO) is enabled.
+            Indicates whether propagation of the certified attribute to the tenant's
+            subunits (AOO/UO) is enabled
       required:
         - id
         - description
