@@ -19,6 +19,7 @@ import {
   TenantNotificationConfigId,
   toTenantV2,
   unsafeBrandId,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import { attributeNotFound } from "pagopa-interop-notification-commons";
 import { match } from "ts-pattern";
@@ -298,4 +299,31 @@ describe("handleTenantCertifiedAttributeAssigned", async () => {
       });
     }
   );
+
+  it("should include the certifier hierarchy in the email body", async () => {
+    const rootTenant: Tenant = { ...getMockTenant(), name: "Comune di Roma" };
+    const updatedCertifierTenant: Tenant = {
+      ...certifierTenant,
+      name: "AOO Protocollo",
+      subUnitType: tenantUnitType.AOO,
+      parentTenantId: rootTenant.id,
+      rootTenantId: rootTenant.id,
+    };
+    await addOneTenant(rootTenant);
+    await addOneTenant(updatedCertifierTenant);
+
+    const messages = await handleTenantCertifiedAttributeAssigned({
+      tenantV2Msg: toTenantV2(targetTenant),
+      attributeId,
+      logger,
+      templateService,
+      readModelService,
+      correlationId: generateId<CorrelationId>(),
+    });
+
+    expect(messages).toHaveLength(users.length);
+    for (const message of messages) {
+      expect(message.email.body).toContain("AOO Protocollo - Comune di Roma");
+    }
+  });
 });
