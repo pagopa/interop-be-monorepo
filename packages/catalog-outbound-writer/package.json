@@ -24,7 +24,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "@pagopa/interop-outbound-models": "2.0.0",
+    "@pagopa/interop-outbound-models": "2.0.0-adeguamento.dpia.1",
     "dotenv-flow": "catalog:",
     "kafka-iam-auth": "workspace:*",
     "kafkajs": "catalog:",
