@@ -7,6 +7,7 @@ import {
   agreementState,
   DescriptorId,
   EServiceId,
+  featureFlagNotEnabled,
   generateId,
   TenantId,
   tenantKind,
@@ -146,6 +147,14 @@ describe("GET /producers/dashboard/consumers/{consumerId}", () => {
     );
     expect(res.status).toBe(400);
     expect(catalogService.getProducerDashboardConsumer).not.toHaveBeenCalled();
+  });
+
+  it("Should return 501 if the feature flag is not enabled", async () => {
+    catalogService.getProducerDashboardConsumer = vi
+      .fn()
+      .mockRejectedValue(featureFlagNotEnabled("featureFlagProducerDashboard"));
+    const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
+    expect(res.status).toBe(501);
   });
 
   it("Should return 500 for unexpected errors", async () => {

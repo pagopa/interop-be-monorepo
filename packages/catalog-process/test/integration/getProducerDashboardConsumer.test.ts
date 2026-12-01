@@ -17,6 +17,7 @@ import {
   delegationState,
   descriptorState,
   EService,
+  featureFlagNotEnabled,
   generateId,
   PurposeVersionState,
   purposeVersionState,
@@ -25,8 +26,9 @@ import {
   tenantKind,
 } from "pagopa-interop-models";
 import { upsertPurpose } from "pagopa-interop-readmodel/testUtils";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { config } from "../../src/config/config.js";
 import {
   addOneAgreement,
   addOneDelegation,
@@ -44,12 +46,17 @@ describe("getProducerDashboardConsumer", () => {
   let consumer: Tenant;
 
   beforeEach(async () => {
+    config.featureFlagProducerDashboard = true;
     consumer = {
       ...getMockTenant(),
       name: "Comune di Roma",
       kind: tenantKind.PA,
     };
     await addOneTenant(consumer);
+  });
+
+  afterEach(() => {
+    config.featureFlagProducerDashboard = false;
   });
 
   const addEService = async (
@@ -154,10 +161,46 @@ describe("getProducerDashboardConsumer", () => {
     });
   });
 
+  it("should throw featureFlagNotEnabled when the feature flag is disabled", async () => {
+    config.featureFlagProducerDashboard = false;
+
+    await expect(
+      catalogService.getProducerDashboardConsumer(
+        consumer.id,
+        defaultQueries,
+        context
+      )
+    ).rejects.toThrowError(
+      featureFlagNotEnabled("featureFlagProducerDashboard")
+    );
+  });
+
   it("should return an empty result for a non-existing consumer", async () => {
     expect(
       await catalogService.getProducerDashboardConsumer(
         generateId<TenantId>(),
+        defaultQueries,
+        context
+      )
+    ).toEqual({
+      consumer: undefined,
+      eservicesCount: 0,
+      totalCount: 0,
+      results: [],
+    });
+  });
+
+  it("should return an empty result when the consumer tenant is missing from the read model", async () => {
+    const missingConsumerId = generateId<TenantId>();
+    await addAgreement(
+      await addEService("Anagrafe"),
+      agreementState.active,
+      missingConsumerId
+    );
+
+    expect(
+      await catalogService.getProducerDashboardConsumer(
+        missingConsumerId,
         defaultQueries,
         context
       )
