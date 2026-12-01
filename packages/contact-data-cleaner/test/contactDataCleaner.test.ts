@@ -279,11 +279,11 @@ describe("runContactDataCleaner with the tenant readmodel", () => {
     expect(await getContactIds()).toEqual([referencedId]);
   });
 
-  it("preserves a contact associated with a tenant while the run is in progress", async () => {
+  it("preserves a contact associated between the scan and the reference lookup", async () => {
     const [associatedId] = await addContactsPastProtection(2);
     await addTenant();
     // The association reaches the readmodel after the contacts are read and
-    // before their references are verified.
+    // before their references are verified, so the lookup finds it.
     const referenceChecker: ContactReferenceChecker = {
       findReferencedContactIds: async (ids) => {
         await addTenant(associatedId);
@@ -299,6 +299,38 @@ describe("runContactDataCleaner with the tenant readmodel", () => {
       failedContacts: 0,
     });
     expect(await getContactIds()).toEqual([associatedId]);
+  });
+
+  // The contact data DB and the readmodel are distinct databases: the reference
+  // lookup and the deletion are not atomic, and the references are not
+  // verified again before deleting. This window is excluded by:
+  // - the no-reassociation invariant: each contact is created right before its
+  //   association and never reused, so past its protection period an
+  //   unreferenced contact is never associated again;
+  // - the PIN-11271 activation gate: deletion is enabled only while no
+  //   migration or restore is in progress, the only other ways a contact past
+  //   its protection period can become referenced again.
+  // If either assumption stops holding, this window needs a guard.
+  it("deletes a contact associated between the reference lookup and the deletion", async () => {
+    const [associatedId] = await addContactsPastProtection(2);
+    await addTenant();
+    const referenceChecker: ContactReferenceChecker = {
+      findReferencedContactIds: async (ids) => {
+        const referencedIds =
+          await tenantReadmodelReferenceChecker.findReferencedContactIds(ids);
+        await addTenant(associatedId);
+        return referencedIds;
+      },
+    };
+
+    const result = await runCleaner(referenceChecker);
+
+    expect(result).toMatchObject({
+      orphanContacts: 2,
+      deletedContacts: 2,
+      failedContacts: 0,
+    });
+    expect(await getContactIds()).toEqual([]);
   });
 
   it("preserves every contact while the tenant readmodel is empty, then deletes the orphans in a later run", async () => {

@@ -62,8 +62,10 @@ const findOrphanIds = async (
  * contact IDs are never reused: past its protection period, which covers the
  * propagation of a new association to the readmodel, a contact that is not
  * referenced (failed association or replacement) is never associated again.
- * Contacts whose references cannot be verified or whose deletion fails are
- * preserved, counted as failed and retried by the next run.
+ * Migrations and restores, which could make it referenced again, are excluded
+ * by the PIN-11271 activation gate. Contacts whose references cannot be
+ * verified or whose deletion fails are preserved, counted as failed and
+ * retried by the next run.
  */
 const cleanPage = async (
   ids: Array<ContactDB["id"]>,
