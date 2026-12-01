@@ -91,8 +91,6 @@ export function producerDashboardServiceBuilder({
       },
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.ProducerDashboardConsumer> {
-      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
-
       logger.info(
         `Retrieving producer dashboard consumer ${consumerId} for q ${queries.q}, sortBy ${queries.sortBy}, offset ${queries.offset}, limit ${queries.limit}`
       );

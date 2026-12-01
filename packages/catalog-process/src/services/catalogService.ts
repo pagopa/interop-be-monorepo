@@ -1156,6 +1156,9 @@ export function catalogServiceBuilder(
       logger.info(
         `Retrieving producer dashboard consumer ${consumerId} for ${authData.organizationId}, q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
       );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
       return readModelService.getProducerDashboardConsumer(
         authData.organizationId,
         consumerId,
