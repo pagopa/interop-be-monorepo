@@ -338,7 +338,7 @@ describe("getProducerEServiceMonitoringArchiving", () => {
   describe("getArchivingRows without an e-service filter", () => {
     const requesterId: TenantId = generateId();
 
-    it("should restrict to own e-services and active delegations and collapse e-service scoped rows", async () => {
+    it("should restrict to own non-delegated e-services and active delegations to the requester and collapse e-service scoped rows", async () => {
       const archivableOn = inDays(30);
       const own1 = scheduledDescriptor(
         "1",
@@ -385,10 +385,24 @@ describe("getProducerEServiceMonitoringArchiving", () => {
         })
       );
 
-      // Not in the perimeter: other producer, revoked delegation.
+      // Not in the perimeter: other producer, revoked delegation, own
+      // e-service actively delegated to another tenant.
       await addEService([
         scheduledDescriptor("1", archivingScope.descriptor, inDays(1)),
       ]);
+      const ownDelegatedAway = await addEService(
+        [scheduledDescriptor("1", archivingScope.descriptor, inDays(1))],
+        { eserviceProducerId: requesterId }
+      );
+      await addOneDelegation(
+        getMockDelegation({
+          kind: delegationKind.delegatedProducer,
+          eserviceId: ownDelegatedAway.id,
+          delegatorId: requesterId,
+          delegateId: generateId<TenantId>(),
+          state: delegationState.active,
+        })
+      );
       const revokedDelegatorId = generateId<TenantId>();
       const revoked = await addEService(
         [scheduledDescriptor("1", archivingScope.descriptor, inDays(1))],

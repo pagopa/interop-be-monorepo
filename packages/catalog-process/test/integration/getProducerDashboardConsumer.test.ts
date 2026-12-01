@@ -291,6 +291,9 @@ describe("getProducerDashboardConsumer", () => {
 
   it("should include actively delegated e-services and exclude other producers' e-services", async () => {
     const owned = await addEService("Owned");
+    // Own e-services delegated to another tenant are handled by the delegate.
+    const ownDelegatedAway = await addEService("Own delegated away");
+    const ownRevokedDelegation = await addEService("Own revoked delegation");
     const delegated = await addEService("Delegated", generateId<TenantId>());
     const revoked = await addEService("Revoked", generateId<TenantId>());
     const consumerDelegated = await addEService(
@@ -330,6 +333,18 @@ describe("getProducerDashboardConsumer", () => {
         kind: delegationKind.delegatedProducer,
         delegateId: generateId<TenantId>(),
       },
+      {
+        eservice: ownDelegatedAway,
+        state: delegationState.active,
+        kind: delegationKind.delegatedProducer,
+        delegateId: generateId<TenantId>(),
+      },
+      {
+        eservice: ownRevokedDelegation,
+        state: delegationState.revoked,
+        kind: delegationKind.delegatedProducer,
+        delegateId: generateId<TenantId>(),
+      },
     ];
     for (const { eservice, ...delegation } of delegations) {
       await addOneDelegation({
@@ -340,6 +355,8 @@ describe("getProducerDashboardConsumer", () => {
     }
     for (const eservice of [
       owned,
+      ownDelegatedAway,
+      ownRevokedDelegation,
       delegated,
       revoked,
       consumerDelegated,
@@ -354,10 +371,11 @@ describe("getProducerDashboardConsumer", () => {
       defaultQueries,
       context
     );
-    expect(result.eservicesCount).toBe(2);
-    expect(result.results.map((r) => r.eserviceId)).toEqual([
-      delegated.id,
-      owned.id,
+    expect(result.eservicesCount).toBe(3);
+    expect(result.results.map((r) => r.eserviceName)).toEqual([
+      "Delegated",
+      "Owned",
+      "Own revoked delegation",
     ]);
   });
 

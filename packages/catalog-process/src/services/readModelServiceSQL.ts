@@ -542,29 +542,49 @@ const subscribedByRequesterFilter = (
     : notExists(subscriptionQuery);
 };
 
-// Active producer delegations where the requester is the delegate.
-const requesterIsActiveDelegateFilter = (
+// Active producer delegation of the e-service, optionally restricted to the
+// given delegate.
+const activeProducerDelegationSubquery = (
+  tx: DrizzleReturnType | DrizzleTransactionType,
+  delegateId?: TenantId
+) =>
+  tx
+    .select({ one: sql`1` })
+    .from(delegationInReadmodelDelegation)
+    .where(
+      and(
+        eq(
+          delegationInReadmodelDelegation.eserviceId,
+          eserviceInReadmodelCatalog.id
+        ),
+        eq(
+          delegationInReadmodelDelegation.kind,
+          delegationKind.delegatedProducer
+        ),
+        eq(delegationInReadmodelDelegation.state, delegationState.active),
+        eq(
+          delegationInReadmodelDelegation.delegatorId,
+          eserviceInReadmodelCatalog.producerId
+        ),
+        delegateId
+          ? eq(delegationInReadmodelDelegation.delegateId, delegateId)
+          : undefined
+      )
+    );
+
+// E-services the requester acts on as producer in the producer dashboard:
+// own e-services without an active producer delegation, or e-services with an
+// active producer delegation to the requester
+const producerDashboardEServiceFilter = (
   tx: DrizzleReturnType | DrizzleTransactionType,
   requesterId: TenantId
-): SQL =>
-  exists(
-    tx
-      .select()
-      .from(delegationInReadmodelDelegation)
-      .where(
-        and(
-          eq(
-            delegationInReadmodelDelegation.eserviceId,
-            eserviceInReadmodelCatalog.id
-          ),
-          eq(
-            delegationInReadmodelDelegation.kind,
-            delegationKind.delegatedProducer
-          ),
-          eq(delegationInReadmodelDelegation.state, delegationState.active),
-          eq(delegationInReadmodelDelegation.delegateId, requesterId)
-        )
-      )
+): SQL | undefined =>
+  or(
+    and(
+      eq(eserviceInReadmodelCatalog.producerId, requesterId),
+      notExists(activeProducerDelegationSubquery(tx))
+    ),
+    exists(activeProducerDelegationSubquery(tx, requesterId))
   );
 
 const onlyTemplateInstancesFilter = (
@@ -1590,10 +1610,7 @@ export function readModelServiceBuilderSQL(
               gt(schedule.archivableOn, sql`now()`),
               filters.eserviceId
                 ? eq(eservice.id, filters.eserviceId)
-                : or(
-                    eq(eservice.producerId, requesterId),
-                    requesterIsActiveDelegateFilter(readmodelDB, requesterId)
-                  )
+                : producerDashboardEServiceFilter(readmodelDB, requesterId)
             )
           )
       );
@@ -1745,10 +1762,7 @@ export function readModelServiceBuilderSQL(
                 agreementState.active,
                 agreementState.suspended,
               ]),
-              or(
-                eq(eservice.producerId, requesterId),
-                requesterIsActiveDelegateFilter(readmodelDB, requesterId)
-              )
+              producerDashboardEServiceFilter(readmodelDB, requesterId)
             )
           )
       );
