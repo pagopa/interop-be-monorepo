@@ -5,11 +5,14 @@ import {
   Server,
 } from "node:http";
 import { AddressInfo } from "node:net";
-import { genericLogger } from "pagopa-interop-commons";
+import { piiValidatorApi } from "pagopa-interop-api-clients";
+import {
+  createPersonalDataPrevention,
+  genericLogger,
+} from "pagopa-interop-commons";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createPersonalDataPrevention } from "../../src/services/personalDataPrevention/index.js";
-import { createPiiValidatorTransport } from "../../src/services/personalDataPrevention/piiValidatorTransport.js";
+const { createPiiValidatorTransport } = piiValidatorApi;
 
 const request = {
   fields: [{ fieldId: "notes", text: "SYNTHETIC_PRIVATE_TEXT" }],
@@ -293,7 +296,6 @@ describe("PII validator real HTTP transport", () => {
         });
         const error = await createPersonalDataPrevention({
           transport,
-          policy: () => true,
         })
           .assertAllowed(request, context)
           .catch((caught: unknown) => caught);
@@ -347,5 +349,232 @@ describe("PII validator real HTTP transport", () => {
       correlationId: context.correlationId,
       body: request,
     });
+  });
+});
+
+const batch = {
+  fields: [
+    { fieldId: "summary", text: "Synthetic summary" },
+    { fieldId: "notes", text: "Synthetic notes" },
+  ],
+};
+const accepted = {
+  results: batch.fields.map(({ fieldId }) => ({
+    fieldId,
+    detectedCategories: [],
+  })),
+};
+
+describe("validated batch contract and public-export composition", () => {
+  it.each([
+    { fields: [] },
+    {
+      fields: Array.from({ length: 11 }, (_, i) => ({
+        fieldId: `field-${i}`,
+        text: "Synthetic",
+      })),
+    },
+    { fields: [batch.fields[0], batch.fields[0]] },
+    { fields: [{ fieldId: "", text: "Synthetic" }] },
+    { fields: [{ fieldId: "notes", text: 17 }] },
+    { ...batch, extra: "SYNTHETIC_PRIVATE" },
+    { fields: [{ ...batch.fields[0], extra: "SYNTHETIC_PRIVATE" }] },
+  ])(
+    "rejects invalid input before token acquisition or HTTP: %j",
+    async (input) => {
+      const received = vi.fn((_req: IncomingMessage, res: ServerResponse) =>
+        res.end(JSON.stringify(accepted))
+      );
+      const baseUrl = await listen(received);
+      const tokenProvider = vi.fn(async () => "SYNTHETIC_TECHNICAL_TOKEN");
+      await expect(
+        createPiiValidatorTransport({ baseUrl, tokenProvider })(
+          input as typeof batch,
+          context
+        )
+      ).rejects.toMatchObject({ code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE" });
+      expect(tokenProvider).not.toHaveBeenCalled();
+      expect(received).not.toHaveBeenCalled();
+    }
+  );
+  it.each([
+    {},
+    { results: [] },
+    { results: [accepted.results[0]] },
+    {
+      results: [
+        ...accepted.results,
+        { fieldId: "extra", detectedCategories: [] },
+      ],
+    },
+    { results: [...accepted.results].reverse() },
+    {
+      results: [{ fieldId: "summary" }, accepted.results[1]],
+    },
+    {
+      results: [
+        { fieldId: "different", detectedCategories: [] },
+        accepted.results[1],
+      ],
+    },
+    { ...accepted, extra: "SYNTHETIC_PRIVATE" },
+    {
+      results: [
+        { ...accepted.results[0], extra: "SYNTHETIC_PRIVATE" },
+        accepted.results[1],
+      ],
+    },
+    {
+      results: [
+        { fieldId: "summary", detectedCategories: ["UNKNOWN"] },
+        accepted.results[1],
+      ],
+    },
+    {
+      results: [
+        {
+          fieldId: "summary",
+          detectedCategories: ["EMAIL_ADDRESS", "EMAIL_ADDRESS"],
+        },
+        accepted.results[1],
+      ],
+    },
+    {
+      results: [
+        { fieldId: "summary", detectedCategories: false },
+        accepted.results[1],
+      ],
+    },
+  ])("requires a complete strict ordered verdict: %j", async (response) => {
+    const baseUrl = await listen((_req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(response));
+    });
+    const transport = createPiiValidatorTransport({
+      baseUrl,
+      tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
+    });
+    const error = await transport(batch, context).catch(
+      (caught: unknown) => caught
+    );
+    expect(error).toMatchObject({
+      code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE",
+    });
+    expect(error).not.toHaveProperty("cause");
+    expect(
+      JSON.stringify(Object.getOwnPropertyDescriptors(error))
+    ).not.toContain("SYNTHETIC_PRIVATE");
+  });
+
+  it.each([false, true])(
+    "requires no categories for empty text (detected=%s)",
+    async (detected) => {
+      const input = { fields: [{ fieldId: "notes", text: "" }] };
+      const baseUrl = await listen((_req, res) => {
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            results: [
+              {
+                fieldId: "notes",
+                detectedCategories: detected ? ["EMAIL_ADDRESS"] : [],
+              },
+            ],
+          })
+        );
+      });
+      const transport = createPiiValidatorTransport({
+        baseUrl,
+        tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
+      });
+      const outcome = createPersonalDataPrevention({ transport }).assertAllowed(
+        input,
+        context
+      );
+      if (detected) {
+        await expect(outcome).rejects.toMatchObject({
+          code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE",
+        });
+      } else {
+        await expect(outcome).resolves.toBeUndefined();
+      }
+    }
+  );
+
+  it.each(
+    piiValidatorApi.PiiCategory.options.flatMap((category) =>
+      [0, 1].map((index) => ({ category, index }))
+    )
+  )(
+    "blocks $category on field $index without policy configuration",
+    async ({ category, index }) => {
+      const response = {
+        results: accepted.results.map((result, i) => ({
+          ...result,
+          detectedCategories: i === index ? [category] : [],
+        })),
+      };
+      const baseUrl = await listen((_req, res) => {
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify(response));
+      });
+      const transport = createPiiValidatorTransport({
+        baseUrl,
+        tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
+      });
+      await expect(
+        createPersonalDataPrevention({ transport }).assertAllowed(
+          batch,
+          context
+        )
+      ).rejects.toMatchObject({
+        code: "PERSONAL_DATA_REJECTED",
+        detail: "Personal data rejected",
+        message: "Personal data rejected",
+      });
+    }
+  );
+
+  it("sanitizes parser exceptions before HTTP without retaining causes", async () => {
+    const sentinel = "SYNTHETIC_PRIVATE_EXCEPTION";
+    const input = {
+      get fields(): never {
+        throw new Error(sentinel, { cause: sentinel });
+      },
+    };
+    const tokenProvider = vi.fn(async () => "SYNTHETIC_TECHNICAL_TOKEN");
+    const error = await createPiiValidatorTransport({
+      baseUrl: "http://127.0.0.1:1",
+      tokenProvider,
+    })(input, context).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE",
+    });
+    expect(error).not.toHaveProperty("cause");
+    expect(
+      JSON.stringify(Object.getOwnPropertyDescriptors(error))
+    ).not.toContain(sentinel);
+    expect(tokenProvider).not.toHaveBeenCalled();
+  });
+
+  it("validates the complete batch before rejecting detected personal data", async () => {
+    const baseUrl = await listen((_req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      res.end(
+        JSON.stringify({
+          results: [
+            { fieldId: "summary", detectedCategories: ["EMAIL_ADDRESS"] },
+            { fieldId: "wrong", detectedCategories: [] },
+          ],
+        })
+      );
+    });
+    const transport = createPiiValidatorTransport({
+      baseUrl,
+      tokenProvider: async () => "SYNTHETIC_TECHNICAL_TOKEN",
+    });
+    await expect(
+      createPersonalDataPrevention({ transport }).assertAllowed(batch, context)
+    ).rejects.toMatchObject({ code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE" });
   });
 });
