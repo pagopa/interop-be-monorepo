@@ -448,8 +448,8 @@ importers:
   packages/agreement-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0-adeguamento.dpia.1
+        version: 2.0.0-adeguamento.dpia.1
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -1536,8 +1536,8 @@ importers:
   packages/catalog-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0-adeguamento.dpia.1
+        version: 2.0.0-adeguamento.dpia.1
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -1566,6 +1566,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 9.39.2(jiti@2.6.1)
+      pagopa-interop-commons-test:
+        specifier: workspace:*
+        version: link:../commons-test
       pagopa-interop-eslint-config:
         specifier: workspace:*
         version: link:../eslint-config
@@ -1575,6 +1578,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.4.5
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(tsx@4.19.1)(yaml@2.8.3)
 
   packages/catalog-platformstate-writer:
     dependencies:
@@ -2615,8 +2621,8 @@ importers:
   packages/delegation-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0-adeguamento.dpia.1
+        version: 2.0.0-adeguamento.dpia.1
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -3766,8 +3772,8 @@ importers:
   packages/eservice-template-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0-adeguamento.dpia.1
+        version: 2.0.0-adeguamento.dpia.1
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -5934,8 +5940,8 @@ importers:
   packages/purpose-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.27
-        version: 1.8.27
+        specifier: 2.0.0-adeguamento.dpia.1
+        version: 2.0.0-adeguamento.dpia.1
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -6175,8 +6181,8 @@ importers:
   packages/purpose-template-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.27
-        version: 1.8.27
+        specifier: 2.0.0-adeguamento.dpia.1
+        version: 2.0.0-adeguamento.dpia.1
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -6205,6 +6211,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 9.39.2(jiti@2.6.1)
+      pagopa-interop-commons-test:
+        specifier: workspace:*
+        version: link:../commons-test
       pagopa-interop-eslint-config:
         specifier: workspace:*
         version: link:../eslint-config
@@ -6214,6 +6223,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.4.5
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(tsx@4.19.1)(yaml@2.8.3)
 
   packages/purpose-template-process:
     dependencies:
@@ -6876,8 +6888,8 @@ importers:
   packages/tenant-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0-adeguamento.dpia.1
+        version: 2.0.0-adeguamento.dpia.1
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -8769,8 +8781,8 @@ packages:
     peerDependencies:
       eslint: ^9.39.2
 
-  '@pagopa/interop-outbound-models@1.8.25':
-    resolution: {integrity: sha512-snQ+T6OVErZVEPkS6RPc9envWsLmnofHjuGzLPIy9AZo/VhmIljAJG0SPF0Q5OriFYYq/eNg8bOAfcrkquwCDQ==}
+  '@pagopa/interop-outbound-models@2.0.0-adeguamento.dpia.1':
+    resolution: {integrity: sha512-fDxmf6bylZ75PL5lTSxgy7vW/C8WMsHaCSs8lmhiZsPak1CcT6K+eOGqZtNZCaywzeCNx38oKxvgCN6Lc1/3VQ==}
 
   '@pagopa/interop-outbound-models@1.8.27':
     resolution: {integrity: sha512-NlAP9fHYvSo84J1uug1LYJ9arulFL6zI7Y13HjF1mOWlAwQheCO6/7ZlMA2ytGxXROZgdFcmfHeEehEtTHe2dg==}
@@ -16499,11 +16511,11 @@ snapshots:
       - supports-color
       - vitest
 
-  '@pagopa/interop-outbound-models@1.8.25':
+  '@pagopa/interop-outbound-models@2.0.0-adeguamento.dpia.1':
     dependencies:
       '@protobuf-ts/runtime': 2.9.4
       ts-pattern: 5.2.0
-      zod: 3.23.8
+      zod: 4.6.6
 
   '@pagopa/interop-outbound-models@1.8.27':
     dependencies:
