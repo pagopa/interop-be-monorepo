@@ -1058,6 +1058,23 @@ export function catalogServiceBuilder(
       };
     },
 
+    async getProducerDashboardArchiving(
+      { offset, limit }: { offset: number; limit: number },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<ListResult<ArchivingRow>> {
+      logger.info(
+        `Retrieving producer dashboard archiving for ${authData.organizationId}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      return await readModelService.getArchivingRows(
+        authData.organizationId,
+        { collapseEServiceScope: true },
+        { offset, limit }
+      );
+    },
+
     async queryEServices(
       filters: catalogApi.EServicesFilterPayload,
       {

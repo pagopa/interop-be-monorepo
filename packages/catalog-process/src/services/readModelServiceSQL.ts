@@ -1573,9 +1573,16 @@ export function readModelServiceBuilderSQL(
       const schedule = eserviceDescriptorArchivingScheduleInReadmodelCatalog;
       const agreement = agreementInReadmodelAgreement;
 
+      const isEServiceScope = sql`${schedule.scope} = ${archivingScope.eservice}`;
+
+      // With collapseEServiceScope, every descriptor of an e-service archived
+      // as a whole shares a null row key, so the e-service becomes one row.
+      // This includes descriptors that kept an earlier descriptor scoped
+      // schedule: the dashboard shows one row per e-service, dated with the
+      // e-service archiving date.
       const rowKey = (value: Column): SQL =>
         filters.collapseEServiceScope
-          ? sql`case when ${schedule.scope} = ${archivingScope.eservice} then null else ${value} end`
+          ? sql`case when bool_or(${isEServiceScope}) over (partition by ${eservice.id}) then null else ${value} end`
           : sql`${value}`;
 
       const scheduled = readmodelDB.$with("archiving_scheduled_descriptors").as(
@@ -1597,6 +1604,9 @@ export function readModelServiceBuilderSQL(
             archivableOn: sql<string>`${schedule.archivableOn}`.as(
               "scheduled_archivable_on"
             ),
+            isEServiceScope: sql<boolean>`${isEServiceScope}`.as(
+              "scheduled_is_eservice_scope"
+            ),
           })
           .from(descriptor)
           .innerJoin(eservice, eq(eservice.id, descriptor.eserviceId))
@@ -1615,7 +1625,7 @@ export function readModelServiceBuilderSQL(
           )
       );
 
-      const archivableOn = sql<string>`min(${scheduled.archivableOn})`;
+      const archivableOn = sql<string>`coalesce(min(${scheduled.archivableOn}) filter (where ${scheduled.isEServiceScope}), min(${scheduled.archivableOn}))`;
       const rows = await readmodelDB
         .with(scheduled)
         .select(

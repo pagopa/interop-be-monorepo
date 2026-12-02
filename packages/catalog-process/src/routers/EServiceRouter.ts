@@ -102,6 +102,7 @@ import {
   getProducerEServiceMonitoringAgreementsErrorMapper,
   getProducerEServiceMonitoringArchivingErrorMapper,
   getProducerDashboardConsumerErrorMapper,
+  getProducerDashboardArchivingErrorMapper,
 } from "../utilities/errorMappers.js";
 
 const eservicesRouter = (
@@ -196,6 +197,37 @@ const eservicesRouter = (
         );
       } catch (error) {
         const errorRes = makeApiProblem(error, emptyErrorMapper, ctx);
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .get("/producers/dashboard/archiving", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+      try {
+        validateAuthorization(ctx, [
+          ADMIN_ROLE,
+          SUPPORT_ROLE,
+          API_ROLE,
+          VIEWER_ROLE,
+        ]);
+        const { offset, limit } = req.query;
+        const result = await catalogService.getProducerDashboardArchiving(
+          { offset, limit },
+          ctx
+        );
+        return res.status(200).send(
+          catalogApi.MonitoringArchiving.parse({
+            results: result.results.map(
+              archivingRowToApiMonitoringArchivingRow
+            ),
+            pagination: { offset, limit, totalCount: result.totalCount },
+          })
+        );
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getProducerDashboardArchivingErrorMapper,
+          ctx
+        );
         return res.status(errorRes.status).send(errorRes);
       }
     })
