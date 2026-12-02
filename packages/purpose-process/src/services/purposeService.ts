@@ -2704,6 +2704,47 @@ export function purposeServiceBuilder(
         pagination: { offset, limit, totalCount },
       };
     },
+    async getProducerDashboardConsumers(
+      {
+        q,
+        sortBy,
+        offset,
+        limit,
+      }: {
+        q: string | undefined;
+        sortBy: purposeApi.ProducerConsumersSortBy;
+        offset: number;
+        limit: number;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<purposeApi.ProducerDashboardConsumers> {
+      logger.info(
+        `Retrieving producer dashboard consumers for q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const { results, totalCount, totalConsumers } =
+        await readModelService.getProducerDashboardConsumers(
+          authData.organizationId,
+          { q, sortBy },
+          { offset, limit }
+        );
+
+      return {
+        totalConsumers,
+        results: results.map((consumer) => ({
+          consumer: {
+            id: consumer.consumerId,
+            name: consumer.consumerName,
+            ...(consumer.consumerKind ? { kind: consumer.consumerKind } : {}),
+          },
+          eservicesCount: consumer.eservicesCount,
+          activePurposesCount: consumer.activePurposesCount,
+        })),
+        pagination: { offset, limit, totalCount },
+      };
+    },
     async getProducerEServiceMonitoringPurposes(
       eserviceId: EServiceId,
       descriptorId: DescriptorId,

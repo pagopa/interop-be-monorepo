@@ -70,6 +70,20 @@ export function toBffProducerDashboardSaturation(
   };
 }
 
+export function toBffProducerDashboardConsumers(
+  consumers: purposeApi.ProducerDashboardConsumers
+): bffApi.ProducerDashboardConsumers {
+  return {
+    totalConsumers: consumers.totalConsumers,
+    results: consumers.results.map((r) => ({
+      consumer: r.consumer,
+      eservicesCount: r.eservicesCount,
+      activePurposesCount: r.activePurposesCount,
+    })),
+    pagination: consumers.pagination,
+  };
+}
+
 export function toBffProducerEServiceMonitoringSaturation(
   saturation: purposeApi.ProducerEServiceMonitoringSaturation
 ): bffApi.ProducerEServiceMonitoringSaturation {

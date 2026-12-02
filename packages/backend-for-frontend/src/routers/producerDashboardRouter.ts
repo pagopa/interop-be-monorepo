@@ -79,6 +79,33 @@ const producerDashboardRouter = (
   );
 
   producerDashboardRouter.get(
+    "/producers/dashboard/consumers",
+    async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+
+      try {
+        const result =
+          await producerDashboardService.getProducerDashboardConsumers(
+            req.query,
+            ctx
+          );
+
+        return res
+          .status(200)
+          .send(bffApi.ProducerDashboardConsumers.parse(result));
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          emptyErrorMapper,
+          ctx,
+          `Error retrieving producer dashboard consumers for q ${req.query.q}, sortBy ${req.query.sortBy}, offset ${req.query.offset}, limit ${req.query.limit}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    }
+  );
+
+  producerDashboardRouter.get(
     "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/saturation",
     async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);

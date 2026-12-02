@@ -1214,6 +1214,50 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /producers/dashboard/consumers:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+    get:
+      tags:
+        - purpose
+      operationId: getProducerDashboardConsumers
+      description: Retrieves the consumers of the producer e-services
+      parameters:
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: q
+          description: Query to filter consumers by name
+          schema:
+            type: string
+        - in: query
+          name: sortBy
+          schema:
+            $ref: "#/components/schemas/ProducerConsumersSortBy"
+      responses:
+        "200":
+          description: Total and consumers of the producer e-services
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerDashboardConsumers"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /producers/eservices/{eserviceId}/descriptors/{descriptorId}/monitoring/purposes:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -2319,6 +2363,14 @@ components:
         - PERCENTAGE_ASC
         - NAME_ASC
         - NAME_DESC
+    ProducerConsumersSortBy:
+      type: string
+      default: NAME_ASC
+      enum:
+        - NAME_ASC
+        - NAME_DESC
+        - ESERVICES_COUNT_DESC
+        - ESERVICES_COUNT_ASC
     DateNameSortBy:
       type: string
       default: DATE_DESC
@@ -2379,6 +2431,67 @@ components:
         - dailyCallsTotal
         - percentage
         - waitingForApprovalDailyCalls
+    ProducerDashboardConsumerItem:
+      type: object
+      additionalProperties: false
+      properties:
+        consumer:
+          type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            kind:
+              $ref: "#/components/schemas/TenantKind"
+          required:
+            - id
+            - name
+        eservicesCount:
+          type: integer
+          format: int32
+        activePurposesCount:
+          type: integer
+          format: int32
+      required:
+        - consumer
+        - eservicesCount
+        - activePurposesCount
+    ProducerDashboardConsumers:
+      type: object
+      additionalProperties: false
+      properties:
+        totalConsumers:
+          type: integer
+          format: int32
+          description: Distinct consumers of the producer e-services, independent from q and pagination
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProducerDashboardConsumerItem"
+        pagination:
+          type: object
+          additionalProperties: false
+          properties:
+            offset:
+              type: integer
+              format: int32
+            limit:
+              type: integer
+              format: int32
+            totalCount:
+              type: integer
+              format: int32
+          required:
+            - offset
+            - limit
+            - totalCount
+      required:
+        - totalConsumers
+        - results
+        - pagination
     ProducerDashboardSaturation:
       type: object
       additionalProperties: false

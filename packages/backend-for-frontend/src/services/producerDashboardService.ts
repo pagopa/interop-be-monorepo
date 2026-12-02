@@ -8,6 +8,7 @@ import {
   toBffProducerDashboardConsumer,
 } from "../api/catalogApiConverter.js";
 import {
+  toBffProducerDashboardConsumers,
   toBffProducerDashboardSaturation,
   toBffProducerEServiceMonitoringConsumerPurposes,
   toBffProducerEServiceMonitoringSaturation,
@@ -57,6 +58,26 @@ export function producerDashboardServiceBuilder({
         });
 
       return toBffMonitoringArchiving(result);
+    },
+    async getProducerDashboardConsumers(
+      queries: {
+        offset: number;
+        limit: number;
+        q?: string | undefined;
+        sortBy?: bffApi.ProducerConsumersSortBy | undefined;
+      },
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<bffApi.ProducerDashboardConsumers> {
+      logger.info(
+        `Retrieving producer dashboard consumers for q ${queries.q}, sortBy ${queries.sortBy}, offset ${queries.offset}, limit ${queries.limit}`
+      );
+
+      const result = await purposeProcessClient.getProducerDashboardConsumers({
+        queries,
+        headers,
+      });
+
+      return toBffProducerDashboardConsumers(result);
     },
     async getProducerEServiceMonitoringSaturation(
       eserviceId: string,

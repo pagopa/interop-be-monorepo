@@ -282,6 +282,26 @@ type ProducerEServiceMonitoringSaturationResult = {
   customizedQuotaConsumers: number;
 };
 
+type ProducerConsumersSortBy =
+  | "NAME_ASC"
+  | "NAME_DESC"
+  | "ESERVICES_COUNT_DESC"
+  | "ESERVICES_COUNT_ASC";
+
+type ProducerDashboardConsumerRow = {
+  consumerId: TenantId;
+  consumerName: string;
+  consumerKind: TenantKind | undefined;
+  eservicesCount: number;
+  activePurposesCount: number;
+};
+
+type ProducerDashboardConsumersResult = {
+  results: ProducerDashboardConsumerRow[];
+  totalCount: number;
+  totalConsumers: number;
+};
+
 type DateNameSortBy = "DATE_DESC" | "DATE_ASC" | "NAME_ASC" | "NAME_DESC";
 
 type ProducerEServiceMonitoringConsumerPurpose = {
@@ -673,6 +693,137 @@ const buildProducerDashboardSaturationQuery = (
   const isNear = sql`(NOT ${isOver} AND ${percentage} > ${producerDashboardNearThresholdPercentage})`;
 
   return { scope, load, approved, percentage, isOver, isNear };
+};
+
+// Active producer delegation of the e-service, optionally restricted to the
+// given delegate
+const activeProducerDelegationSubquery = (
+  db: DrizzleReturnType,
+  delegateId?: TenantId
+) =>
+  db
+    .select({ one: sql`1` })
+    .from(activeProducerDelegations)
+    .where(
+      and(
+        eq(activeProducerDelegations.eserviceId, eserviceInReadmodelCatalog.id),
+        eq(activeProducerDelegations.state, delegationState.active),
+        eq(activeProducerDelegations.kind, delegationKind.delegatedProducer),
+        eq(
+          activeProducerDelegations.delegatorId,
+          eserviceInReadmodelCatalog.producerId
+        ),
+        delegateId
+          ? eq(activeProducerDelegations.delegateId, delegateId)
+          : undefined
+      )
+    );
+
+// E-services the requester acts on as producer, with the same rule of the
+// saturation scope: own e-services without an active producer delegation, or
+// e-services with an active producer delegation to the requester.
+const producerDashboardEServiceCondition = (
+  db: DrizzleReturnType,
+  producerId: TenantId
+): SQL | undefined =>
+  or(
+    and(
+      eq(eserviceInReadmodelCatalog.producerId, producerId),
+      notExists(activeProducerDelegationSubquery(db))
+    ),
+    exists(activeProducerDelegationSubquery(db, producerId))
+  );
+
+const buildProducerDashboardConsumersQuery = (
+  db: DrizzleReturnType,
+  producerId: TenantId
+) => {
+  const eservices = eserviceInReadmodelCatalog;
+  const agreements = agreementInReadmodelAgreement;
+  const purposes = purposeInReadmodelPurpose;
+  const purposeVersions = purposeVersionInReadmodelPurpose;
+
+  // Consumers with an Active or Suspended agreement on the e-services in
+  // scope, with the number of distinct e-services they use
+  const consumerEServices = db.$with("consumers_eservices").as(
+    db
+      .select({
+        consumerId: sql<string>`${agreements.consumerId}`.as(
+          "consumers_eservices_consumer_id"
+        ),
+        eservicesCount:
+          sql<number>`COUNT(DISTINCT ${agreements.eserviceId})`.as(
+            "consumers_eservices_count"
+          ),
+      })
+      .from(agreements)
+      .innerJoin(eservices, eq(eservices.id, agreements.eserviceId))
+      .where(
+        and(
+          inArray(agreements.state, loadAgreementStates),
+          producerDashboardEServiceCondition(db, producerId)
+        )
+      )
+      .groupBy(agreements.consumerId)
+  );
+
+  // Active purposes (with an Active version) of each consumer on the
+  // e-services in scope
+  const consumerPurposes = db.$with("consumers_purposes").as(
+    db
+      .select({
+        consumerId: sql<string>`${purposes.consumerId}`.as(
+          "consumers_purposes_consumer_id"
+        ),
+        activePurposesCount: sql<number>`COUNT(DISTINCT ${purposes.id})`.as(
+          "consumers_purposes_active_count"
+        ),
+      })
+      .from(purposes)
+      .innerJoin(purposeVersions, eq(purposeVersions.purposeId, purposes.id))
+      .innerJoin(eservices, eq(eservices.id, purposes.eserviceId))
+      .where(
+        and(
+          eq(purposeVersions.state, approvedLoadVersionState),
+          producerDashboardEServiceCondition(db, producerId)
+        )
+      )
+      .groupBy(purposes.consumerId)
+  );
+
+  // One row per consumer in scope
+  const scope = db.$with("consumers_scope").as(
+    db
+      .select({
+        consumerId: sql<string>`${consumerEServices.consumerId}`.as(
+          "consumers_scope_consumer_id"
+        ),
+        consumerName: sql<string>`${tenantInReadmodelTenant.name}`.as(
+          "consumers_scope_consumer_name"
+        ),
+        consumerKind: sql<string | null>`${tenantInReadmodelTenant.kind}`.as(
+          "consumers_scope_consumer_kind"
+        ),
+        eservicesCount: sql<number>`${consumerEServices.eservicesCount}`.as(
+          "consumers_scope_eservices_count"
+        ),
+        activePurposesCount:
+          sql<number>`COALESCE(${consumerPurposes.activePurposesCount}, 0)`.as(
+            "consumers_scope_active_purposes_count"
+          ),
+      })
+      .from(consumerEServices)
+      .innerJoin(
+        tenantInReadmodelTenant,
+        eq(tenantInReadmodelTenant.id, consumerEServices.consumerId)
+      )
+      .leftJoin(
+        consumerPurposes,
+        eq(consumerPurposes.consumerId, consumerEServices.consumerId)
+      )
+  );
+
+  return { consumerEServices, consumerPurposes, scope };
 };
 
 export function readModelServiceBuilderSQL({
@@ -1215,6 +1366,102 @@ export function readModelServiceBuilderSQL({
         },
       };
     },
+    async getProducerDashboardConsumers(
+      producerId: TenantId,
+      { q, sortBy }: { q: string | undefined; sortBy: ProducerConsumersSortBy },
+      { offset, limit }: { offset: number; limit: number }
+    ): Promise<ProducerDashboardConsumersResult> {
+      const { consumerEServices, consumerPurposes, scope } =
+        buildProducerDashboardConsumersQuery(readModelDB, producerId);
+
+      // Unfiltered counter, independent from q and pagination
+      const summary = readModelDB.$with("consumers_summary").as(
+        readModelDB
+          .select({
+            totalConsumers: sql<number>`COUNT(*)`.as(
+              "consumers_summary_total_consumers"
+            ),
+          })
+          .from(scope)
+      );
+
+      const consumerNameLower = sql`lower(${scope.consumerName})`;
+      const nameFilter = q
+        ? ilikeEscaped(scope.consumerName, `%${escapeSqlLike(q)}%`)
+        : undefined;
+      // The consumer id is always the last tie-breaker, ascending
+      const orderBy = match(sortBy)
+        .with("NAME_ASC", () => [asc(consumerNameLower)])
+        .with("NAME_DESC", () => [desc(consumerNameLower)])
+        .with("ESERVICES_COUNT_DESC", () => [
+          desc(scope.eservicesCount),
+          asc(consumerNameLower),
+        ])
+        .with("ESERVICES_COUNT_ASC", () => [
+          asc(scope.eservicesCount),
+          asc(consumerNameLower),
+        ])
+        .exhaustive();
+
+      const rows = await readModelDB
+        .with(consumerEServices, consumerPurposes, scope, summary)
+        .select({
+          consumerId: scope.consumerId,
+          consumerName: scope.consumerName,
+          consumerKind: scope.consumerKind,
+          eservicesCount: sql<number>`${scope.eservicesCount}`.mapWith(Number),
+          activePurposesCount:
+            sql<number>`${scope.activePurposesCount}`.mapWith(Number),
+          totalCount: sql<number>`COUNT(*) OVER ()`.mapWith(Number),
+          totalConsumers: sql<number>`${summary.totalConsumers}`.mapWith(
+            Number
+          ),
+        })
+        .from(scope)
+        .innerJoin(summary, sql`true`)
+        .where(nameFilter)
+        .orderBy(...orderBy, asc(scope.consumerId))
+        .limit(limit)
+        .offset(offset);
+
+      const results = rows.map((row) => ({
+        consumerId: unsafeBrandId<TenantId>(row.consumerId),
+        consumerName: row.consumerName,
+        consumerKind: row.consumerKind
+          ? (row.consumerKind as TenantKind)
+          : undefined,
+        eservicesCount: row.eservicesCount,
+        activePurposesCount: row.activePurposesCount,
+      }));
+
+      const [firstRow] = rows;
+      if (firstRow) {
+        return {
+          results,
+          totalCount: firstRow.totalCount,
+          totalConsumers: firstRow.totalConsumers,
+        };
+      }
+
+      // The summary is embedded in the query results,
+      // so we need to evaluate it independently when the filtered result set is empty.
+      const [emptyPageCounts] = await readModelDB
+        .with(consumerEServices, consumerPurposes, scope)
+        .select({
+          totalCount:
+            sql<number>`COUNT(*) FILTER (WHERE ${nameFilter ?? sql`true`})`.mapWith(
+              Number
+            ),
+          totalConsumers: sql<number>`COUNT(*)`.mapWith(Number),
+        })
+        .from(scope);
+
+      return {
+        results,
+        totalCount: emptyPageCounts?.totalCount ?? 0,
+        totalConsumers: emptyPageCounts?.totalConsumers ?? 0,
+      };
+    },
     async getProducerEServiceMonitoringSaturation(
       eserviceId: EServiceId,
       descriptorId: DescriptorId,
@@ -1418,8 +1665,8 @@ export function readModelServiceBuilderSQL({
         };
       }
 
-      // Window and summary values are absent when the requested page has no
-      // rows: compute the filtered count and the counters independently
+      // The summary is embedded in the query results,
+      // so we need to evaluate it independently when the filtered result set is empty.
       const [emptyPageCounts] = await readModelDB
         .with(consumerLoad, scope)
         .select({
