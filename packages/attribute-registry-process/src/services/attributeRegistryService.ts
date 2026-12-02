@@ -501,10 +501,11 @@ export function attributeRegistryServiceBuilder(
         throw attributeNotFound(attributeId);
       }
 
-      if (
+      const hasSubunitPropagationFlagChanged =
         (attribute.data.subunitPropagationEnabled ?? false) !==
-        subunitPropagationEnabled
-      ) {
+        subunitPropagationEnabled;
+
+      if (hasSubunitPropagationFlagChanged) {
         await repository.createEvent(
           toCreateEventAttributeSubunitPropagationUpdated(
             { ...attribute.data, subunitPropagationEnabled },
