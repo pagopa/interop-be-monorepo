@@ -38,44 +38,15 @@ function captureScans(run: () => void): moo.Token[][] {
 }
 
 describe("recognition families", () => {
-  it("sanitizes failures from pointwise linguistic boundary checks", () => {
-    const original = Intl.Segmenter.prototype.segment;
-    const segment = vi
-      .spyOn(Intl.Segmenter.prototype, "segment")
-      .mockImplementation(function (this: Intl.Segmenter, text) {
-        const segments = original.call(this, text);
-        vi.spyOn(segments, "containing").mockImplementation(() => {
-          throw new Error("PRIVATE_BOUNDARY_SENTINEL", {
-            cause: new Error("PRIVATE_BOUNDARY_SENTINEL"),
-          });
-        });
-        return segments;
-      });
-    try {
-      try {
-        detectCategories("CA12345AA");
-        expect.fail("Expected sanitized failure");
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        if (!(error instanceof Error)) throw error;
-        expect(error.message).toBe("PII recognition failed");
-        expect(error.cause).toBeUndefined();
-        expect(error.stack).not.toContain("PRIVATE_BOUNDARY_SENTINEL");
-      }
-    } finally {
-      segment.mockRestore();
-    }
-  });
-
-  it("skips linguistic work for tokens shorter than the smallest alphanumeric category", () => {
-    const segment = vi.spyOn(Intl.Segmenter.prototype, "segment");
+  it("skips category checks for tokens shorter than the smallest alphanumeric category", () => {
+    const fiscalCode = vi.spyOn(validator, "isTaxID");
     try {
       expect(detectCategories("a ".repeat(40000))).toEqual([]);
-      expect(segment.mock.calls.length).toBe(0);
+      expect(fiscalCode).not.toHaveBeenCalled();
       expect(detectCategories("CA12345AA")).toEqual(["IT_CIE"]);
-      expect(segment).toHaveBeenCalledTimes(1);
+      expect(fiscalCode).toHaveBeenCalledExactlyOnceWith("CA12345AA", "it-IT");
     } finally {
-      segment.mockRestore();
+      fiscalCode.mockRestore();
     }
   });
 
@@ -142,7 +113,16 @@ describe("recognition families", () => {
     expect(detectCategories(source)).not.toContain("IT_IBAN_CODE");
   });
 
-  it.each(["a", "漢", "𐐀", "١", "\u0301", "_", "prefix'"])(
+  it.each(["dell'", "n."])(
+    "recognizes a grouped IBAN after an apostrophe or dot: %j",
+    (prefix) => {
+      expect(
+        detectCategories(`${prefix}IT60 X054 2811 1010 0000 0123 456`)
+      ).toEqual(["IT_IBAN_CODE"]);
+    }
+  );
+
+  it.each(["a", "漢", "𐐀", "١", "\u0301", "_"])(
     "rejects grouped IBAN recovery across a word boundary: %j",
     (adjacent) => {
       const grouped = "IT60 X054 2811 1010 0000 0123 456";
@@ -154,6 +134,21 @@ describe("recognition families", () => {
       );
     }
   );
+
+  it.each([
+    ["IT_FISCAL_CODE", "C.F.RSSMRA80A01H501U"],
+    ["IT_CIE", "n.CA12345AA"],
+    ["IT_IBAN_CODE", "dell'IT60X0542811101000000123456"],
+    ["EMAIL_ADDRESS", "Email:qa@example.com"],
+    ["EMAIL_ADDRESS", "[scrivi](mailto:qa@example.com)"],
+    ["EMAIL_ADDRESS", '{"email":"qa@example.com"}'],
+    ["EMAIL_ADDRESS", "<td>qa@example.com</td>"],
+    ["IT_PHONE_NUMBER", "(+39) 349 409 6457"],
+    ["IT_PHONE_NUMBER", "Via Roma 10, 3494096457"],
+    ["IT_PHONE_NUMBER", "1. 3494096457"],
+  ] as const)("recognizes %s in common format %s", (category, text) => {
+    expect(detectCategories(text)).toContain(category);
+  });
 
   it.each(['"qa"@example.com', "!@example.com"])(
     "preserves valid email local-part punctuation: %s",
@@ -240,8 +235,8 @@ describe("recognition families", () => {
       ])
     ).toEqual(["IT_VAT_CODE", "CREDIT_CARD"]);
     expect(extract).toHaveBeenCalledExactlyOnceWith("synthetic");
-    expect(card).toHaveBeenCalledExactlyOnceWith(candidate, "synthetic");
-    expect(vat).toHaveBeenCalledExactlyOnceWith(candidate, "synthetic");
+    expect(card).toHaveBeenCalledExactlyOnceWith(candidate);
+    expect(vat).toHaveBeenCalledExactlyOnceWith(candidate);
     expect(phone).toHaveBeenCalledTimes(2);
   });
 

@@ -188,20 +188,9 @@ describe("category validators", () => {
   );
 
   it("normalizes only ASCII spaces in Italian mobiles", () => {
-    expect(
-      isPhoneCandidate(candidate("+39  349 409 6457"), "+39  349 409 6457")
-    ).toBe(true);
-    expect(isPhoneCandidate(candidate("349\t4096457"), "349\t4096457")).toBe(
-      false
-    );
-    expect(isPhoneCandidate(candidate("0612345678"), "0612345678")).toBe(false);
-  });
-
-  it("keeps malformed-prefix policy local to phones", () => {
-    const source = "39:3494096457";
-    const value = { text: "3494096457", start: 3, end: source.length };
-    expect(isPhoneCandidate(value, source)).toBe(false);
-    expect(isPhoneCandidate({ ...value, start: 0 }, value.text)).toBe(true);
+    expect(isPhoneCandidate(candidate("+39  349 409 6457"))).toBe(true);
+    expect(isPhoneCandidate(candidate("349\t4096457"))).toBe(false);
+    expect(isPhoneCandidate(candidate("0612345678"))).toBe(false);
   });
 
   it("calls the public checker lazily after import without mutating the candidate", () => {

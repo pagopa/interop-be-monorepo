@@ -4,6 +4,7 @@ import validator from "validator";
 import { piiTokenizationFailed } from "../model/errors.js";
 import {
   candidatePatterns,
+  emailDomainEnd,
   emailEdgePunctuation,
   numericSeparators,
 } from "./regexRules.js";
@@ -45,25 +46,15 @@ function* tokens(text: string, type: CandidateType): Generator<CandidateSpan> {
   }
 }
 
-const wordSegmenter = new Intl.Segmenter("it", { granularity: "word" });
-function insideWord(segments: Intl.Segments, offset: number): boolean {
-  const part = segments.containing(offset);
-  return Boolean(part?.isWordLike && part.index < offset);
-}
-
 function* email(text: string): Generator<CandidateSpan> {
-  // Moo owns the whole email-like block; only edge punctuation is trimmed.
+  // Moo stops the block at characters an address cannot contain.
   for (const [blockStart, blockEnd] of tokens(text, "emailCandidate")) {
     const relativeAt = text.slice(blockStart, blockEnd).indexOf("@");
     if (relativeAt < 0) continue;
     const at = blockStart + relativeAt;
     let start = blockStart;
     let end = blockEnd;
-    while (
-      end > at + 1 &&
-      (emailEdgePunctuation.test(text[end - 1]) || text[end - 1] === ".")
-    )
-      end--;
+    while (end > at + 1 && !emailDomainEnd.test(text[end - 1])) end--;
     // Leading punctuation can be valid local-part syntax, including quotes.
     while (
       start < at &&
@@ -72,20 +63,6 @@ function* email(text: string): Generator<CandidateSpan> {
     )
       start++;
     if (start < at && end > at + 1) yield [start, end];
-  }
-}
-
-function* isolatedTokens(
-  text: string,
-  type: CandidateType,
-  minimumLength: number
-): Generator<CandidateSpan> {
-  let segments: Intl.Segments | undefined;
-  for (const [start, end] of tokens(text, type)) {
-    if (end - start < minimumLength) continue;
-    segments ??= wordSegmenter.segment(text);
-    if (!insideWord(segments, start) && !insideWord(segments, end))
-      yield [start, end];
   }
 }
 
@@ -106,11 +83,14 @@ function* numeric(text: string): Generator<CandidateSpan> {
   }
 }
 
-const alphanumeric = (
+function* alphanumeric(
   text: string,
   minimumLength: number
-): Generator<CandidateSpan> =>
-  isolatedTokens(text, "alphanumericCandidate", minimumLength);
+): Generator<CandidateSpan> {
+  for (const [start, end] of tokens(text, "alphanumericCandidate")) {
+    if (end - start >= minimumLength) yield [start, end];
+  }
+}
 
 export type Candidate = Readonly<{ text: string; start: number; end: number }>;
 export type CandidateExtractor = (

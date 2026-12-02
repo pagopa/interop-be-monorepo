@@ -42,35 +42,6 @@ export function isIbanCandidate(candidate: Candidate): boolean {
   );
 }
 
-// This is contextual phone policy, not a numeric-family boundary: a short
-// punctuation-separated numeric prefix must not recover a valid bare suffix.
-function hasMalformedPhonePrefix(source: string, start: number): boolean {
-  if (source[start] === "+") return false;
-  let before = start;
-  while (before > 0 && !validator.isAlphanumeric(source[before - 1], "en-US"))
-    before--;
-  if (
-    before < start &&
-    before > 0 &&
-    validator.isNumeric(source[before - 1], { no_symbols: true })
-  ) {
-    let priorStart = before;
-    while (
-      priorStart > 0 &&
-      validator.isNumeric(source[priorStart - 1], { no_symbols: true })
-    )
-      priorStart--;
-    return before - priorStart <= 3;
-  }
-  return false;
-}
-
-export function isPhoneCandidate(
-  candidate: Candidate,
-  source: string
-): boolean {
-  return (
-    !hasMalformedPhonePrefix(source, candidate.start) &&
-    validator.isMobilePhone(candidate.text.replaceAll(" ", ""), "it-IT")
-  );
+export function isPhoneCandidate(candidate: Candidate): boolean {
+  return validator.isMobilePhone(candidate.text.replaceAll(" ", ""), "it-IT");
 }
