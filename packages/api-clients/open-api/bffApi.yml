@@ -15682,6 +15682,7 @@ components:
           maximum: 200
         keyword:
           type: string
+          maxLength: 100
           description: Case-insensitive text search on e-service name, description and producer name
         sortBy:
           $ref: "#/components/schemas/EServiceSortBy"
