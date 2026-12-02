@@ -17624,6 +17624,7 @@ components:
             type: array
             items:
               type: string
+              pattern: "\\S"
       required:
         - version
         - answers

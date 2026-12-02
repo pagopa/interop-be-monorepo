@@ -89,4 +89,17 @@ describe("API POST /purposes test", () => {
     const res = await makeRequest(token, body as bffApi.PurposeSeed);
     expect(res.status).toBe(400);
   });
+
+  it("Should return 400 if a risk analysis answer is a blank string", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const res = await makeRequest(token, {
+      ...mockPurposeSeed,
+      riskAnalysisForm: {
+        version: "3.0",
+        answers: { institutionalPurpose: ["   "] },
+      },
+    });
+    expect(res.status).toBe(400);
+    expect(clients.purposeProcessClient.createPurpose).not.toHaveBeenCalled();
+  });
 });
