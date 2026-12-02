@@ -1,4 +1,5 @@
 import moo from "moo";
+import validator from "validator";
 import { describe, expect, it, vi } from "vitest";
 
 import { detectCategories } from "../../src/services/recognizers.js";
@@ -153,6 +154,53 @@ describe("recognition families", () => {
       );
     }
   );
+
+  it.each(['"qa"@example.com', "!@example.com"])(
+    "preserves valid email local-part punctuation: %s",
+    (text) => {
+      expect(detectCategories(text)).toEqual(["EMAIL_ADDRESS"]);
+    }
+  );
+
+  it.each([
+    'Scrivi a ("qa"@example.com), grazie',
+    "Scrivi a <!@example.com>.",
+    'Scrivi a "!@example.com".',
+  ])("recognizes email punctuation in prose: %s", (source) => {
+    expect(detectCategories(source)).toEqual(["EMAIL_ADDRESS"]);
+  });
+
+  it.each(["qa@@example.com", "!@example..com", '"qa"@ example.com'])(
+    "rejects malformed or split email addresses: %s",
+    (source) => {
+      expect(detectCategories(source)).not.toContain("EMAIL_ADDRESS");
+    }
+  );
+
+  it("sanitizes library failures during email edge cleanup", () => {
+    const sentinel = "PRIVATE_EMAIL_SENTINEL";
+    const check = vi.spyOn(validator, "isEmail").mockImplementation(() => {
+      throw new Error(sentinel, { cause: new Error(sentinel) });
+    });
+    let caught: unknown;
+    try {
+      detectCategories('"qa"@example.com');
+    } catch (error) {
+      caught = error;
+      expect(check).toHaveBeenCalled();
+    } finally {
+      check.mockRestore();
+    }
+    expect(caught).toMatchObject({
+      code: "piiRecognitionFailed",
+      message: "PII recognition failed",
+    });
+    expect(caught).not.toHaveProperty("cause");
+    expect(JSON.stringify(caught)).not.toContain(sentinel);
+    expect(caught).toBeInstanceOf(Error);
+    if (!(caught instanceof Error)) throw caught;
+    expect(caught.stack).not.toContain(sentinel);
+  });
 
   it("recognizes fiscal code", () => {
     expect(detectCategories("RSSMRA80A01H501U")).toEqual(["IT_FISCAL_CODE"]);

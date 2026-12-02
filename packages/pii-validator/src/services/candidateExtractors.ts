@@ -59,12 +59,18 @@ function* email(text: string): Generator<CandidateSpan> {
     const at = blockStart + relativeAt;
     let start = blockStart;
     let end = blockEnd;
-    while (start < at && emailEdgePunctuation.test(text[start])) start++;
     while (
       end > at + 1 &&
       (emailEdgePunctuation.test(text[end - 1]) || text[end - 1] === ".")
     )
       end--;
+    // Leading punctuation can be valid local-part syntax, including quotes.
+    while (
+      start < at &&
+      emailEdgePunctuation.test(text[start]) &&
+      !validator.isEmail(text.slice(start, end))
+    )
+      start++;
     if (start < at && end > at + 1) yield [start, end];
   }
 }
