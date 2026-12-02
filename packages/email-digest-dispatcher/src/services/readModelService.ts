@@ -101,6 +101,7 @@ export type NewEserviceTemplate = {
 };
 
 type AttributeBase = {
+  attributeId: string;
   attributeName: string;
   totalCount: number;
 };
@@ -1733,6 +1734,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
       const results = await db
         .select(
           withTotalCount({
+            attributeId: attributeInReadmodelAttribute.id,
             attributeName: attributeInReadmodelAttribute.name,
             verifierId:
               tenantVerifiedAttributeVerifierInReadmodelTenant.tenantVerifierId,
@@ -1768,6 +1770,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
       );
 
       return results.map((row) => ({
+        attributeId: row.attributeId,
         attributeName: row.attributeName,
         state: "assigned" as const,
         actionPerformer: unsafeBrandId<TenantId>(row.verifierId),
@@ -1788,6 +1791,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
       const results = await db
         .select(
           withTotalCount({
+            attributeId: attributeInReadmodelAttribute.id,
             attributeName: attributeInReadmodelAttribute.name,
             revokerId:
               tenantVerifiedAttributeRevokerInReadmodelTenant.tenantRevokerId,
@@ -1823,6 +1827,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
       );
 
       return results.map((row) => ({
+        attributeId: row.attributeId,
         attributeName: row.attributeName,
         state: "revoked" as const,
         actionPerformer: unsafeBrandId<TenantId>(row.revokerId),
@@ -1849,6 +1854,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
       const results = await db
         .select(
           withTotalCount({
+            attributeId: attributeInReadmodelAttribute.id,
             attributeName: attributeInReadmodelAttribute.name,
             certifierName:
               sql<string>`COALESCE(${certifierTenant.name}, ${attributeInReadmodelAttribute.origin})`.as(
@@ -1933,6 +1939,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
       );
 
       return results.map((row) => ({
+        attributeId: row.attributeId,
         attributeName: row.attributeName,
         certifierName: row.certifierName,
         state: "assigned" as const,
@@ -1959,6 +1966,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
       const results = await db
         .select(
           withTotalCount({
+            attributeId: attributeInReadmodelAttribute.id,
             attributeName: attributeInReadmodelAttribute.name,
             certifierName:
               sql<string>`COALESCE(${certifierTenant.name}, ${attributeInReadmodelAttribute.origin})`.as(
@@ -2037,6 +2045,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
       );
 
       return results.map((row) => ({
+        attributeId: row.attributeId,
         attributeName: row.attributeName,
         certifierName: row.certifierName,
         state: "revoked" as const,

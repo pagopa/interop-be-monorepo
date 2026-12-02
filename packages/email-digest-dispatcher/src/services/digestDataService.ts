@@ -407,16 +407,18 @@ export function digestDataServiceBuilder(
         receivedAttributes: combineAttributeDigests(
           await verifiedAttributeToDigest(
             verifiedAssignedAttributes,
-            readModelService
+            readModelService,
+            selfcareId
           ),
-          certifiedAttributeToDigest(certifiedAssignedAttributes)
+          certifiedAttributeToDigest(certifiedAssignedAttributes, selfcareId)
         ),
         revokedAttributes: combineAttributeDigests(
           await verifiedAttributeToDigest(
             verifiedRevokedAttributes,
-            readModelService
+            readModelService,
+            selfcareId
           ),
-          certifiedAttributeToDigest(certifiedRevokedAttributes)
+          certifiedAttributeToDigest(certifiedRevokedAttributes, selfcareId)
         ),
         archivingInProgressEservices: archivingEservicesToDigest(
           archivingInProgressEservices,

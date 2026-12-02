@@ -202,6 +202,7 @@ describe("ReadModelService - getVerifiedAssignedAttributes", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]).toEqual({
+        attributeId: expect.any(String),
         attributeName: expect.any(String),
         state: "assigned",
         actionPerformer: expect.any(String),
@@ -368,6 +369,7 @@ describe("ReadModelService - getVerifiedRevokedAttributes", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]).toEqual({
+        attributeId: expect.any(String),
         attributeName: expect.any(String),
         state: "revoked",
         actionPerformer: expect.any(String),
@@ -481,6 +483,7 @@ describe("ReadModelService - getCertifiedAssignedAttributes", () => {
 
       expect(result).toEqual([
         {
+          attributeId: attribute.id,
           attributeName: attribute.name,
           certifierName: certifier.name,
           state: "assigned",
@@ -563,6 +566,7 @@ describe("ReadModelService - getCertifiedAssignedAttributes", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]).toEqual({
+        attributeId: expect.any(String),
         attributeName: expect.any(String),
         certifierName: expect.any(String),
         state: "assigned",
@@ -625,6 +629,7 @@ describe("ReadModelService - getCertifiedRevokedAttributes", () => {
 
       expect(result).toEqual([
         {
+          attributeId: attribute.id,
           attributeName: attribute.name,
           certifierName: certifier.name,
           state: "revoked",
@@ -710,6 +715,7 @@ describe("ReadModelService - getCertifiedRevokedAttributes", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]).toEqual({
+        attributeId: expect.any(String),
         attributeName: expect.any(String),
         certifierName: expect.any(String),
         state: "revoked",
