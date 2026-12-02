@@ -12,6 +12,7 @@ import { makeApiProblem } from "../model/errors.js";
 import { ProducerDashboardService } from "../services/producerDashboardService.js";
 import { fromBffAppContext } from "../utilities/context.js";
 import {
+  getProducerDashboardArchivingErrorMapper,
   getProducerDashboardConsumerErrorMapper,
   getProducerDashboardSaturationErrorMapper,
   getProducerEServiceMonitoringArchivingErrorMapper,
@@ -25,6 +26,31 @@ const producerDashboardRouter = (
   const producerDashboardRouter = ctx.router(bffApi.producersDashboardApi.api, {
     validationErrorHandler: zodiosValidationErrorToApiProblem,
   });
+
+  producerDashboardRouter.get(
+    "/producers/dashboard/archiving",
+    async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+
+      try {
+        const result =
+          await producerDashboardService.getProducerDashboardArchiving(
+            req.query,
+            ctx
+          );
+
+        return res.status(200).send(bffApi.MonitoringArchiving.parse(result));
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getProducerDashboardArchivingErrorMapper,
+          ctx,
+          `Error retrieving producer dashboard archiving, offset ${req.query.offset}, limit ${req.query.limit}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    }
+  );
 
   producerDashboardRouter.get(
     "/producers/dashboard/saturation",
