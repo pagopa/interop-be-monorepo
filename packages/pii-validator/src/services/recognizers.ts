@@ -21,7 +21,7 @@ import {
 type Category = (typeof piiCategories)[number];
 type CategoryValidator = Readonly<{
   category: Category;
-  check: (candidate: Candidate, source: string) => boolean;
+  check: (candidate: Candidate) => boolean;
 }>;
 
 type RecognitionFamily = Readonly<{
@@ -69,7 +69,7 @@ export function detectCategories(
           : family.extract(text, family.minimumCandidateLength);
       for (const candidate of candidates) {
         for (const { category, check } of family.validators) {
-          if (!detected.has(category) && check(candidate, text)) {
+          if (!detected.has(category) && check(candidate)) {
             detected.add(category);
           }
         }

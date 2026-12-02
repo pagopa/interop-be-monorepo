@@ -320,18 +320,10 @@ describe("bounded candidate spans", () => {
     ]);
   });
 
-  it("preserves the previous full-segmentation boundaries and UTF-16 offsets", () => {
-    const segmenter = new Intl.Segmenter("it", { granularity: "word" });
-    const edges = [
+  it("bounds alphanumeric candidates at Moo token edges with UTF-16 offsets", () => {
+    const separators = [
       "",
       " ",
-      "_",
-      "a",
-      "漢",
-      "𐐀",
-      "é",
-      "\u0301",
-      "١",
       "😀",
       "'",
       "’",
@@ -345,75 +337,58 @@ describe("bounded candidate spans", () => {
       "\u200d",
       "\ud800",
     ];
+    const joiners = ["_", "a", "漢", "𐐀", "é", "\u0301", "١"];
     for (const value of [
       "CA12345AA",
       "U1B123456C",
       "IT60X0542811101000000123456",
-      "abc",
     ]) {
-      for (const left of edges)
-        for (const right of edges) {
+      for (const left of separators)
+        for (const right of separators) {
           const source = left + value + right;
-          // Historical exhaustive boundary oracle, independent of containing().
-          const words = Array.from(segmenter.segment(source)).filter(
-            ({ isWordLike }) => isWordLike
-          );
-          const inside = (offset: number) =>
-            words.some(
-              ({ index, segment }) =>
-                index < offset && offset < index + segment.length
-            );
-          const expected = Array.from(source.matchAll(/[\p{L}\p{M}\p{N}]+/gu))
-            .map((match) => ({
-              text: match[0],
-              start: match.index,
-              end: match.index + match[0].length,
-            }))
-            .filter(({ start, end }) => !inside(start) && !inside(end));
-          expect(Array.from(extractAlphanumericCandidates(source))).toEqual(
-            expected
-          );
-          expect(Array.from(extractAlphanumericCandidates(source, 9))).toEqual(
-            expected.filter(({ start, end }) => end - start >= 9)
-          );
+          expect(Array.from(extractAlphanumericCandidates(source, 9))).toEqual([
+            {
+              text: value,
+              start: left.length,
+              end: left.length + value.length,
+            },
+          ]);
+        }
+      for (const joiner of joiners)
+        for (const source of [joiner + value, value + joiner]) {
+          expect(
+            slices(source, extractAlphanumericCandidates(source, 9))
+          ).not.toContain(value);
         }
     }
   });
 
-  it("filters short alphanumeric tokens before creating linguistic segments", () => {
-    const segment = vi.spyOn(Intl.Segmenter.prototype, "segment");
-    try {
+  it.each([
+    ["C.F.RSSMRA80A01H501U", "RSSMRA80A01H501U"],
+    ["RSSMRA80A01H501U.Grazie", "RSSMRA80A01H501U"],
+    ["n.CA12345AA", "CA12345AA"],
+    ["pat.U1B123456C", "U1B123456C"],
+    ["dell'IT60X0542811101000000123456", "IT60X0542811101000000123456"],
+    ["dell’IT60X0542811101000000123456", "IT60X0542811101000000123456"],
+  ] as const)(
+    "extracts a document after a dot or apostrophe: %s",
+    (source, value) => {
       expect(
-        Array.from(extractAlphanumericCandidates("a ".repeat(40000), 9))
-      ).toEqual([]);
-      expect(segment.mock.calls.length).toBe(0);
-    } finally {
-      segment.mockRestore();
+        slices(source, extractAlphanumericCandidates(source, 9))
+      ).toContain(value);
     }
-  });
+  );
 
-  it("checks eligible candidate boundaries without iterating all word segments", () => {
-    const original = Intl.Segmenter.prototype.segment;
-    const segment = vi
-      .spyOn(Intl.Segmenter.prototype, "segment")
-      .mockImplementation(function (this: Intl.Segmenter, text) {
-        const segments = original.call(this, text);
-        vi.spyOn(segments, Symbol.iterator).mockImplementation(() => {
-          throw new Error("Full segment iteration is forbidden");
-        });
-        return segments;
-      });
+  it("skips alphanumeric tokens shorter than the minimum length", () => {
+    expect(
+      Array.from(extractAlphanumericCandidates("a ".repeat(40000), 9))
+    ).toEqual([]);
     const source = "a a CA12345AA CA12345AA_suffix U1B123456C";
-    try {
-      expect(
-        Array.from(extractAlphanumericCandidates(source, 9)).map(
-          ({ text }) => text
-        )
-      ).toEqual(["CA12345AA", "U1B123456C"]);
-      expect(segment).toHaveBeenCalledTimes(1);
-    } finally {
-      segment.mockRestore();
-    }
+    expect(slices(source, extractAlphanumericCandidates(source, 9))).toEqual([
+      "CA12345AA",
+      "CA12345AA_suffix",
+      "U1B123456C",
+    ]);
   });
 
   it.each([
@@ -474,7 +449,7 @@ describe("bounded candidate spans", () => {
     }
   );
 
-  it.each(["a", "漢", "𐐀", "١", "\u0301", "_", "prefix'"])(
+  it.each(["a", "漢", "𐐀", "١", "\u0301", "_"])(
     "preserves whole-token boundaries around a grouped IBAN: %j",
     (adjacent) => {
       const grouped = "IT60 X054 2811 1010 0000 0123 456";
@@ -485,6 +460,19 @@ describe("bounded candidate spans", () => {
           )
         ).not.toContain(grouped);
       }
+    }
+  );
+
+  it.each(["dell'", "dell’", "n."])(
+    "extracts a grouped IBAN after an apostrophe or dot like a compact one: %j",
+    (prefix) => {
+      const grouped = "IT60 X054 2811 1010 0000 0123 456";
+      const source = prefix + grouped;
+      expect(
+        Array.from(extractAlphanumericCandidates(source)).filter(
+          ({ text }) => text === grouped
+        )
+      ).toEqual([{ text: grouped, start: prefix.length, end: source.length }]);
     }
   );
 
@@ -568,7 +556,7 @@ describe("bounded candidate spans", () => {
       );
     }
   });
-  it("lets Moo emit the whole email-like block including edge punctuation", () => {
+  it("lets Moo end the email block at prose punctuation", () => {
     const text = "Scrivi a qa@example.com, grazie";
     const { candidates, tokens } = captureTokens(() => extractors.email(text));
     expect(candidates.map(({ text }) => text)).toContain("qa@example.com");
@@ -576,12 +564,29 @@ describe("bounded candidate spans", () => {
       expect.arrayContaining([
         expect.objectContaining({
           type: "emailCandidate",
-          text: "qa@example.com,",
+          text: "qa@example.com",
           offset: text.indexOf("qa@example.com"),
         }),
       ])
     );
   });
+
+  it.each([
+    ["Email:qa@example.com", ["qa@example.com"]],
+    ["mailto:qa@example.com", ["qa@example.com"]],
+    ["[scrivi](mailto:qa@example.com)", ["qa@example.com"]],
+    ["qa@example.com;help@sample.it", ["qa@example.com", "help@sample.it"]],
+    // An apostrophe is valid local-part syntax, so only the trailing one is cut.
+    ["'qa@example.com'!", ["'qa@example.com"]],
+    ['"qa@example.com"', ["qa@example.com"]],
+    ['{"email":"qa@example.com"}', ["qa@example.com"]],
+    ["...qa@example.com...", ["qa@example.com"]],
+  ] as const)(
+    "separates an address from labels, links, lists, quotes and JSON: %s",
+    (text, expected) => {
+      expect(slices(text, extractors.email(text))).toEqual(expected);
+    }
+  );
 
   it("preserves original offsets for compact card candidates", () => {
     const text = "carta (4111111111111111), grazie";

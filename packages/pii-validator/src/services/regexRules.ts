@@ -1,14 +1,23 @@
 // Extraction rules
 export const candidatePatterns = {
-  // Whole blocks avoid prefix recovery and repeated searches for an at-sign.
-  emailCandidate: /[^\s/\\]+/u,
+  // Characters an address can contain: Unicode letters, marks and numbers,
+  // RFC 5322 atext symbols, quotes for quoted local parts, dots and the
+  // at-sign. Whitespace, slashes, colons, commas, semicolons, brackets and
+  // angle brackets stay outside, so labels, mailto: links, markup, lists and
+  // JSON keys split into separate candidates.
+  emailCandidate: /[\p{L}\p{M}\p{N}!#$%&'*+\-=?^_`{|}~.@"]+/u,
   // Match the grouped form first; consume other Unicode tokens whole.
+  // Underscore keeps identifiers such as CA12345AA_foo in one candidate.
   alphanumericCandidate:
-    /IT[0-9]{2}(?: [A-Za-z0-9]{4}){5} [A-Za-z0-9]{3}(?![\p{L}\p{M}\p{N}])|[\p{L}\p{M}\p{N}]+/u,
+    /IT[0-9]{2}(?: [A-Za-z0-9]{4}){5} [A-Za-z0-9]{3}(?![\p{L}\p{M}\p{N}_])|[\p{L}\p{M}\p{N}_]+/u,
   numericCandidate: /(?:IT|\+)?[0-9]+(?: +[0-9]+)*/u,
 };
 
-export const emailEdgePunctuation = /^["'()[\]<>,;:!?]$/u;
+// Leading characters that prose can attach to an address but that a local
+// part may also contain; they are trimmed only while the candidate is invalid.
+export const emailEdgePunctuation = /^[."'!?]$/u;
+// A domain ends with a letter or number, so anything after that is trimmed.
+export const emailDomainEnd = /^[\p{L}\p{M}\p{N}]$/u;
 export const numericSeparators = /^[ \u00a0\-\t\n\r–/\\]$/u;
 
 // Validation rules
