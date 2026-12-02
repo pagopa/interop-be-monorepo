@@ -338,7 +338,7 @@ describe("getProducerEServiceMonitoringArchiving", () => {
   describe("getArchivingRows without an e-service filter", () => {
     const requesterId: TenantId = generateId();
 
-    it("should restrict to own non-delegated e-services and active delegations to the requester and collapse e-service scoped rows", async () => {
+    it("should restrict to own non-delegated e-services and active delegations to the requester and collapse e-services archived as a whole", async () => {
       const archivableOn = inDays(30);
       const own1 = scheduledDescriptor(
         "1",
@@ -364,6 +364,7 @@ describe("getProducerEServiceMonitoringArchiving", () => {
       await addAgreement(own, own1, agreementState.active, sharedConsumer);
       await addAgreement(own, own2, agreementState.suspended, sharedConsumer);
       await addAgreement(own, own2, agreementState.active);
+      await addAgreement(own, own3, agreementState.active);
 
       const delegatorId = generateId<TenantId>();
       const delegated1 = scheduledDescriptor(
@@ -428,18 +429,12 @@ describe("getProducerEServiceMonitoringArchiving", () => {
           {
             eserviceId: own.id,
             eserviceName: own.name,
-            descriptorId: own3.id,
-            version: "3",
-            consumersCount: 0,
-            archivableOn: own3.archivingSchedule!.archivableOn,
-          },
-          {
-            eserviceId: own.id,
-            eserviceName: own.name,
             descriptorId: undefined,
             version: undefined,
-            // Distinct across the collapsed descriptors.
-            consumersCount: 2,
+            // Distinct across all the archiving descriptors of the e-service,
+            // including the one with a descriptor scoped schedule.
+            consumersCount: 3,
+            // The e-service archiving date, not the earlier one of own3.
             archivableOn,
           },
           {
@@ -451,7 +446,7 @@ describe("getProducerEServiceMonitoringArchiving", () => {
             archivableOn,
           },
         ],
-        totalCount: 3,
+        totalCount: 2,
       });
 
       const perVersion = await readModelService.getArchivingRows(
@@ -466,7 +461,7 @@ describe("getProducerEServiceMonitoringArchiving", () => {
           r.consumersCount,
         ])
       ).toEqual([
-        [own.name, "3", 0],
+        [own.name, "3", 1],
         [own.name, "1", 1],
         [own.name, "2", 2],
         [delegated.name, "1", 0],
