@@ -1928,6 +1928,48 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+    patch:
+      tags:
+        - clients
+      summary: Partially update a Consumer Client
+      description: Partially update the name and/or description of a Consumer Client by its ID.
+      operationId: patchUpdateClient
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/PatchUpdateClientSeed"
+      responses:
+        "200":
+          description: Consumer Client updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+          headers:
+            X-Rate-Limit-Limit:
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            X-Rate-Limit-Remaining:
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            X-Rate-Limit-Interval:
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+            Digest:
+              $ref: "#/components/headers/IntegrityRest02DigestHeader"
+            Agid-JWT-Signature:
+              $ref: "#/components/headers/IntegrityRest02AgidJwtSignatureHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /clients/{clientId}/purposes:
     parameters:
       - name: clientId
@@ -2378,6 +2420,48 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    patch:
+      tags:
+        - producerKeychains
+      summary: Partially update a Producer Keychain
+      description: Partially update the name and/or description of a Producer Keychain by its ID.
+      operationId: patchUpdateProducerKeychain
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/PatchUpdateProducerKeychainSeed"
+      responses:
+        "200":
+          description: Producer Keychain updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerKeychain"
+          headers:
+            X-Rate-Limit-Limit:
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            X-Rate-Limit-Remaining:
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            X-Rate-Limit-Interval:
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+            Digest:
+              $ref: "#/components/headers/IntegrityRest02DigestHeader"
+            Agid-JWT-Signature:
+              $ref: "#/components/headers/IntegrityRest02AgidJwtSignatureHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /producerKeychains/{keychainId}/eservices:
@@ -2869,9 +2953,12 @@ paths:
     patch:
       tags:
         - eservices
-      summary: Update a Draft E-Service
-      description: Update an E-Service in Draft state
+      summary: Partially update an E-Service
       operationId: updateDraftEService
+      description: >-
+        Partially update an E-Service that is not an instance of a template.
+        Name and description can be updated outside Draft; operational fields
+        can only be updated while the E-Service is Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -2880,7 +2967,7 @@ paths:
         required: true
       responses:
         "200":
-          description: Draft E-Service updated
+          description: E-Service updated
           content:
             application/json:
               schema:
@@ -4969,7 +5056,7 @@ paths:
       responses:
         "200":
           description: E-Service Descriptors Certified Discrete Attributes retrieved
-          content: 
+          content:
             application/json:
               schema:
                 $ref: "#/components/schemas/EServiceDescriptorCertifiedDiscreteAttributes"
@@ -5184,9 +5271,11 @@ paths:
     post:
       tags:
         - eservices
-      summary: Assign E-Service Descriptor Certified Discrete Attributes to a specific
+      summary:
+        Assign E-Service Descriptor Certified Discrete Attributes to a specific
         Attribute Group
-      description: Assign a set of Certified Discrete Attributes to the indicated Attribute
+      description:
+        Assign a set of Certified Discrete Attributes to the indicated Attribute
         Group (identified by groupIndex) of an E-Service Descriptor
       operationId: assignEServiceDescriptorCertifiedDiscreteAttributesToGroup
       requestBody:
@@ -5197,7 +5286,8 @@ paths:
               $ref: "#/components/schemas/EServiceDescriptorCertifiedDiscreteAttributesGroupSeed"
       responses:
         "200":
-          description: E-Service Descriptor Certified Discrete Attribute assigned to the
+          description:
+            E-Service Descriptor Certified Discrete Attribute assigned to the
             Attribute Group
           content:
             application/json:
@@ -5506,7 +5596,8 @@ paths:
     delete:
       tags:
         - eservices
-      summary: Delete an E-Service Descriptor Certified Discrete Attribute from a specific
+      summary:
+        Delete an E-Service Descriptor Certified Discrete Attribute from a specific
         Attribute Group
       description: |
         Delete a specific Certified Discrete Attribute from the indicated Attribute Group (identified by groupIndex) of an E-Service Descriptor.
@@ -5743,7 +5834,8 @@ paths:
       tags:
         - eservices
       summary: Create a Certified Discrete Attributes Group for an E-Service Descriptor
-      description: Create a new group of Certified Discrete Attributes for an E-Service
+      description:
+        Create a new group of Certified Discrete Attributes for an E-Service
         Descriptor in Draft state
       operationId: createEServiceDescriptorCertifiedDiscreteAttributesGroup
       requestBody:
@@ -6038,11 +6130,12 @@ paths:
     patch:
       tags:
         - eserviceTemplates
-      summary: Update a Draft E-Service Template
-      description: |
-        Update an E-Service Template in Draft state.
-        The E-Service Template must have a single version, and that version must be in Draft state.
+      summary: Partially update an E-Service Template
       operationId: updateDraftEServiceTemplate
+      description: >-
+        Partially update an E-Service Template. Name, description and
+        intendedTarget can be updated outside Draft; operational fields can
+        only be updated when all versions are Draft (or there are no versions).
       requestBody:
         content:
           application/merge-patch+json:
@@ -6051,7 +6144,7 @@ paths:
         required: true
       responses:
         "200":
-          description: Draft E-Service Template updated
+          description: E-Service Template updated
           content:
             application/json:
               schema:
@@ -6837,7 +6930,8 @@ paths:
       operationId: downloadEServiceTemplateVersionInterface
       responses:
         "200":
-          description: E-Service Template Version interface retrieved, a multipart
+          description:
+            E-Service Template Version interface retrieved, a multipart
             containing the file and its metadata
           content:
             multipart/form-data:
@@ -7386,9 +7480,11 @@ paths:
     post:
       tags:
         - eserviceTemplates
-      summary: Assign E-Service Template Version Certified Discrete Attribute to a specific
+      summary:
+        Assign E-Service Template Version Certified Discrete Attribute to a specific
         Attribute Group
-      description: Assign a set of Certified Discrete Attributes to the indicated Attribute
+      description:
+        Assign a set of Certified Discrete Attributes to the indicated Attribute
         Group (identified by groupIndex) of an E-Service Template Version
       operationId: assignEServiceTemplateVersionCertifiedDiscreteAttributesToGroup
       requestBody:
@@ -7399,7 +7495,8 @@ paths:
               $ref: "#/components/schemas/EServiceTemplateVersionCertifiedDiscreteAttributesGroupSeed"
       responses:
         "200":
-          description: E-Service Template Version Certified Discrete Attribute assigned to the 
+          description:
+            E-Service Template Version Certified Discrete Attribute assigned to the
             Attribute Group
           content:
             application/json:
@@ -7670,7 +7767,8 @@ paths:
     delete:
       tags:
         - eserviceTemplates
-      summary: Delete an E-Service Template Certified Discrete Attribute from a specific
+      summary:
+        Delete an E-Service Template Certified Discrete Attribute from a specific
         Attribute Group
       description: |
         Delete a specific Certified Discrete Attribute from the indicated Attribute Group (identified by groupIndex) of an E-Service Template Version.
@@ -7678,7 +7776,8 @@ paths:
       operationId: deleteEServiceTemplateVersionCertifiedDiscreteAttributeFromGroup
       responses:
         "200":
-          description: E-Service Template Version Certified Discrete Attribute deleted from
+          description:
+            E-Service Template Version Certified Discrete Attribute deleted from
             Attribute Group
           content:
             application/json:
@@ -7916,7 +8015,8 @@ paths:
       tags:
         - eserviceTemplates
       summary: Create Certified Discrete Attributes Group for E-Service Template Version
-      description: Create a new group of Certified Discrete Attributes for an E-Service
+      description:
+        Create a new group of Certified Discrete Attributes for an E-Service
         Template Version in Draft state
       operationId: createEServiceTemplateVersionCertifiedDiscreteAttributesGroup
       requestBody:
@@ -8333,11 +8433,13 @@ paths:
     patch:
       tags:
         - purposes
-      summary: Update a Draft Purpose
-      description: |
-        Update a Purpose in Draft state.
-        The Purpose must have a single version, and that version must be in Draft state.
+      summary: Partially update a Purpose
       operationId: updateDraftPurpose
+      description: >-
+        Partially update a Purpose. For a Purpose not created from a template,
+        title and description can be updated outside Draft; operational fields
+        can only be updated while it is Draft. For a Purpose created from a
+        template, all updates, including title, are allowed only in Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -8755,6 +8857,57 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /purposes/{purposeId}/reject:
+    parameters:
+      - name: purposeId
+        description: The ID of the Purpose to reject
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/PurposeId"
+    post:
+      tags:
+        - purposes
+      summary: Reject a Purpose in Waiting for Approval state
+      description: Reject the latest version of a Purpose that is in Waiting for
+        Approval state, transitioning it to Rejected state
+      operationId: rejectPurpose
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurposeRejection"
+        required: true
+      responses:
+        "200":
+          description: Purpose rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Purpose"
+          headers:
+            X-Rate-Limit-Limit:
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            X-Rate-Limit-Remaining:
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            X-Rate-Limit-Interval:
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+            Digest:
+              $ref: "#/components/headers/IntegrityRest02DigestHeader"
+            Agid-JWT-Signature:
+              $ref: "#/components/headers/IntegrityRest02AgidJwtSignatureHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /purposes/{purposeId}/suspend:
     parameters:
       - name: purposeId
@@ -8909,11 +9062,12 @@ paths:
     patch:
       tags:
         - purposes
-      summary: Update a Draft reverse Purpose
-      description: |
-        Update a Purpose in Draft state for an E-Service in receive mode.
-        The Purpose must have a single version, and that version must be in Draft state.
+      summary: Partially update a reverse Purpose
       operationId: updateDraftReversePurpose
+      description: >-
+        Partially update a Purpose not created from a template for an E-Service
+        in receive mode. Title and description can be updated outside Draft;
+        operational fields can only be updated while the Purpose is Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -9755,6 +9909,13 @@ paths:
           schema:
             type: string
             format: uuid
+        - in: query
+          required: false
+          name: delegationId
+          description: The ID of the producer Delegation
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Verified Attribute revoked
@@ -10066,9 +10227,12 @@ paths:
     patch:
       tags:
         - purposeTemplates
-      summary: Update a Draft Purpose Template
-      description: Update a Purpose Template in Draft state
+      summary: Partially update a Purpose Template
       operationId: updateDraftPurposeTemplate
+      description: >-
+        Partially update a Purpose Template. purposeTitle, purposeDescription
+        and targetDescription can be updated outside Draft; operational fields
+        can only be updated while the Purpose Template is Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -10077,7 +10241,7 @@ paths:
         required: true
       responses:
         "200":
-          description: Draft Purpose Template updated
+          description: Purpose Template updated
           content:
             application/json:
               schema:
@@ -10102,7 +10266,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: Name Conflict
+          description: Name or state conflict
           content:
             application/problem+json:
               schema:
@@ -12491,6 +12655,8 @@ components:
           enum:
             - CLIENT_ADDED
             - CLIENT_DELETED
+            - CLIENT_NAME_UPDATED
+            - CLIENT_DESCRIPTION_UPDATED
             - CLIENT_PURPOSE_ADDED
             - CLIENT_PURPOSE_REMOVED
         eventTimestamp:
@@ -12560,6 +12726,8 @@ components:
           enum:
             - PRODUCER_KEYCHAIN_ADDED
             - PRODUCER_KEYCHAIN_DELETED
+            - PRODUCER_KEYCHAIN_NAME_UPDATED
+            - PRODUCER_KEYCHAIN_DESCRIPTION_UPDATED
             - PRODUCER_KEYCHAIN_ESERVICE_ADDED
             - PRODUCER_KEYCHAIN_ESERVICE_REMOVED
         eventTimestamp:
@@ -12667,6 +12835,9 @@ components:
             - PURPOSE_TEMPLATE_ANNOTATION_DOCUMENT_DELETED
             - PURPOSE_TEMPLATE_ANNOTATION_DOCUMENT_UPDATED
             - PURPOSE_TEMPLATE_DRAFT_UPDATED
+            - PURPOSE_TEMPLATE_PURPOSE_TITLE_UPDATED
+            - PURPOSE_TEMPLATE_PURPOSE_DESCRIPTION_UPDATED
+            - PURPOSE_TEMPLATE_TARGET_DESCRIPTION_UPDATED
             - PURPOSE_TEMPLATE_DRAFT_DELETED
             - PURPOSE_TEMPLATE_PUBLISHED
             - PURPOSE_TEMPLATE_SUSPENDED
@@ -12876,7 +13047,8 @@ components:
         - attribute
     EServiceTemplateVersionCertifiedDiscreteAttribute:
       type: object
-      description: Represents an E-Service Template Version Certified Discrete attribute with
+      description:
+        Represents an E-Service Template Version Certified Discrete attribute with
         the index of its attribute group.
       properties:
         groupIndex:
@@ -12891,7 +13063,8 @@ components:
         - attribute
     EServiceDescriptorCertifiedDiscreteAttribute:
       type: object
-      description: Represents an E-Service Descriptor Certified Discrete attribute with the
+      description:
+        Represents an E-Service Descriptor Certified Discrete attribute with the
         index of its attribute group.
       properties:
         groupIndex:
@@ -13508,6 +13681,35 @@ components:
           $ref: "#/components/schemas/PurposeId"
       required:
         - purposeId
+    PatchUpdateClientSeed:
+      description: Client update request body
+      anyOf:
+        - type: object
+          additionalProperties: false
+          properties:
+            name:
+              $ref: "#/components/schemas/ClientName"
+            description:
+              $ref: "#/components/schemas/ClientDescription"
+          required:
+            - name
+        - type: object
+          additionalProperties: false
+          properties:
+            name:
+              $ref: "#/components/schemas/ClientName"
+            description:
+              $ref: "#/components/schemas/ClientDescription"
+          required:
+            - description
+    ClientName:
+      type: string
+      minLength: 5
+      maxLength: 60
+    ClientDescription:
+      type: string
+      minLength: 10
+      maxLength: 250
     ClientSeed:
       description: Client creation request body
       type: object
@@ -13588,6 +13790,35 @@ components:
       required:
         - results
         - pagination
+    PatchUpdateProducerKeychainSeed:
+      description: Producer keychain update request body
+      anyOf:
+        - type: object
+          additionalProperties: false
+          properties:
+            name:
+              $ref: "#/components/schemas/ProducerKeychainName"
+            description:
+              $ref: "#/components/schemas/ProducerKeychainDescription"
+          required:
+            - name
+        - type: object
+          additionalProperties: false
+          properties:
+            name:
+              $ref: "#/components/schemas/ProducerKeychainName"
+            description:
+              $ref: "#/components/schemas/ProducerKeychainDescription"
+          required:
+            - description
+    ProducerKeychainName:
+      type: string
+      minLength: 5
+      maxLength: 60
+    ProducerKeychainDescription:
+      type: string
+      minLength: 10
+      maxLength: 250
     ProducerKeychainSeed:
       description: Producer keychain creation request body
       type: object
@@ -13742,6 +13973,7 @@ components:
       properties:
         rejectionReason:
           type: string
+          minLength: 1
       required:
         - rejectionReason
     DelegationSeed:
@@ -14242,7 +14474,7 @@ components:
         name:
           type: string
           minLength: 5
-          maxLength: 60
+          maxLength: 45
       required:
         - name
     EServiceTemplateVersion:
@@ -14406,7 +14638,7 @@ components:
         name:
           type: string
           minLength: 5
-          maxLength: 60
+          maxLength: 45
         intendedTarget:
           type: string
           minLength: 10
@@ -14680,6 +14912,7 @@ components:
           $ref: "#/components/schemas/KeyUse"
         alg:
           type: string
+          maxLength: 20
           description: The algorithm type of the key.
         name:
           type: string
@@ -15083,6 +15316,17 @@ components:
           format: int32
           minimum: 1
           maximum: 1000000000
+    PurposeRejection:
+      type: object
+      additionalProperties: false
+      description: contains the information for purpose rejection
+      properties:
+        rejectionReason:
+          type: string
+          minLength: 10
+          maxLength: 250
+      required:
+        - rejectionReason
     PurposeVersionState:
       type: string
       description: Purpose State
@@ -15504,6 +15748,8 @@ components:
           format: uuid
         agreementId:
           $ref: "#/components/schemas/AgreementId"
+        delegationId:
+          $ref: "#/components/schemas/DelegationId"
         expirationDate:
           type: string
           format: date-time
