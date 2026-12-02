@@ -763,6 +763,27 @@ async function enrichAgreementListEntry(
   ctx: WithLogger<BffAppContext>
 ): Promise<bffApi.AgreementListEntry[]> {
   const cachedTenants = new Map<string, tenantApi.Tenant>();
+  // The same tenant can appear on several agreements of the page: look up each contact once.
+  const cachedContacts = new Map<
+    string,
+    Promise<tenantApi.TenantContactMail | undefined>
+  >();
+  const getContactMail = (
+    tenantId: string
+  ): Promise<tenantApi.TenantContactMail | undefined> => {
+    const cached = cachedContacts.get(tenantId);
+    if (cached) {
+      return cached;
+    }
+    const contactMail = clients.tenantProcessClient.tenant
+      .getTenantContact({
+        params: { tenantId },
+        headers: ctx.headers,
+      })
+      .catch(omitUnavailableTenantContact(ctx.logger));
+    cachedContacts.set(tenantId, contactMail);
+    return contactMail;
+  };
 
   const notificationsPromise: Promise<string[]> = filterUnreadNotifications(
     clients.inAppNotificationManagerClient,
@@ -795,16 +816,10 @@ async function enrichAgreementListEntry(
 
     const [delegateContactMail, consumerContactMail] =
       delegation && delegate
-        ? await Promise.all(
-            [delegate, consumer].map(({ id: tenantId }) =>
-              clients.tenantProcessClient.tenant
-                .getTenantContact({
-                  params: { tenantId },
-                  headers: ctx.headers,
-                })
-                .catch(omitUnavailableTenantContact(ctx.logger))
-            )
-          )
+        ? await Promise.all([
+            getContactMail(delegate.id),
+            getContactMail(consumer.id),
+          ])
         : [];
     agreementsResult.push({
       id: agreement.id,
