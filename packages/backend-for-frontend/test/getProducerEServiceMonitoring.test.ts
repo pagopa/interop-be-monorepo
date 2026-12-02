@@ -7,7 +7,6 @@ import { PagoPAInteropBeClients } from "../src/clients/clientsProvider.js";
 import { producerDashboardServiceBuilder } from "../src/services/producerDashboardService.js";
 import { BffAppContext } from "../src/utilities/context.js";
 
-
 describe("getProducerEServiceMonitoring", () => {
   const eserviceId = generateId();
   const descriptorId = generateId();
