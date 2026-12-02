@@ -3484,6 +3484,7 @@ components:
             type: string
             minLength: 1
             maxLength: 250
+            pattern: "\\S"
         dailyCallsPerConsumer:
           description: "maximum number of daily calls that this descriptor can afford."
           type: integer

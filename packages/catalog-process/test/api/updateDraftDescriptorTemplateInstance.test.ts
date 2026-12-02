@@ -146,6 +146,19 @@ describe("API /templates/eservices/{eServiceId}/descriptors/{descriptorId} autho
     }
   );
 
+  it("Should return 400 if audience contains only spaces", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const res = await makeRequest(token, mockEService.id, descriptor.id, {
+      ...descriptorSeed,
+      audience: ["   "],
+    });
+
+    expect(res.status).toBe(400);
+    expect(
+      catalogService.updateDraftDescriptorTemplateInstance
+    ).not.toHaveBeenCalled();
+  });
+
   it.each([
     [{}, mockEService.id, descriptor.id],
     [{ dailyCallsTotal: "invalid" }, mockEService.id, descriptor.id],
