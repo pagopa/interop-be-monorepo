@@ -59,4 +59,17 @@ describe("API POST /reverse/purposes test", () => {
     const res = await makeRequest(token, body as bffApi.PurposeEServiceSeed);
     expect(res.status).toBe(400);
   });
+
+  it("Should return 400 if freeOfChargeReason is a blank string", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const res = await makeRequest(token, {
+      ...mockPurposeSeed,
+      isFreeOfCharge: true,
+      freeOfChargeReason: "   ",
+    });
+    expect(res.status).toBe(400);
+    expect(
+      clients.purposeProcessClient.createPurposeFromEService
+    ).not.toHaveBeenCalled();
+  });
 });

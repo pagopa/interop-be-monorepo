@@ -16223,6 +16223,7 @@ components:
           type: boolean
         freeOfChargeReason:
           type: string
+          pattern: "\\S"
         dailyCalls:
           type: integer
           format: int32
