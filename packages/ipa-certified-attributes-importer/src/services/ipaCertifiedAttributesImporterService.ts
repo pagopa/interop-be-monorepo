@@ -205,7 +205,7 @@ function getEntityCodesWithEligibleSubUnits(
 }
 
 /**
- * Forced propagation: enables the subunit propagation of the main entity attributes
+ * Enables the subunit propagation of the main entity attributes
  * that have eligible subunits, then waits for the read model to confirm it.
  * Attributes that cannot be enabled or confirmed are returned as suspended, so that
  * their assignments are neither added nor revoked in the current run.
@@ -229,14 +229,18 @@ export async function enableSubunitPropagation(
     platformTenants
   );
 
-  const attributesToEnable = platformAttributes.filter(
-    (a) =>
+  const attributesToEnable = platformAttributes.filter((a) => {
+    const isMainEntityAttribute =
       a.kind === attributeKind.certified &&
-      a.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER &&
-      a.code !== undefined &&
-      entityCodes.has(a.code) &&
-      a.subunitPropagationEnabled !== true
-  );
+      a.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER;
+    const hasEntityWithSubUnits =
+      a.code !== undefined && entityCodes.has(a.code);
+    const isPropagationEnabled = a.subunitPropagationEnabled === true;
+
+    return (
+      isMainEntityAttribute && hasEntityWithSubUnits && !isPropagationEnabled
+    );
+  });
 
   if (attributesToEnable.length === 0) {
     loggerInstance.info("No subunit propagation to enable");
@@ -319,14 +323,16 @@ export function getTenantUpsertData(
   // Codes of the main entity attributes whose propagation to subunits is enabled
   const propagatingEntityCodes = new Set(
     platformAttributes
-      .filter(
-        (a) =>
+      .filter((a) => {
+        const isMainEntityAttribute =
           a.kind === attributeKind.certified &&
           a.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER &&
-          a.code &&
-          a.subunitPropagationEnabled === true &&
-          !suspendedAttributeIds.has(a.id)
-      )
+          a.code !== undefined;
+        const isPropagationEnabled = a.subunitPropagationEnabled === true;
+        const isSuspended = suspendedAttributeIds.has(a.id);
+
+        return isMainEntityAttribute && isPropagationEnabled && !isSuspended;
+      })
       .map((a) => a.code)
   );
 
