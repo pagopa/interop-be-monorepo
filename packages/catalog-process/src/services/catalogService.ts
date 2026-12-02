@@ -2230,8 +2230,14 @@ export function catalogServiceBuilder(
 
       assertConsistentDailyCalls(seed);
 
-      const parsedSeedAttributes = seed.attributes
-        ? await parseAndCheckAttributes(seed.attributes, readModelService)
+      const attributes = seed.attributes === null ? undefined : seed.attributes;
+      const asyncExchangeProperties =
+        seed.asyncExchangeProperties === null
+          ? undefined
+          : seed.asyncExchangeProperties;
+
+      const parsedSeedAttributes = attributes
+        ? await parseAndCheckAttributes(attributes, readModelService)
         : undefined;
 
       const asyncExchangeEnabled =
@@ -2271,13 +2277,13 @@ export function catalogServiceBuilder(
             ? {
                 ...descriptor.asyncExchangeProperties,
                 responseTime:
-                  seed.asyncExchangeProperties?.responseTime ??
+                  asyncExchangeProperties?.responseTime ??
                   descriptor.asyncExchangeProperties.responseTime,
                 resourceAvailableTime:
-                  seed.asyncExchangeProperties?.resourceAvailableTime ??
+                  asyncExchangeProperties?.resourceAvailableTime ??
                   descriptor.asyncExchangeProperties.resourceAvailableTime,
                 maxResultSet:
-                  seed.asyncExchangeProperties?.maxResultSet ??
+                  asyncExchangeProperties?.maxResultSet ??
                   descriptor.asyncExchangeProperties.maxResultSet,
               }
             : descriptor.asyncExchangeProperties,

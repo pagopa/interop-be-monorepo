@@ -86,6 +86,30 @@ describe("API /templates/eservices/{eServiceId}/descriptors/{descriptorId} autho
     }
   );
 
+  it("Should return 200 when attributes is null", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+
+    const res = await makeRequest(token, mockEService.id, descriptor.id, {
+      ...descriptorSeed,
+      attributes: null,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(apiEservice);
+  });
+
+  it("Should return 200 when asyncExchangeProperties is null", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+
+    const res = await makeRequest(token, mockEService.id, descriptor.id, {
+      ...descriptorSeed,
+      asyncExchangeProperties: null,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(apiEservice);
+  });
+
   it.each(
     Object.values(authRole).filter((role) => !authorizedRoles.includes(role))
   )("Should return 403 for user with role %s", async (role) => {

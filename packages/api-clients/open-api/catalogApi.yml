@@ -3499,9 +3499,13 @@ components:
         agreementApprovalPolicy:
           $ref: "#/components/schemas/AgreementApprovalPolicy"
         attributes:
-          $ref: "#/components/schemas/AttributesSeed"
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AttributesSeed"
         asyncExchangeProperties:
-          $ref: "#/components/schemas/AsyncExchangePropertiesInstanceSeed"
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AsyncExchangePropertiesInstanceSeed"
     UpdateEServiceDescriptorQuotasSeed:
       type: object
       additionalProperties: false
