@@ -179,7 +179,6 @@ function subunitHasNoAooOrReferencesAooInIpa(
   return !subUnit.aooCode || ipaAooSubunitCodes.has(subUnit.aooCode);
 }
 
-// Codes of main entities with onboarded, non-SCEC subunits whose AOO is known, if present
 function getEntityCodesWithOnboardedSubUnits(
   registryData: RegistryData,
   platformTenants: Tenant[]
@@ -265,7 +264,9 @@ export async function enableSubunitPropagationOnMainEntityAttributes(
   );
 
   if (attributesToEnableSubunitPropagation.length === 0) {
-    loggerInstance.info("No subunit propagation to enable");
+    loggerInstance.info(
+      "No main entity IPA attributes require enabling propagation to subunits (AOO/UO)"
+    );
     return {
       attributes: currentAttributes,
       attributeIdsExcludedFromAssignmentAndRevocation: new Set(),
