@@ -18869,6 +18869,7 @@ components:
       properties:
         rejectionReason:
           type: string
+          pattern: "\\S"
       required:
         - rejectionReason
     EServiceTemplateNameUpdateSeed:
