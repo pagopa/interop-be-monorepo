@@ -1,20 +1,66 @@
-import { InternalError } from "pagopa-interop-models";
-import { describe, expect, it, vi } from "vitest";
+import {
+  CorrelationId,
+  InternalError,
+  unsafeBrandId,
+} from "pagopa-interop-models";
+import { afterEach, describe, expect, it, MockInstance, vi } from "vitest";
 
-import { createPersonalDataPrevention } from "../src/index.js";
+import {
+  createPersonalDataPrevention,
+  genericLogger,
+  InteropInternalToken,
+  InteropTokenGenerator,
+  RefreshableInteropToken,
+} from "../src/index.js";
 
 const request = { fields: [{ fieldId: "title", text: "Synthetic title" }] };
+const warning =
+  "Personal data prevention unavailable; proceeding with the operation";
 const context = {
-  correlationId: "synthetic-correlation",
-  token: "SYNTHETIC_TECHNICAL_TOKEN",
+  correlationId: unsafeBrandId<CorrelationId>("synthetic-correlation"),
+  logger: genericLogger,
 };
+function token(serialized = "SYNTHETIC_TECHNICAL_TOKEN"): InteropInternalToken {
+  return {
+    header: { alg: "RS256", use: "sig", typ: "at+jwt", kid: "synthetic" },
+    payload: {
+      iss: "synthetic",
+      aud: ["synthetic"],
+      sub: "synthetic",
+      jti: "synthetic",
+      iat: Date.now() / 1000,
+      nbf: Date.now() / 1000,
+      exp: Date.now() / 1000 + 60,
+      role: "internal",
+    },
+    serialized,
+  };
+}
+function manager(): {
+  interopToken: RefreshableInteropToken;
+  generate: MockInstance<InteropTokenGenerator["generateInternalToken"]>;
+} {
+  const generator = new InteropTokenGenerator({});
+  const generate = vi
+    .spyOn(generator, "generateInternalToken")
+    .mockImplementation(async () => token());
+  return { interopToken: new RefreshableInteropToken(generator), generate };
+}
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe("reusable personal data prevention", () => {
   it("rejects a detected category without a configurable policy", async () => {
     const transport = vi.fn().mockResolvedValue({
       results: [{ fieldId: "title", detectedCategories: ["EMAIL_ADDRESS"] }],
     });
-    const error = await createPersonalDataPrevention({ transport })
+    const warn = vi.spyOn(context.logger, "warn");
+    const error = await createPersonalDataPrevention({
+      transport,
+      ...manager(),
+    })
       .assertAllowed(request, context)
       .catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(InternalError);
@@ -23,6 +69,7 @@ describe("reusable personal data prevention", () => {
       detail: "Personal data rejected",
       message: "Personal data rejected",
     });
+    expect(warn).not.toHaveBeenCalled();
   });
   it("allows a neutral second context and forwards the batch, token and correlation", async () => {
     const input = {
@@ -37,12 +84,19 @@ describe("reusable personal data prevention", () => {
         detectedCategories: [],
       })),
     });
+    const warn = vi.spyOn(context.logger, "warn");
     await expect(
-      createPersonalDataPrevention({ transport }).assertAllowed(input, context)
+      createPersonalDataPrevention({ transport, ...manager() }).assertAllowed(
+        input,
+        context
+      )
     ).resolves.toBeUndefined();
-    expect(transport).toHaveBeenCalledExactlyOnceWith(input, context);
+    expect(transport).toHaveBeenCalledExactlyOnceWith(input, {
+      correlationId: context.correlationId,
+      token: "SYNTHETIC_TECHNICAL_TOKEN",
+    });
+    expect(warn).not.toHaveBeenCalled();
   });
-
   it("sanitizes transport exceptions without preserving payloads or causes", async () => {
     const sentinel = "SYNTHETIC_PRIVATE_EXCEPTION";
     const transport = vi.fn(async () => {
@@ -50,19 +104,76 @@ describe("reusable personal data prevention", () => {
         text: sentinel,
       });
     });
-    const error = await createPersonalDataPrevention({ transport })
-      .assertAllowed(request, context)
-      .catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(InternalError);
-    expect(error).toMatchObject({
-      code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE",
-      detail: "Personal data prevention unavailable",
-      message: "Personal data prevention unavailable",
+    const warn = vi.spyOn(context.logger, "warn");
+    await expect(
+      createPersonalDataPrevention({ transport, ...manager() }).assertAllowed(
+        request,
+        context
+      )
+    ).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(warning);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(sentinel);
+  });
+  it("acquires lazily, caches a valid token and refreshes through the real manager", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    const { interopToken, generate } = manager();
+    generate
+      .mockImplementationOnce(async () => token("SYNTHETIC_FIRST_TOKEN"))
+      .mockImplementationOnce(async () => token("SYNTHETIC_REFRESHED_TOKEN"));
+    const transport = vi.fn().mockResolvedValue({
+      results: [{ fieldId: "title", detectedCategories: [] }],
     });
-    expect(error).not.toHaveProperty("cause");
-    expect(
-      JSON.stringify(Object.getOwnPropertyDescriptors(error))
-    ).not.toContain(sentinel);
-    expect(String(error)).not.toContain(sentinel);
+    const prevention = createPersonalDataPrevention({
+      transport,
+      interopToken,
+    });
+    expect(generate).not.toHaveBeenCalled();
+    await prevention.assertAllowed(request, context);
+    await prevention.assertAllowed(request, context);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenNthCalledWith(2, request, {
+      correlationId: context.correlationId,
+      token: "SYNTHETIC_FIRST_TOKEN",
+    });
+    vi.advanceTimersByTime(31000);
+    await prevention.assertAllowed(request, context);
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(transport).toHaveBeenNthCalledWith(3, request, {
+      correlationId: context.correlationId,
+      token: "SYNTHETIC_REFRESHED_TOKEN",
+    });
+  });
+  it("bypasses unreadable technical results with one sanitized warning", async () => {
+    const transport = vi.fn().mockResolvedValue({
+      get results(): never {
+        throw new Error("SYNTHETIC_PRIVATE_RESULT");
+      },
+    });
+    const warn = vi.spyOn(context.logger, "warn");
+    await expect(
+      createPersonalDataPrevention({ transport, ...manager() }).assertAllowed(
+        request,
+        context
+      )
+    ).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(warning);
+  });
+  it("bypasses token failure without invoking the transport", async () => {
+    const { interopToken, generate } = manager();
+    generate.mockRejectedValue(new Error("SYNTHETIC_PRIVATE_TOKEN_FAILURE"));
+    const transport = vi.fn();
+    const warn = vi.spyOn(context.logger, "warn");
+    const prevention = createPersonalDataPrevention({
+      transport,
+      interopToken,
+    });
+    expect(generate).not.toHaveBeenCalled();
+    await expect(
+      prevention.assertAllowed(request, context)
+    ).resolves.toBeUndefined();
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(transport).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(warning);
   });
 });

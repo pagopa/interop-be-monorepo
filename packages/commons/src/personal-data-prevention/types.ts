@@ -1,3 +1,5 @@
+import { AppContext, WithLogger } from "../context/context.js";
+
 export type DetectionRequest = {
   fields: Array<{ fieldId: string; text: string }>;
 };
@@ -15,6 +17,6 @@ export type DetectionTransport = (
 export interface PersonalDataPrevention {
   assertAllowed(
     request: DetectionRequest,
-    context: DetectionContext
+    context: WithLogger<Pick<AppContext, "correlationId">>
   ): Promise<void>;
 }
