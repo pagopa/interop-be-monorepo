@@ -38,6 +38,19 @@ describe("API POST /purposeTemplates", () => {
     expect(res.body).toEqual(mockCreatedResource);
   });
 
+  it("Should return 400 if purposeFreeOfChargeReason is longer than 250 characters", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const res = await makeRequest(token, {
+      ...mockPurposeTemplate,
+      purposeIsFreeOfCharge: true,
+      purposeFreeOfChargeReason: "a".repeat(251),
+    });
+    expect(res.status).toBe(400);
+    expect(
+      clients.purposeTemplateProcessClient.createPurposeTemplate
+    ).not.toHaveBeenCalled();
+  });
+
   it.each([
     { description: "empty body", body: {} },
     {
