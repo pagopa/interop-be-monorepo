@@ -65,6 +65,24 @@ describe("API POST /purposeTemplates/:id/riskAnalysis/answers", () => {
     expect(res.body).toEqual(mockCreatedRiskAnalysisAnswer);
   });
 
+  it("Should return 400 when a suggested value is blank", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const body: bffApi.RiskAnalysisTemplateAnswerRequest = {
+      answerKey: "purpose",
+      answerData: {
+        values: ["INSTITUTIONAL"],
+        editable: false,
+        suggestedValues: ["   "],
+      },
+    };
+    const res = await makeRequest(token, mockPurposeTemplateId, body);
+    expect(res.status).toBe(400);
+    expect(
+      clients.purposeTemplateProcessClient
+        .addRiskAnalysisAnswerForPurposeTemplate
+    ).not.toHaveBeenCalled();
+  });
+
   it.each([
     { description: "empty body", body: {} },
     {

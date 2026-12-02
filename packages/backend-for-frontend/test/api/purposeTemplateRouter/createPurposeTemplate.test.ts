@@ -38,6 +38,28 @@ describe("API POST /purposeTemplates", () => {
     expect(res.body).toEqual(mockCreatedResource);
   });
 
+  it("Should return 400 when a suggested value is blank", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const body: bffApi.PurposeTemplateSeed = {
+      ...mockPurposeTemplate,
+      purposeRiskAnalysisForm: {
+        version: "1.0",
+        answers: {
+          purpose: {
+            values: ["INSTITUTIONAL"],
+            editable: false,
+            suggestedValues: ["   "],
+          },
+        },
+      },
+    };
+    const res = await makeRequest(token, body);
+    expect(res.status).toBe(400);
+    expect(
+      clients.purposeTemplateProcessClient.createPurposeTemplate
+    ).not.toHaveBeenCalled();
+  });
+
   it.each([
     { description: "empty body", body: {} },
     {

@@ -16856,6 +16856,7 @@ components:
             type: string
             minLength: 1
             maxLength: 250
+            pattern: "\\S"
       required:
         - values
         - editable
