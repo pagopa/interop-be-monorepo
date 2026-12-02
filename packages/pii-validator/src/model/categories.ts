@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export const piiCategories = [
   "EMAIL_ADDRESS",
   "IT_FISCAL_CODE",
@@ -8,3 +10,6 @@ export const piiCategories = [
   "IT_CIE",
   "IT_DRIVER_LICENSE",
 ] as const;
+
+export const PiiCategory = z.enum(piiCategories);
+export type PiiCategory = z.infer<typeof PiiCategory>;

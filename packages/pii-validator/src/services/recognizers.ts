@@ -1,4 +1,4 @@
-import { piiCategories } from "../model/categories.js";
+import { PiiCategory, piiCategories } from "../model/categories.js";
 import { piiRecognitionFailed } from "../model/errors.js";
 import {
   Candidate,
@@ -18,9 +18,8 @@ import {
   isVatCandidate,
 } from "./categoryValidators.js";
 
-type Category = (typeof piiCategories)[number];
 type CategoryValidator = Readonly<{
-  category: Category;
+  category: PiiCategory;
   check: (candidate: Candidate) => boolean;
 }>;
 
@@ -33,24 +32,32 @@ type RecognitionFamily = Readonly<{
 const recognitionFamilies: readonly RecognitionFamily[] = [
   {
     extract: extractEmailCandidates,
-    validators: [{ category: "EMAIL_ADDRESS", check: isEmailCandidate }],
+    validators: [
+      { category: PiiCategory.enum.EMAIL_ADDRESS, check: isEmailCandidate },
+    ],
   },
   {
     extract: extractNumericCandidates,
     validators: [
-      { category: "IT_VAT_CODE", check: isVatCandidate },
-      { category: "CREDIT_CARD", check: isCardCandidate },
-      { category: "IT_PHONE_NUMBER", check: isPhoneCandidate },
+      { category: PiiCategory.enum.IT_VAT_CODE, check: isVatCandidate },
+      { category: PiiCategory.enum.CREDIT_CARD, check: isCardCandidate },
+      { category: PiiCategory.enum.IT_PHONE_NUMBER, check: isPhoneCandidate },
     ],
   },
   {
     extract: extractAlphanumericCandidates,
     minimumCandidateLength: 9, // CIE is the shortest active category in this family.
     validators: [
-      { category: "IT_FISCAL_CODE", check: isFiscalCodeCandidate },
-      { category: "IT_IBAN_CODE", check: isIbanCandidate },
-      { category: "IT_CIE", check: isCieCandidate },
-      { category: "IT_DRIVER_LICENSE", check: isItalianDriverLicenseCandidate },
+      {
+        category: PiiCategory.enum.IT_FISCAL_CODE,
+        check: isFiscalCodeCandidate,
+      },
+      { category: PiiCategory.enum.IT_IBAN_CODE, check: isIbanCandidate },
+      { category: PiiCategory.enum.IT_CIE, check: isCieCandidate },
+      {
+        category: PiiCategory.enum.IT_DRIVER_LICENSE,
+        check: isItalianDriverLicenseCandidate,
+      },
     ],
   },
 ];
@@ -58,8 +65,8 @@ const recognitionFamilies: readonly RecognitionFamily[] = [
 export function detectCategories(
   text: string,
   families: readonly RecognitionFamily[] = recognitionFamilies
-): Category[] {
-  const detected = new Set<Category>();
+): PiiCategory[] {
+  const detected = new Set<PiiCategory>();
   try {
     for (const family of families) {
       // Invocation, lazy iteration and category checks share the privacy boundary.

@@ -1,7 +1,7 @@
 import { piiValidatorApi } from "pagopa-interop-api-clients";
 import { describe, expect, it } from "vitest";
 
-import { piiCategories } from "../../src/model/categories.js";
+import { PiiCategory, piiCategories } from "../../src/model/categories.js";
 import { DetectionResponse } from "../../src/model/contracts.js";
 import { detectCategories } from "../../src/services/recognizers.js";
 
@@ -22,6 +22,15 @@ describe("approved category vocabulary", () => {
     expect(piiValidatorApi.PiiCategory.options).toEqual(categories);
   });
 
+  it("exposes named category values with the approved order and parsing", () => {
+    expect(PiiCategory.options).toEqual(categories);
+    expect(Object.values(PiiCategory.enum)).toEqual(categories);
+    expect(PiiCategory.enum.EMAIL_ADDRESS).toBe("EMAIL_ADDRESS");
+    expect(categories.map((category) => PiiCategory.parse(category))).toEqual(
+      categories
+    );
+  });
+
   it("returns the approved names from the real recognizers", () => {
     expect(
       detectCategories("IT60X0542811101000000123456; +39 3494096457")
@@ -35,6 +44,7 @@ describe("approved category vocabulary", () => {
         results: [{ fieldId: "example", detectedCategories: [category] }],
       };
       expect(DetectionResponse.safeParse(response).success).toBe(false);
+      expect(PiiCategory.safeParse(category).success).toBe(false);
       expect(piiValidatorApi.PiiCategory.safeParse(category).success).toBe(
         false
       );
