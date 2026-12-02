@@ -1,6 +1,86 @@
+import { isAxiosError } from "axios";
 import { catalogApi, m2mGatewayApi } from "pagopa-interop-api-clients";
+import { emptyErrorMapper } from "pagopa-interop-models";
+import { z } from "zod";
 
+import { makeApiProblem } from "../model/errors.js";
 import { toM2MGatewayApiRiskAnalysisForm } from "./riskAnalysisFormApiConverter.js";
+
+/** Validate the Catalog rejection before projecting the public legacy shape. */
+const personalDataRejectionProblem = z.object({
+  type: z.literal("about:blank"),
+  status: z.literal(400),
+  title: z.literal("Personal data rejected"),
+  detail: z.literal("The description contains personal data"),
+  correlationId: z.string().optional(),
+  errors: z
+    .array(
+      z
+        .object({
+          code: z.literal("001-0079"),
+          detail: z.literal("The description contains personal data"),
+          fieldId: z.literal("description").optional(),
+          detectedCategories: z.array(z.string().min(1)).nonempty().optional(),
+        })
+        .refine(
+          (item) =>
+            (item.fieldId === undefined) ===
+            (item.detectedCategories === undefined)
+        )
+    )
+    .length(1),
+});
+
+export function toM2MPersonalDataRejectionProblem(
+  error: unknown,
+  ctx: Parameters<typeof makeApiProblem>[2]
+): m2mGatewayApi.Problem | undefined {
+  try {
+    if (!isAxiosError(error)) {
+      return undefined;
+    }
+    const response = error.response;
+    const data: unknown = response?.data;
+    if (typeof data !== "object" || data === null || !("errors" in data)) {
+      return undefined;
+    }
+    const errors = data.errors;
+    if (
+      !Array.isArray(errors) ||
+      !errors.some(
+        (item: unknown) =>
+          typeof item === "object" &&
+          item !== null &&
+          "code" in item &&
+          item.code === "001-0079"
+      )
+    ) {
+      return undefined;
+    }
+    const parsed = personalDataRejectionProblem.safeParse(data);
+    if (response?.status !== 400 || !parsed.success) {
+      throw new Error("Invalid Catalog personal data rejection");
+    }
+    const problem = parsed.data;
+    return m2mGatewayApi.Problem.parse({
+      type: problem.type,
+      status: problem.status,
+      title: problem.title,
+      detail: problem.detail,
+      correlationId: problem.correlationId,
+      errors: problem.errors.map(({ code, detail }) => ({ code, detail })),
+    });
+  } catch {
+    // Never pass an unreadable or malformed candidate to the raw-error builder.
+    return m2mGatewayApi.Problem.parse(
+      makeApiProblem(
+        new Error("Invalid Catalog personal data rejection"),
+        emptyErrorMapper,
+        ctx
+      )
+    );
+  }
+}
 
 export function toGetEServicesQueryParams(
   params: m2mGatewayApi.GetEServicesQueryParams

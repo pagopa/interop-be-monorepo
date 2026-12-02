@@ -10,6 +10,7 @@ import {
 } from "pagopa-interop-commons";
 import { emptyErrorMapper, unsafeBrandId } from "pagopa-interop-models";
 
+import { toM2MPersonalDataRejectionProblem } from "../api/eserviceApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { EserviceService } from "../services/eserviceService.js";
 import { fromM2MGatewayAppContext } from "../utils/context.js";
@@ -181,6 +182,10 @@ const eserviceRouter = (
 
         return res.status(200).send(m2mGatewayApi.EService.parse(eservice));
       } catch (error) {
+        const projectedProblem = toM2MPersonalDataRejectionProblem(error, ctx);
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,

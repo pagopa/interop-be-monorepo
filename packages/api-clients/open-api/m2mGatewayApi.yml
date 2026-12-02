@@ -5421,7 +5421,7 @@ paths:
             X-Rate-Limit-Interval:
               $ref: "#/components/headers/RateLimitIntervalHeader"
         "400":
-          description: Bad Request
+          description: Bad Request, including a description containing personal data
           content:
             application/problem+json:
               schema:
@@ -5498,6 +5498,8 @@ paths:
               $ref: "#/components/headers/RateLimitRemainingHeader"
             X-Rate-Limit-Interval:
               $ref: "#/components/headers/RateLimitIntervalHeader"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   /eservices/{eserviceId}/name:
     parameters:
       - name: eserviceId
@@ -19440,6 +19442,20 @@ paths:
             X-Rate-Limit-Interval:
               $ref: "#/components/headers/RateLimitIntervalHeader"
 components:
+  responses:
+    InternalServerError:
+      description: Internal Server Error, including personal data prevention unavailability
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      headers:
+        X-Rate-Limit-Limit:
+          $ref: "#/components/headers/RateLimitLimitHeader"
+        X-Rate-Limit-Remaining:
+          $ref: "#/components/headers/RateLimitRemainingHeader"
+        X-Rate-Limit-Interval:
+          $ref: "#/components/headers/RateLimitIntervalHeader"
   parameters:
     LastEventId:
       in: query

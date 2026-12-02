@@ -1,3 +1,4 @@
+import { AxiosError, AxiosHeaders } from "axios";
 import { catalogApi, m2mGatewayApi } from "pagopa-interop-api-clients";
 import { AuthRole, authRole } from "pagopa-interop-commons";
 import {
@@ -6,13 +7,30 @@ import {
 } from "pagopa-interop-commons-test";
 import { pollingMaxRetriesExceeded } from "pagopa-interop-models";
 import request from "supertest";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterAll } from "vitest";
 
 import { toM2MGatewayApiEService } from "../../../src/api/eserviceApiConverter.js";
 import { appBasePath } from "../../../src/config/appBasePath.js";
 import { config } from "../../../src/config/config.js";
 import { missingMetadata } from "../../../src/model/errors.js";
 import { api, mockEserviceService } from "../../vitest.api.setup.js";
+
+// Exercise the real Winston sinks, which are silent under NODE_ENV=test.
+const { logCapture, errorCapture } = vi.hoisted(() => {
+  vi.stubEnv("NODE_ENV", "development");
+  vi.resetModules();
+  return {
+    logCapture: vi.spyOn(console, "log").mockImplementation(() => undefined),
+    errorCapture: vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined),
+  };
+});
+afterAll(() => {
+  vi.unstubAllEnvs();
+  logCapture.mockRestore();
+  errorCapture.mockRestore();
+});
 
 describe("PATCH /eservices/:eserviceId/description router test", () => {
   const mockEService: catalogApi.EService = getMockedApiEservice();
@@ -23,6 +41,337 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
 
   const mockM2MEService: m2mGatewayApi.EService =
     toM2MGatewayApiEService(mockEService);
+
+  it.each([400, 500])(
+    "propagates Catalog prevention Problem %s",
+    async (status) => {
+      const detail =
+        status === 400
+          ? "The description contains personal data"
+          : "Personal data prevention is unavailable";
+      const problem = {
+        type: "about:blank",
+        status,
+        title:
+          status === 400
+            ? "Personal data rejected"
+            : "Personal data prevention unavailable",
+        detail,
+        correlationId: "catalog-correlation",
+        errors: [{ code: status === 400 ? "001-0079" : "001-0079", detail }],
+      };
+      const config = { headers: new AxiosHeaders() };
+      const error = new AxiosError(
+        "Catalog request failed",
+        undefined,
+        config,
+        undefined,
+        { data: problem, status, statusText: "Failure", headers: {}, config }
+      );
+      mockEserviceService.updatePublishedEServiceDescription = vi
+        .fn()
+        .mockRejectedValue(error);
+      const res = await makeRequest(generateToken(authRole.M2M_ADMIN_ROLE));
+      expect(res.status).toBe(status);
+      if (status === 400) {
+        expect(res.body).toEqual(problem);
+        expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
+      } else {
+        expect(res.body).toMatchObject({
+          type: "about:blank",
+          status: 500,
+          title: "Unexpected error",
+          detail: "Unexpected error",
+          errors: [{ code: "012-9991", detail: "Unexpected error" }],
+        });
+        expect(JSON.stringify(res.body)).not.toContain("001-0079");
+      }
+    }
+  );
+
+  it("projects structured PII rejection without mutating the Catalog error", async () => {
+    const detail = "The description contains personal data";
+    const problem = {
+      type: "about:blank",
+      status: 400,
+      title: "Personal data rejected",
+      detail,
+      correlationId: "catalog-correlation",
+      raw: "RAW_PII_SENTINEL",
+      errors: [
+        {
+          code: "001-0079",
+          detail,
+          fieldId: "description",
+          detectedCategories: ["EMAIL_ADDRESS", "FUTURE_CATEGORY"],
+          raw: "RAW_PII_SENTINEL",
+        },
+      ],
+    };
+    const original = structuredClone(problem);
+    logCapture.mockClear();
+    errorCapture.mockClear();
+    const config = { headers: new AxiosHeaders() };
+    const error = new AxiosError(
+      "RAW_PII_SENTINEL",
+      undefined,
+      config,
+      undefined,
+      { data: problem, status: 400, statusText: "Failure", headers: {}, config }
+    );
+    mockEserviceService.updatePublishedEServiceDescription = vi
+      .fn()
+      .mockRejectedValue(error);
+    const res = await makeRequest(generateToken(authRole.M2M_ADMIN_ROLE));
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      type: problem.type,
+      status: 400,
+      title: problem.title,
+      detail,
+      correlationId: problem.correlationId,
+      errors: [{ code: "001-0079", detail }],
+    });
+    expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
+    expect(problem).toEqual(original);
+    expect(error.response?.data).toBe(problem);
+    const logs = JSON.stringify([
+      ...logCapture.mock.calls,
+      ...errorCapture.mock.calls,
+    ]);
+    for (const sentinel of [
+      "RAW_PII_SENTINEL",
+      "EMAIL_ADDRESS",
+      "FUTURE_CATEGORY",
+      "detectedCategories",
+      "fieldId",
+    ]) {
+      expect(logs).not.toContain(sentinel);
+    }
+  });
+
+  it("sanitizes a PII candidate with HTTP400 and body409 before passthrough", async () => {
+    const detail = "RAW_PII_SENTINEL";
+    const problem = {
+      type: "about:blank",
+      status: 409,
+      title: "RAW_PII_SENTINEL",
+      detail,
+      errors: [
+        {
+          code: "001-0079",
+          detail,
+          fieldId: "description",
+          detectedCategories: ["EMAIL_ADDRESS"],
+        },
+      ],
+    };
+    const config = { headers: new AxiosHeaders() };
+    const error = new AxiosError(
+      "RAW_PII_SENTINEL",
+      undefined,
+      config,
+      undefined,
+      { data: problem, status: 400, statusText: "Failure", headers: {}, config }
+    );
+    mockEserviceService.updatePublishedEServiceDescription = vi
+      .fn()
+      .mockRejectedValue(error);
+    const res = await makeRequest(generateToken(authRole.M2M_ADMIN_ROLE));
+    expect(res.status).toBe(500);
+    expect(res.body.title).toBe("Unexpected error");
+    expect(JSON.stringify(res.body)).not.toContain("RAW_PII_SENTINEL");
+    expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
+  });
+
+  it.each([
+    { name: "HTTP409/body400", httpStatus: 409 },
+    { name: "HTTP400/body409", body: { status: 409 } },
+    {
+      name: "mixed codes",
+      extraItem: { code: "001-0001", detail: "RAW_PII_SENTINEL" },
+    },
+    { name: "partial field", item: { detectedCategories: undefined } },
+    { name: "partial categories", item: { fieldId: undefined } },
+    { name: "empty categories", item: { detectedCategories: [] } },
+    { name: "wrong category type", item: { detectedCategories: [123] } },
+    {
+      name: "wrong categories container",
+      item: { detectedCategories: "EMAIL_ADDRESS" },
+    },
+    { name: "empty category", item: { detectedCategories: [""] } },
+    { name: "unexpected field", item: { fieldId: "name" } },
+    {
+      name: "duplicate field",
+      extraItem: {
+        code: "001-0079",
+        detail: "The description contains personal data",
+        fieldId: "description",
+        detectedCategories: ["EMAIL_ADDRESS"],
+      },
+    },
+    { name: "invalid envelope", body: { type: 123 } },
+    { name: "invalid correlation", body: { correlationId: 123 } },
+    { name: "invalid title", body: { title: "RAW_PII_SENTINEL" } },
+    { name: "invalid detail", item: { detail: "RAW_PII_SENTINEL" } },
+  ])(
+    "sanitizes malformed PII candidate: $name",
+    async ({ httpStatus, body, item, extraItem }) => {
+      const detail = "The description contains personal data";
+      const problem = {
+        type: "about:blank",
+        status: 400,
+        title: "Personal data rejected",
+        detail,
+        correlationId: "catalog-correlation",
+        raw: "RAW_PII_SENTINEL",
+        ...body,
+        errors: [
+          {
+            code: "001-0079",
+            detail,
+            fieldId: "description",
+            detectedCategories: ["EMAIL_ADDRESS"],
+            ...item,
+          },
+          ...(extraItem ? [extraItem] : []),
+        ],
+      };
+      const original = structuredClone(problem);
+      logCapture.mockClear();
+      errorCapture.mockClear();
+      const config = { headers: new AxiosHeaders() };
+      const error = new AxiosError(
+        "RAW_PII_SENTINEL",
+        undefined,
+        config,
+        undefined,
+        {
+          data: problem,
+          status: httpStatus ?? 400,
+          statusText: "Failure",
+          headers: {},
+          config,
+        }
+      );
+      await expectSanitizedFailure(error);
+      expect(problem).toEqual(original);
+    }
+  );
+
+  it.each([
+    "response",
+    "data",
+    "errors",
+    "code",
+    "fieldId",
+    "detectedCategories",
+    "status",
+  ])("sanitizes inspection getter failure: %s", async (property) => {
+    const detail = "The description contains personal data";
+    const item = {
+      code: "001-0079",
+      detail,
+      fieldId: "description",
+      detectedCategories: ["EMAIL_ADDRESS"],
+    };
+    const problem = {
+      type: "about:blank",
+      status: 400,
+      title: "Personal data rejected",
+      detail,
+      errors: [item],
+    };
+    const config = { headers: new AxiosHeaders() };
+    const response = {
+      data: problem,
+      status: 400,
+      statusText: "Failure",
+      headers: {},
+      config,
+    };
+    const error = new AxiosError(
+      "RAW_PII_SENTINEL",
+      undefined,
+      config,
+      undefined,
+      response
+    );
+    const target =
+      property === "response"
+        ? error
+        : property === "data"
+          ? response
+          : property === "errors" || property === "status"
+            ? problem
+            : item;
+    Object.defineProperty(target, property, {
+      get: () => {
+        throw new Error("RAW_PII_SENTINEL");
+      },
+    });
+    await expectSanitizedFailure(error);
+  });
+
+  async function expectSanitizedFailure(error: AxiosError): Promise<void> {
+    logCapture.mockClear();
+    errorCapture.mockClear();
+    {
+      mockEserviceService.updatePublishedEServiceDescription = vi
+        .fn()
+        .mockRejectedValue(error);
+      const res = await makeRequest(generateToken(authRole.M2M_ADMIN_ROLE));
+      expect(res.status).toBe(500);
+      expect(res.body).toMatchObject({
+        title: "Unexpected error",
+        detail: "Unexpected error",
+        errors: [{ code: "012-9991", detail: "Unexpected error" }],
+      });
+      expect(res.body.correlationId).not.toBe("catalog-correlation");
+      expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
+      const logs = JSON.stringify([
+        ...logCapture.mock.calls,
+        ...errorCapture.mock.calls,
+      ]);
+      expect(logs).toContain("Invalid Catalog personal data rejection");
+      for (const sentinel of [
+        "RAW_PII_SENTINEL",
+        "EMAIL_ADDRESS",
+        "detectedCategories",
+        "fieldId",
+      ]) {
+        expect(JSON.stringify(res.body)).not.toContain(sentinel);
+        expect(logs).not.toContain(sentinel);
+      }
+    }
+  }
+
+  it("keeps unrelated Catalog Problem passthrough unchanged", async () => {
+    const problem = {
+      type: "about:blank",
+      status: 409,
+      title: "Conflict",
+      detail: "Ordinary conflict",
+      correlationId: "catalog-ordinary-correlation",
+      errors: [{ code: "001-0001", detail: "Ordinary conflict" }],
+    };
+    const config = { headers: new AxiosHeaders() };
+    const error = new AxiosError(
+      "Catalog request failed",
+      undefined,
+      config,
+      undefined,
+      { data: problem, status: 409, statusText: "Failure", headers: {}, config }
+    );
+    mockEserviceService.updatePublishedEServiceDescription = vi
+      .fn()
+      .mockRejectedValue(error);
+    const res = await makeRequest(generateToken(authRole.M2M_ADMIN_ROLE));
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual(problem);
+    expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
+    expect(error.response?.data).toBe(problem);
+  });
 
   const makeRequest = async (
     token: string,
