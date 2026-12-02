@@ -52,25 +52,55 @@ afterEach(() => {
 });
 
 describe("reusable personal data prevention", () => {
-  it("rejects a detected category without a configurable policy", async () => {
-    const transport = vi.fn().mockResolvedValue({
-      results: [{ fieldId: "title", detectedCategories: ["EMAIL_ADDRESS"] }],
-    });
-    const warn = vi.spyOn(context.logger, "warn");
-    const error = await createPersonalDataPrevention({
-      transport,
-      ...manager(),
-    })
-      .assertAllowed(request, context)
-      .catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(InternalError);
-    expect(error).toMatchObject({
-      code: "PERSONAL_DATA_REJECTED",
-      detail: "Personal data rejected",
-      message: "Personal data rejected",
-    });
-    expect(warn).not.toHaveBeenCalled();
-  });
+  // Policy belongs here; HTTP validation is covered by api-clients.
+  it.each(
+    [
+      "EMAIL_ADDRESS",
+      "IT_PHONE_NUMBER",
+      "IT_FISCAL_CODE",
+      "IT_VAT_CODE",
+      "IT_IBAN_CODE",
+      "CREDIT_CARD",
+      "IT_CIE",
+      "IT_DRIVER_LICENSE",
+    ].flatMap((category) =>
+      ["subject", "body"].map((fieldId) => ({ category, fieldId }))
+    )
+  )(
+    "blocks $category on $fieldId without policy configuration",
+    async ({ category, fieldId }) => {
+      const input = {
+        fields: [
+          { fieldId: "subject", text: "SYNTHETIC_PRIVATE_SUBJECT" },
+          { fieldId: "body", text: "SYNTHETIC_PRIVATE_BODY" },
+        ],
+      };
+      const transport = vi.fn().mockResolvedValue({
+        results: input.fields.map((field) => ({
+          fieldId: field.fieldId,
+          detectedCategories: field.fieldId === fieldId ? [category] : [],
+        })),
+      });
+      const warn = vi.spyOn(context.logger, "warn");
+      const error = await createPersonalDataPrevention({
+        transport,
+        ...manager(),
+      })
+        .assertAllowed(input, context)
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(InternalError);
+      expect(error).toMatchObject({
+        code: "PERSONAL_DATA_REJECTED",
+        detail: "Personal data rejected",
+        message: "Personal data rejected",
+      });
+      expect(error).not.toHaveProperty("cause");
+      expect(
+        JSON.stringify(Object.getOwnPropertyDescriptors(error))
+      ).not.toContain("SYNTHETIC_");
+      expect(warn).not.toHaveBeenCalled();
+    }
+  );
   it("allows a neutral second context and forwards the batch, token and correlation", async () => {
     const input = {
       fields: [

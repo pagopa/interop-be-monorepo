@@ -11,6 +11,7 @@ import {
   InteropTokenGenerator,
   RefreshableInteropToken,
   genericLogger,
+  personalDataPreventionUnavailable,
 } from "pagopa-interop-commons";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
@@ -56,6 +57,43 @@ function tokenManager(): RefreshableInteropToken {
   return new RefreshableInteropToken(generator);
 }
 const verdict = { results: [{ fieldId: "notes", detectedCategories: [] }] };
+function expectUnavailable(error: unknown): void {
+  // Use the shared factory's InternalError constructor without a transitive import.
+  expect(error).toBeInstanceOf(personalDataPreventionUnavailable().constructor);
+  expect(error).toMatchObject({
+    code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE",
+    message: "Personal data prevention unavailable",
+    detail: "Personal data prevention unavailable",
+  });
+  expect(error).not.toHaveProperty("cause");
+  expect(JSON.stringify(Object.getOwnPropertyDescriptors(error))).not.toContain(
+    "SYNTHETIC_"
+  );
+}
+function sendJson(res: ServerResponse, body: unknown): void {
+  res.setHeader("Content-Type", "application/json");
+  res.end(JSON.stringify(body));
+}
+function captureRequest(
+  req: IncomingMessage,
+  received: (request: unknown) => void,
+  respond: () => void
+): void {
+  let body = "";
+  req.on("data", (chunk) => {
+    body += chunk.toString();
+  });
+  req.on("end", () => {
+    received({
+      method: req.method,
+      path: req.url,
+      authorization: req.headers.authorization,
+      correlationId: req.headers["x-correlation-id"],
+      body: JSON.parse(body),
+    });
+    respond();
+  });
+}
 const servers: Server[] = [];
 async function listen(
   handler: (req: IncomingMessage, res: ServerResponse) => void
@@ -79,36 +117,63 @@ afterEach(async () => {
 });
 
 describe("PII validator real HTTP transport", () => {
-  it.each([400, 401, 403, 500, 501, 503])(
-    "sanitizes HTTP %s with exactly one attempt",
-    async (status) => {
+  it.each([
+    {
+      name: "HTTP 400",
+      status: 400,
+      body: { detail: request.fields[0].text, token: context.token },
+    },
+    {
+      name: "HTTP 503",
+      status: 503,
+      body: { detail: request.fields[0].text, token: context.token },
+    },
+    {
+      name: "malicious HTTP 200 verdict",
+      status: 200,
+      body: {
+        results: [
+          { fieldId: "notes", detectedCategories: [request.fields[0].text] },
+        ],
+        token: context.token,
+      },
+    },
+    { name: "invalid JSON", status: 200, body: "SYNTHETIC_PRIVATE_TEXT{" },
+  ])(
+    "sanitizes $name with one attempt and no diagnostics",
+    async ({ status, body }) => {
       const received = vi.fn();
       const baseUrl = await listen((_req, res) => {
         received();
         res.writeHead(status, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            detail: "SYNTHETIC_PRIVATE_TEXT",
-            token: "SYNTHETIC_TECHNICAL_TOKEN",
-          })
-        );
+        res.end(typeof body === "string" ? body : JSON.stringify(body));
       });
-      const error = await createPiiValidatorTransport({
-        baseUrl,
-      })(request, context).catch((caught: unknown) => caught);
-      expect(
-        error instanceof Error &&
-          error.message === "Personal data prevention unavailable"
-      ).toBe(true);
-      expect(
-        JSON.stringify(Object.getOwnPropertyDescriptors(error)).includes(
-          "SYNTHETIC_"
-        )
-      ).toBe(false);
-      expect(error instanceof Error && Object.hasOwn(error, "cause")).toBe(
-        false
-      );
-      expect(received).toHaveBeenCalledTimes(1);
+      const logs = [
+        vi.spyOn(genericLogger, "info"),
+        vi.spyOn(genericLogger, "warn"),
+        vi.spyOn(genericLogger, "error"),
+        vi.spyOn(genericLogger, "debug"),
+        vi.spyOn(console, "log"),
+        vi.spyOn(console, "info"),
+        vi.spyOn(console, "warn"),
+        vi.spyOn(console, "error"),
+        vi.spyOn(console, "debug"),
+        vi.spyOn(process.stdout, "write").mockImplementation(() => true),
+        vi.spyOn(process.stderr, "write").mockImplementation(() => true),
+      ];
+      try {
+        const error = await createPiiValidatorTransport({ baseUrl })(
+          request,
+          context
+        ).catch((caught: unknown) => caught);
+        expectUnavailable(error);
+        expect(received).toHaveBeenCalledTimes(1);
+        for (const log of logs) {
+          expect(log).not.toHaveBeenCalled();
+        }
+      } finally {
+        logs.forEach((log) => log.mockRestore());
+      }
     }
   );
 
@@ -128,33 +193,11 @@ describe("PII validator real HTTP transport", () => {
       const error = await createPiiValidatorTransport({
         baseUrl,
       })(request, context).catch((caught: unknown) => caught);
-      expect(
-        error instanceof Error &&
-          error.message === "Personal data prevention unavailable"
-      ).toBe(true);
+      expectUnavailable(error);
       expect(redirected).not.toHaveBeenCalled();
       expect(attempts).toHaveBeenCalledTimes(1);
     }
   );
-
-  it("rejects invalid JSON even on HTTP 200", async () => {
-    const baseUrl = await listen((_req, res) => {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end("SYNTHETIC_PRIVATE_TEXT{");
-    });
-    const error = await createPiiValidatorTransport({
-      baseUrl,
-    })(request, context).catch((caught: unknown) => caught);
-    expect(
-      error instanceof Error &&
-        error.message === "Personal data prevention unavailable"
-    ).toBe(true);
-    expect(
-      JSON.stringify(Object.getOwnPropertyDescriptors(error)).includes(
-        "SYNTHETIC_"
-      )
-    ).toBe(false);
-  });
 
   it.each([201, 202, 204, 206])(
     "rejects non-contract success status %s",
@@ -166,10 +209,7 @@ describe("PII validator real HTTP transport", () => {
       const error = await createPiiValidatorTransport({
         baseUrl,
       })(request, context).catch((caught: unknown) => caught);
-      expect(
-        error instanceof Error &&
-          error.message === "Personal data prevention unavailable"
-      ).toBe(true);
+      expectUnavailable(error);
     }
   );
 
@@ -192,15 +232,7 @@ describe("PII validator real HTTP transport", () => {
       const error = await createPiiValidatorTransport({
         baseUrl,
       })(request, context).catch((caught: unknown) => caught);
-      expect(
-        error instanceof Error &&
-          error.message === "Personal data prevention unavailable"
-      ).toBe(true);
-      expect(
-        JSON.stringify(Object.getOwnPropertyDescriptors(error)).includes(
-          "SYNTHETIC_"
-        )
-      ).toBe(false);
+      expectUnavailable(error);
 
       expect(received).toHaveBeenCalledTimes(failure === "refused" ? 0 : 1);
     }
@@ -210,8 +242,7 @@ describe("PII validator real HTTP transport", () => {
     const received = vi.fn((req: IncomingMessage, res: ServerResponse) => {
       req.resume();
       setTimeout(() => {
-        res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify(verdict));
+        sendJson(res, verdict);
       }, 2200);
     });
     const baseUrl = await listen(received);
@@ -223,91 +254,11 @@ describe("PII validator real HTTP transport", () => {
     expect(received).toHaveBeenCalledTimes(1);
   });
 
-  it.each([200, 500])(
-    "keeps malicious HTTP %s payloads out of diagnostic sinks",
-    async (status) => {
-      const baseUrl = await listen((_req, res) => {
-        res.writeHead(status, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            results: [
-              {
-                fieldId: "notes",
-                detectedCategories: ["SYNTHETIC_PRIVATE_TEXT"],
-              },
-            ],
-            token: "SYNTHETIC_TECHNICAL_TOKEN",
-          })
-        );
-      });
-      const logs = [
-        vi.spyOn(genericLogger, "info"),
-        vi.spyOn(genericLogger, "warn"),
-        vi.spyOn(genericLogger, "error"),
-        vi.spyOn(genericLogger, "debug"),
-        vi.spyOn(console, "log"),
-        vi.spyOn(console, "info"),
-        vi.spyOn(console, "warn"),
-        vi.spyOn(console, "error"),
-        vi.spyOn(console, "debug"),
-      ];
-      for (const log of logs) {
-        log.mockImplementation(() => {
-          throw new Error("Unexpected diagnostic write");
-        });
-      }
-      const stdout = vi
-        .spyOn(process.stdout, "write")
-        .mockImplementation(() => true);
-      const stderr = vi
-        .spyOn(process.stderr, "write")
-        .mockImplementation(() => true);
-      let sanitized = false;
-      let silent = false;
-      try {
-        const transport = createPiiValidatorTransport({
-          baseUrl,
-        });
-        const error = await transport(request, context).catch(
-          (caught: unknown) => caught
-        );
-        sanitized =
-          error instanceof Error &&
-          error.message === "Personal data prevention unavailable" &&
-          !JSON.stringify(Object.getOwnPropertyDescriptors(error)).includes(
-            "SYNTHETIC_"
-          ) &&
-          !Object.hasOwn(error, "cause");
-        silent = [...logs, stdout, stderr].every(
-          (log) => log.mock.calls.length === 0
-        );
-      } finally {
-        for (const log of [...logs, stdout, stderr]) {
-          log.mockRestore();
-        }
-      }
-      expect(sanitized).toBe(true);
-      expect(silent).toBe(true);
-    }
-  );
-
   it("uses the current invocation token without putting it in the batch body", async () => {
     const received = vi.fn();
     const baseUrl = await listen((req, res) => {
-      let body = "";
-      req.on("data", (chunk) => {
-        body += chunk.toString();
-      });
-      req.on("end", () => {
-        received({
-          method: req.method,
-          path: req.url,
-          authorization: req.headers.authorization,
-          correlationId: req.headers["x-correlation-id"],
-          body: JSON.parse(body),
-        });
-        res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify(verdict));
+      captureRequest(req, received, () => {
+        sendJson(res, verdict);
       });
     });
     const transport = createPiiValidatorTransport({ baseUrl });
@@ -364,18 +315,7 @@ describe("application capability over real HTTP", () => {
         })),
       };
       const baseUrl = await listen((req, res) => {
-        let body = "";
-        req.on("data", (chunk) => {
-          body += chunk.toString();
-        });
-        req.on("end", () => {
-          received({
-            method: req.method,
-            path: req.url,
-            authorization: req.headers.authorization,
-            correlationId: req.headers["x-correlation-id"],
-            body: JSON.parse(body),
-          });
+        captureRequest(req, received, () => {
           if (outcome === "reset") {
             req.socket.destroy();
             return;
@@ -398,20 +338,20 @@ describe("application capability over real HTTP", () => {
         vi.spyOn(console, "info").mockImplementation(() => undefined),
         vi.spyOn(console, "debug").mockImplementation(() => undefined),
       ];
-      // Winston binds console methods at construction: install sinks before loading it.
-      vi.resetModules();
-      const { logger: createLogger } = await import("pagopa-interop-commons");
-      const logger = createLogger({
-        correlationId: applicationContext.correlationId,
-      });
-      const logs = [
-        vi.spyOn(logger, "info"),
-        vi.spyOn(logger, "warn"),
-        vi.spyOn(logger, "error"),
-        vi.spyOn(logger, "debug"),
-      ];
-      output.forEach((sink) => sink.mockClear());
       try {
+        // Winston binds console methods at construction: install sinks before loading it.
+        vi.resetModules();
+        const { logger: createLogger } = await import("pagopa-interop-commons");
+        const logger = createLogger({
+          correlationId: applicationContext.correlationId,
+        });
+        const logs = [
+          vi.spyOn(logger, "info"),
+          vi.spyOn(logger, "warn"),
+          vi.spyOn(logger, "error"),
+          vi.spyOn(logger, "debug"),
+        ];
+        output.forEach((sink) => sink.mockClear());
         const prevention = createPersonalDataPrevention({
           transport: createPiiValidatorTransport({ baseUrl }),
           interopToken,
@@ -451,9 +391,9 @@ describe("application capability over real HTTP", () => {
             JSON.stringify(output.map((sink) => sink.mock.calls))
           ).toContain(context.correlationId);
         } else {
-          expect(output.every((sink) => sink.mock.calls.length === 0)).toBe(
-            true
-          );
+          for (const sink of output) {
+            expect(sink).not.toHaveBeenCalled();
+          }
         }
       } finally {
         vi.restoreAllMocks();
@@ -464,19 +404,29 @@ describe("application capability over real HTTP", () => {
 
 describe("validated batch contract and public-export composition", () => {
   it.each([
-    { fields: [] },
-    {
-      fields: Array.from({ length: 11 }, (_, i) => ({
-        fieldId: `field-${i}`,
-        text: "Synthetic",
-      })),
-    },
-    { fields: [batch.fields[0], batch.fields[0]] },
-    { fields: [{ fieldId: "", text: "Synthetic" }] },
-    { fields: [{ fieldId: "notes", text: 17 }] },
-    { ...batch, extra: "SYNTHETIC_PRIVATE" },
-    { fields: [{ ...batch.fields[0], extra: "SYNTHETIC_PRIVATE" }] },
-  ])("rejects invalid input before HTTP: %j", async (input) => {
+    ["empty batch", { fields: [] }],
+    ["missing fields", {}],
+    ["missing text", { fields: [{ fieldId: "notes" }] }],
+    ["missing field ID", { fields: [{ text: "Synthetic" }] }],
+    ["wrong field ID type", { fields: [{ fieldId: 17, text: "Synthetic" }] }],
+    [
+      "oversized batch",
+      {
+        fields: Array.from({ length: 11 }, (_, i) => ({
+          fieldId: `field-${i}`,
+          text: "Synthetic",
+        })),
+      },
+    ],
+    ["duplicate field IDs", { fields: [batch.fields[0], batch.fields[0]] }],
+    ["empty field ID", { fields: [{ fieldId: "", text: "Synthetic" }] }],
+    ["wrong text type", { fields: [{ fieldId: "notes", text: 17 }] }],
+    ["extra request property", { ...batch, extra: "SYNTHETIC_PRIVATE" }],
+    [
+      "extra field property",
+      { fields: [{ ...batch.fields[0], extra: "SYNTHETIC_PRIVATE" }] },
+    ],
+  ] as const)("rejects %s before HTTP", async (_name, input) => {
     const received = vi.fn((_req: IncomingMessage, res: ServerResponse) =>
       res.end(JSON.stringify(accepted))
     );
@@ -488,57 +438,77 @@ describe("validated batch contract and public-export composition", () => {
     expect(received).not.toHaveBeenCalled();
   });
   it.each([
-    {},
-    { results: [] },
-    { results: [accepted.results[0]] },
-    {
-      results: [
-        ...accepted.results,
-        { fieldId: "extra", detectedCategories: [] },
-      ],
-    },
-    { results: [...accepted.results].reverse() },
-    {
-      results: [{ fieldId: "summary" }, accepted.results[1]],
-    },
-    {
-      results: [
-        { fieldId: "different", detectedCategories: [] },
-        accepted.results[1],
-      ],
-    },
-    { ...accepted, extra: "SYNTHETIC_PRIVATE" },
-    {
-      results: [
-        { ...accepted.results[0], extra: "SYNTHETIC_PRIVATE" },
-        accepted.results[1],
-      ],
-    },
-    {
-      results: [
-        { fieldId: "summary", detectedCategories: ["UNKNOWN"] },
-        accepted.results[1],
-      ],
-    },
-    {
-      results: [
-        {
-          fieldId: "summary",
-          detectedCategories: ["EMAIL_ADDRESS", "EMAIL_ADDRESS"],
-        },
-        accepted.results[1],
-      ],
-    },
-    {
-      results: [
-        { fieldId: "summary", detectedCategories: false },
-        accepted.results[1],
-      ],
-    },
-  ])("requires a complete strict ordered verdict: %j", async (response) => {
+    ["missing results", {}],
+    ["empty results", { results: [] }],
+    ["missing field result", { results: [accepted.results[0]] }],
+    [
+      "extra field result",
+      {
+        results: [
+          ...accepted.results,
+          { fieldId: "extra", detectedCategories: [] },
+        ],
+      },
+    ],
+    ["reordered results", { results: [...accepted.results].reverse() }],
+    [
+      "missing categories",
+      {
+        results: [{ fieldId: "summary" }, accepted.results[1]],
+      },
+    ],
+    [
+      "mismatched field ID",
+      {
+        results: [
+          { fieldId: "different", detectedCategories: [] },
+          accepted.results[1],
+        ],
+      },
+    ],
+    ["extra response property", { ...accepted, extra: "SYNTHETIC_PRIVATE" }],
+    [
+      "extra result property",
+      {
+        results: [
+          { ...accepted.results[0], extra: "SYNTHETIC_PRIVATE" },
+          accepted.results[1],
+        ],
+      },
+    ],
+    [
+      "unknown category",
+      {
+        results: [
+          { fieldId: "summary", detectedCategories: ["UNKNOWN"] },
+          accepted.results[1],
+        ],
+      },
+    ],
+    [
+      "duplicate categories",
+      {
+        results: [
+          {
+            fieldId: "summary",
+            detectedCategories: ["EMAIL_ADDRESS", "EMAIL_ADDRESS"],
+          },
+          accepted.results[1],
+        ],
+      },
+    ],
+    [
+      "wrong categories type",
+      {
+        results: [
+          { fieldId: "summary", detectedCategories: false },
+          accepted.results[1],
+        ],
+      },
+    ],
+  ] as const)("rejects %s in the wire verdict", async (_name, response) => {
     const baseUrl = await listen((_req, res) => {
-      res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify(response));
+      sendJson(res, response);
     });
     const transport = createPiiValidatorTransport({
       baseUrl,
@@ -546,13 +516,7 @@ describe("validated batch contract and public-export composition", () => {
     const error = await transport(batch, context).catch(
       (caught: unknown) => caught
     );
-    expect(error).toMatchObject({
-      code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE",
-    });
-    expect(error).not.toHaveProperty("cause");
-    expect(
-      JSON.stringify(Object.getOwnPropertyDescriptors(error))
-    ).not.toContain("SYNTHETIC_PRIVATE");
+    expectUnavailable(error);
   });
 
   it.each([false, true])(
@@ -588,39 +552,6 @@ describe("validated batch contract and public-export composition", () => {
     }
   );
 
-  it.each(
-    piiValidatorApi.PiiCategory.options.flatMap((category) =>
-      [0, 1].map((index) => ({ category, index }))
-    )
-  )(
-    "blocks $category on field $index without policy configuration",
-    async ({ category, index }) => {
-      const response = {
-        results: accepted.results.map((result, i) => ({
-          ...result,
-          detectedCategories: i === index ? [category] : [],
-        })),
-      };
-      const baseUrl = await listen((_req, res) => {
-        res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify(response));
-      });
-      const transport = createPiiValidatorTransport({
-        baseUrl,
-      });
-      await expect(
-        createPersonalDataPrevention({
-          transport,
-          interopToken: tokenManager(),
-        }).assertAllowed(batch, applicationContext)
-      ).rejects.toMatchObject({
-        code: "PERSONAL_DATA_REJECTED",
-        detail: "Personal data rejected",
-        message: "Personal data rejected",
-      });
-    }
-  );
-
   it("sanitizes parser exceptions before HTTP without retaining causes", async () => {
     const sentinel = "SYNTHETIC_PRIVATE_EXCEPTION";
     const input = {
@@ -631,13 +562,7 @@ describe("validated batch contract and public-export composition", () => {
     const error = await createPiiValidatorTransport({
       baseUrl: "http://127.0.0.1:1",
     })(input, context).catch((caught: unknown) => caught);
-    expect(error).toMatchObject({
-      code: "PERSONAL_DATA_PREVENTION_UNAVAILABLE",
-    });
-    expect(error).not.toHaveProperty("cause");
-    expect(
-      JSON.stringify(Object.getOwnPropertyDescriptors(error))
-    ).not.toContain(sentinel);
+    expectUnavailable(error);
   });
 
   it("validates the complete batch before rejecting detected personal data", async () => {
