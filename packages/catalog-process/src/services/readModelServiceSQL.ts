@@ -54,6 +54,7 @@ import {
   EServiceTemplateId,
   descriptorState,
   agreementState,
+  AgreementStampKind,
   DescriptorState,
   delegationState,
   delegationKind,
@@ -66,7 +67,6 @@ import {
   attributeCertifiedDiscreteComparator,
   attributeKind,
   EServiceMode,
-  AgreementStampKind,
   archivingScope,
   tenantKind,
   purposeVersionState,
@@ -132,6 +132,8 @@ import {
   EServicesQueryFilters,
   EServiceSortBy,
   minTemplateInstancesGroupSize,
+  ArchivingAgreementRow,
+  DateNameSortBy,
   producerCategoryAttributeCodes,
   ArchivingRow,
   EServiceMonitoringAgreementsCounters,
@@ -1952,6 +1954,72 @@ export function readModelServiceBuilderSQL(
             : []
         ),
       };
+    },
+
+    async getDescriptorArchivingAgreements(
+      descriptorId: DescriptorId,
+      { q, sortBy }: { q: string | undefined; sortBy: DateNameSortBy },
+      { offset, limit }: { offset: number; limit: number }
+    ): Promise<ListResult<ArchivingAgreementRow>> {
+      const agreement = agreementInReadmodelAgreement;
+      const stamp = agreementStampInReadmodelAgreement;
+      const tenant = tenantInReadmodelTenant;
+
+      const submittedAt = sql<string>`coalesce(${stamp.when}, ${agreement.createdAt})`;
+      const orderBy = match(sortBy)
+        .with("DATE_DESC", () => desc(submittedAt))
+        .with("DATE_ASC", () => asc(submittedAt))
+        .with("NAME_ASC", () => ascLower(tenant.name))
+        .with("NAME_DESC", () => descLower(tenant.name))
+        .exhaustive();
+
+      const rows = await readmodelDB
+        .select(
+          withTotalCount({
+            agreementId: agreement.id,
+            agreementState: agreement.state,
+            consumerId: tenant.id,
+            consumerName: tenant.name,
+            consumerKind: tenant.kind,
+            submittedAt: submittedAt.as("submitted_at"),
+          })
+        )
+        .from(agreement)
+        .innerJoin(tenant, eq(tenant.id, agreement.consumerId))
+        .leftJoin(
+          stamp,
+          and(
+            eq(stamp.agreementId, agreement.id),
+            eq(stamp.kind, AgreementStampKind.enum.submission)
+          )
+        )
+        .where(
+          and(
+            eq(agreement.descriptorId, descriptorId),
+            inArray(agreement.state, [
+              agreementState.active,
+              agreementState.suspended,
+            ]),
+            q ? ilikeEscaped(tenant.name, `%${escapeSqlLike(q)}%`) : undefined
+          )
+        )
+        .orderBy(orderBy, asc(agreement.id))
+        .limit(limit)
+        .offset(offset);
+
+      return createListResult(
+        rows.map((r) => ({
+          agreementId: unsafeBrandId<AgreementId>(r.agreementId),
+          agreementState: AgreementState.parse(r.agreementState),
+          consumerId: unsafeBrandId<TenantId>(r.consumerId),
+          consumerName: r.consumerName,
+          consumerKind: r.consumerKind
+            ? TenantKind.parse(r.consumerKind)
+            : undefined,
+          submittedAt: stringToDate(r.submittedAt),
+        })),
+        rows[0]?.totalCount
+      );
     },
     async listAgreements({
       eservicesIds,

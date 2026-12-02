@@ -3021,6 +3021,69 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /producers/eservices/{eserviceId}/descriptors/{descriptorId}/monitoring/archivingAgreements:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+      - name: eserviceId
+        in: path
+        description: The identifier of the e-service
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: descriptorId
+        in: path
+        description: The identifier of the descriptor
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - process
+      summary: Retrieve the agreements of a descriptor being archived
+      description: Retrieves the active and suspended agreements impacted by the archiving of the given descriptor
+      operationId: getProducerEServiceMonitoringArchivingAgreements
+      parameters:
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: q
+          description: Query to filter consumers by name
+          schema:
+            type: string
+        - in: query
+          name: sortBy
+          schema:
+            $ref: "#/components/schemas/DateNameSortBy"
+      responses:
+        "200":
+          description: Summary and agreements impacted by the archiving of the descriptor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerEServiceMonitoringArchivingAgreements"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /templates/eservices/{eServiceId}/descriptors/{descriptorId}/update:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -4938,6 +5001,116 @@ components:
         - ARCHIVED
         - MISSING_CERTIFIED_ATTRIBUTES
         - REJECTED
+    DateNameSortBy:
+      type: string
+      default: DATE_DESC
+      enum:
+        - DATE_DESC
+        - DATE_ASC
+        - NAME_ASC
+        - NAME_DESC
+    ProducerEServiceMonitoringArchivingAgreementsItem:
+      type: object
+      additionalProperties: false
+      properties:
+        agreement:
+          type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            state:
+              $ref: "#/components/schemas/AgreementState"
+          required:
+            - id
+            - state
+        consumer:
+          type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            kind:
+              $ref: "#/components/schemas/TenantKind"
+          required:
+            - id
+            - name
+        submittedAt:
+          type: string
+          format: date-time
+          description: when of the submission stamp of the agreement, or its createdAt if missing
+      required:
+        - agreement
+        - consumer
+        - submittedAt
+    ProducerEServiceMonitoringArchivingAgreements:
+      type: object
+      additionalProperties: false
+      properties:
+        eservice:
+          type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+          required:
+            - id
+            - name
+        version:
+          type: string
+        otherVersions:
+          type: array
+          description: only the other versions being archived
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              descriptorId:
+                type: string
+                format: uuid
+              version:
+                type: string
+            required:
+              - descriptorId
+              - version
+        archivableOn:
+          type: string
+          format: date-time
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProducerEServiceMonitoringArchivingAgreementsItem"
+        pagination:
+          type: object
+          additionalProperties: false
+          properties:
+            offset:
+              type: integer
+              format: int32
+            limit:
+              type: integer
+              format: int32
+            totalCount:
+              type: integer
+              format: int32
+          required:
+            - offset
+            - limit
+            - totalCount
+      required:
+        - eservice
+        - version
+        - otherVersions
+        - archivableOn
+        - results
+        - pagination
     RejectionReason:
       type: object
       additionalProperties: false

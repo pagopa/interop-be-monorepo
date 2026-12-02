@@ -348,6 +348,13 @@ export const getProducerDashboardArchivingErrorMapper = (
     .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
+export const getProducerEServiceMonitoringArchivingAgreementsErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
 export const getProducerDashboardSaturationErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>

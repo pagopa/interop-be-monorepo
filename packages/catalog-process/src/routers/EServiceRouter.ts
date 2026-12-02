@@ -91,6 +91,7 @@ import {
   cancelEServiceArchivingErrorMapper,
   archiveEServiceErrorMapper,
   unarchiveDescriptorErrorMapper,
+  getProducerEServiceMonitoringArchivingAgreementsErrorMapper,
   submitDelegatedArchivingErrorMapper,
   approveDelegatedEServiceArchivingErrorMapper,
   rejectDelegatedEServiceArchivingErrorMapper,
@@ -734,6 +735,41 @@ const eservicesRouter = (
           const errorRes = makeApiProblem(
             error,
             submitDelegatedArchivingErrorMapper,
+            ctx
+          );
+          return res.status(errorRes.status).send(errorRes);
+        }
+      }
+    )
+    .get(
+      "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/archivingAgreements",
+      async (req, res) => {
+        const ctx = fromAppContext(req.ctx);
+        try {
+          validateAuthorization(ctx, [
+            ADMIN_ROLE,
+            SUPPORT_ROLE,
+            API_ROLE,
+            VIEWER_ROLE,
+          ]);
+          const result =
+            await catalogService.getProducerEServiceMonitoringArchivingAgreements(
+              unsafeBrandId(req.params.eserviceId),
+              unsafeBrandId(req.params.descriptorId),
+              req.query,
+              ctx
+            );
+          return res
+            .status(200)
+            .send(
+              catalogApi.ProducerEServiceMonitoringArchivingAgreements.parse(
+                result
+              )
+            );
+        } catch (error) {
+          const errorRes = makeApiProblem(
+            error,
+            getProducerEServiceMonitoringArchivingAgreementsErrorMapper,
             ctx
           );
           return res.status(errorRes.status).send(errorRes);

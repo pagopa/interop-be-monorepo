@@ -165,6 +165,22 @@ export type ApiGetEServicesFilters = {
   personalData?: PersonalDataFilter;
 };
 
+export type ProducerEServiceMonitoringArchivingAgreements =
+  catalogApi.ProducerEServiceMonitoringArchivingAgreements;
+
+export type DateNameSortBy = catalogApi.DateNameSortBy;
+
+export const defaultDateNameSortBy: DateNameSortBy = "DATE_DESC";
+
+export type ArchivingAgreementRow = {
+  agreementId: AgreementId;
+  agreementState: AgreementState;
+  consumerId: TenantId;
+  consumerName: string;
+  consumerKind: TenantKind | undefined;
+  submittedAt: Date;
+};
+
 export const Consumer = z.object({
   descriptorVersion: z.string(),
   descriptorState: DescriptorState,
