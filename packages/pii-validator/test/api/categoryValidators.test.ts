@@ -41,15 +41,16 @@ describe("category validators", () => {
   });
 
   it.each([
-    "CA12345AA",
-    "ca12345aa",
-    "CA00000AA",
-    "ca00000aa",
-    "AA12345AA",
-    "CA123456AA",
-  ])("delegates CIE policy to the Italian library checker: %s", (text) => {
+    ["CA12345AA", true],
+    ["ca12345aa", true],
+    ["CA00000AA", false],
+    // The library excludes only the exact uppercase placeholder.
+    ["ca00000aa", true],
+    ["AA12345AA", false],
+    ["CA123456AA", false],
+  ] as const)("validates CIE %s: %s", (text, expected) => {
     const value = Object.freeze(candidate(text));
-    expect(isCieCandidate(value)).toBe(validator.isIdentityCard(text, "IT"));
+    expect(isCieCandidate(value)).toBe(expected);
     expect(value.text).toBe(text);
   });
 
@@ -100,13 +101,64 @@ describe("category validators", () => {
   );
 
   it.each([
-    "DE89370400440532013000",
-    "it60X0542811101000000123456",
-    "It60X0542811101000000123456",
-    "IT60 X054 2811 1010 0000 0123 456",
-    "IT60X0542811101000000123456\n",
-  ])("keeps the Italian compact IBAN policy in its validator: %s", (text) => {
-    expect(isIbanCandidate(candidate(text))).toBe(false);
+    ["IT60X0542811101000000123456", true],
+    ["IT60x0542811101000000123456", true],
+    ["IT60 X054 2811 1010 0000 0123 456", true],
+    ["IT60 x054 2811 1010 0000 0123 456", true],
+    ["IT60 X054 2811 1010 0000 0123 457", false],
+    ["DE89370400440532013000", false],
+    ["DE89 3704 0044 0532 0130 00", false],
+    ["it60X0542811101000000123456", false],
+    ["It60X0542811101000000123456", false],
+    ["it60 X054 2811 1010 0000 0123 456", false],
+    ["It60 X054 2811 1010 0000 0123 456", false],
+    ["IT60X0542811101000000123456\n", false],
+    ["IT60 X054 2811 1010 0000 0123 456\n", false],
+    ["IT60 X054 2811 1010 0000 0123 456\r", false],
+    ["IT60 X054 2811 1010 0000 0123 456\r\n", false],
+    ["IT60 X054 2811 1010 0000 0123 456 ", false],
+    [" IT60 X054 2811 1010 0000 0123 456", false],
+    ["IT60  X054 2811 1010 0000 0123 456", false],
+    ["IT60\tX054 2811 1010 0000 0123 456", false],
+    ["IT60\nX054 2811 1010 0000 0123 456", false],
+    ["IT60\u00a0X054 2811 1010 0000 0123 456", false],
+    ["IT60-X054-2811-1010-0000-0123-456", false],
+    ["IT60 X0542811 1010 0000 0123 456", false],
+    ["IT60 X054 2811 1010 0000 0123 4567", false],
+    ["IT60 X054 2811 1010 0000 0123 456x", false],
+  ] as const)(
+    "validates Italian IBAN representation %j: %s",
+    (text, expected) => {
+      const value = Object.freeze(candidate(text));
+      expect(isIbanCandidate(value)).toBe(expected);
+      expect(isIbanCandidate(value)).toBe(expected);
+      expect(value).toEqual({ text, start: 0, end: text.length });
+    }
+  );
+
+  it("delegates the original grouped IBAN and country policy to the library", () => {
+    const value = Object.freeze(candidate("IT60 X054 2811 1010 0000 0123 456"));
+    const check = vi.spyOn(validator, "isIBAN").mockReturnValue(true);
+    try {
+      expect(isIbanCandidate(value)).toBe(true);
+      expect(check).toHaveBeenCalledExactlyOnceWith(value.text, {
+        whitelist: ["IT"],
+      });
+    } finally {
+      check.mockRestore();
+    }
+  });
+
+  it("rejects unsupported IBAN representations before invoking the library", () => {
+    const check = vi.spyOn(validator, "isIBAN").mockReturnValue(true);
+    try {
+      expect(
+        isIbanCandidate(candidate("IT60\tX054 2811 1010 0000 0123 456"))
+      ).toBe(false);
+      expect(check).not.toHaveBeenCalled();
+    } finally {
+      check.mockRestore();
+    }
   });
   it.each([
     [isEmailCandidate, "qa@example.com", "qa@"],
@@ -121,6 +173,19 @@ describe("category validators", () => {
     expect(check(candidate(valid))).toBe(true);
     expect(check(candidate(invalid))).toBe(false);
   });
+
+  it.each([
+    isFiscalCodeCandidate,
+    isCieCandidate,
+    isItalianDriverLicenseCandidate,
+  ])(
+    "keeps the grouped IBAN outside the other document strategy: %s",
+    (check) => {
+      expect(
+        check(Object.freeze(candidate("IT60 X054 2811 1010 0000 0123 456")))
+      ).toBe(false);
+    }
+  );
 
   it("normalizes only ASCII spaces in Italian mobiles", () => {
     expect(

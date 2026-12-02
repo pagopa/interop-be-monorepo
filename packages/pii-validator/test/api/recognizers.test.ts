@@ -80,7 +80,7 @@ describe("recognition families", () => {
 
   it("scans the alphanumeric family once for fiscal code, IBAN, CIE and licence", () => {
     const source =
-      "RSSMRA80A01H501U CA12345AA U1B123456C IT60X0542811101000000123456 CA12345AA RSSMRA80A01H501U";
+      "RSSMRA80A01H501U CA12345AA U1B123456C IT60X0542811101000000123456 IT60 X054 2811 1010 0000 0123 456 CA12345AA RSSMRA80A01H501U";
     const scans = captureScans(() => {
       expect(detectCategories(source)).toEqual([
         "IT_FISCAL_CODE",
@@ -95,6 +95,64 @@ describe("recognition families", () => {
     expect(alphanumeric).toHaveLength(1);
     expect(alphanumeric[0].map(({ text }) => text).join("")).toBe(source);
   });
+
+  it("recognizes a grouped Italian IBAN through the shared family", () => {
+    expect(
+      detectCategories("Coordinate: IT60 X054 2811 1010 0000 0123 456.")
+    ).toEqual(["IT_IBAN_CODE"]);
+  });
+
+  it.each([
+    "IT60 X054 2811 1010 0000 0123 456 RSSMRA80A01H501U CA12345AA U1B123456C",
+    "RSSMRA80A01H501U CA12345AA U1B123456C IT60 X054 2811 1010 0000 0123 456",
+  ])(
+    "recognizes grouped IBAN and adjacent document strategies: %s",
+    (source) => {
+      expect(detectCategories(source)).toEqual([
+        "IT_FISCAL_CODE",
+        "IT_IBAN_CODE",
+        "IT_CIE",
+        "IT_DRIVER_LICENSE",
+      ]);
+    }
+  );
+
+  it.each([
+    "IT60 x054 2811 1010 0000 0123 456",
+    "😀 IT60 X054 2811 1010 0000 0123 456\n",
+    "IT60 X054 2811 1010 0000 0123 456 7890",
+  ])("recognizes a supported grouped IBAN in free text: %j", (source) => {
+    expect(detectCategories(source)).toContain("IT_IBAN_CODE");
+  });
+
+  it.each([
+    "IT60 X054 2811 1010 0000 0123 457",
+    "it60 X054 2811 1010 0000 0123 456",
+    "It60 X054 2811 1010 0000 0123 456",
+    "IT60 X0542 2811 1010 0000 0123 456",
+    "IT60 X054 2811 1010 0000 456",
+    "IT60 X054 2811 1010 0000 0123 4567",
+    "IT60  X054 2811 1010 0000 0123 456",
+    "IT60\tX054 2811 1010 0000 0123 456",
+    "IT60\nX054 2811 1010 0000 0123 456",
+    "IT60\u00a0X054 2811 1010 0000 0123 456",
+    "IT60-X054-2811-1010-0000-0123-456",
+  ])("rejects an unsupported grouped IBAN in free text: %j", (source) => {
+    expect(detectCategories(source)).not.toContain("IT_IBAN_CODE");
+  });
+
+  it.each(["a", "漢", "𐐀", "١", "\u0301", "_", "prefix'"])(
+    "rejects grouped IBAN recovery across a word boundary: %j",
+    (adjacent) => {
+      const grouped = "IT60 X054 2811 1010 0000 0123 456";
+      expect(detectCategories(adjacent + grouped)).not.toContain(
+        "IT_IBAN_CODE"
+      );
+      expect(detectCategories(grouped + adjacent)).not.toContain(
+        "IT_IBAN_CODE"
+      );
+    }
+  );
 
   it("recognizes fiscal code", () => {
     expect(detectCategories("RSSMRA80A01H501U")).toEqual(["IT_FISCAL_CODE"]);

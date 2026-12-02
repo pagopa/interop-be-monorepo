@@ -405,6 +405,73 @@ describe("bounded candidate spans", () => {
       expect(source.slice(start, end)).toBe(text);
   });
 
+  it("extracts a grouped Italian IBAN as one original candidate", () => {
+    const source = "IT60 X054 2811 1010 0000 0123 456";
+    const values = Array.from(extractAlphanumericCandidates(source));
+    expect(values).toEqual([{ text: source, start: 0, end: 33 }]);
+    for (const { text, start, end } of values)
+      expect(source.slice(start, end)).toBe(text);
+  });
+
+  it.each([
+    ["😀 IT60 X054 2811 1010 0000 0123 456", 3, 36],
+    ["(IT60 X054 2811 1010 0000 0123 456),", 1, 34],
+    ["'IT60 X054 2811 1010 0000 0123 456'", 1, 34],
+    ["IT60 X054 2811 1010 0000 0123 456\n", 0, 33],
+  ] as const)(
+    "preserves a delimited grouped IBAN span: %j",
+    (source, start, end) => {
+      expect(Array.from(extractAlphanumericCandidates(source))).toEqual([
+        { text: "IT60 X054 2811 1010 0000 0123 456", start, end },
+      ]);
+      expect(source.slice(start, end)).toBe(
+        "IT60 X054 2811 1010 0000 0123 456"
+      );
+    }
+  );
+
+  it.each(["a", "漢", "𐐀", "١", "\u0301", "_", "prefix'"])(
+    "preserves whole-token boundaries around a grouped IBAN: %j",
+    (adjacent) => {
+      const grouped = "IT60 X054 2811 1010 0000 0123 456";
+      for (const source of [adjacent + grouped, grouped + adjacent]) {
+        expect(
+          Array.from(extractAlphanumericCandidates(source)).map(
+            ({ text }) => text
+          )
+        ).not.toContain(grouped);
+      }
+    }
+  );
+
+  it.each([
+    "IT60 X0542 2811 1010 0000 0123 456",
+    "IT60 X054 2811 1010 0000 456",
+    "IT60 X054 2811 1010 0000 0123 4567",
+    "IT60  X054 2811 1010 0000 0123 456",
+    "IT60\tX054 2811 1010 0000 0123 456",
+    "IT60\nX054 2811 1010 0000 0123 456",
+    "IT60\u00a0X054 2811 1010 0000 0123 456",
+    "IT60-X054-2811-1010-0000-0123-456",
+  ])("keeps unsupported IBAN groups separate: %j", (source) => {
+    expect(
+      Array.from(extractAlphanumericCandidates(source)).every(
+        ({ text }) => !text.includes(" ")
+      )
+    ).toBe(true);
+  });
+
+  it("keeps the token after a complete grouped IBAN separate", () => {
+    const source = "IT60 X054 2811 1010 0000 0123 456 7890";
+    const values = Array.from(extractAlphanumericCandidates(source));
+    expect(values.map(({ text }) => text)).toEqual([
+      "IT60 X054 2811 1010 0000 0123 456",
+      "7890",
+    ]);
+    for (const { text, start, end } of values)
+      expect(source.slice(start, end)).toBe(text);
+  });
+
   it("extracts whole alphanumeric tokens without document-specific restrictions", () => {
     const source =
       "😀 (CA12345AA), U1B123456C IT60X0542811101000000123456 generic42";
