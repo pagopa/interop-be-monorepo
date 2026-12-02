@@ -13,6 +13,7 @@ import {
 import {
   ClientId,
   DelegationId,
+  DescriptorId,
   EServiceId,
   PurposeTemplateId,
   PurposeVersionDocument,
@@ -56,6 +57,11 @@ import {
   getPurposesErrorMapper,
   getRiskAnalysisDocumentErrorMapper,
   getRemainingDailyCallsErrorMapper,
+  getProducerEServiceMonitoringPurposesErrorMapper,
+  getProducerEServiceMonitoringSaturationErrorMapper,
+  getProducerEServiceMonitoringConsumerPurposesErrorMapper,
+  getProducerDashboardSaturationErrorMapper,
+  getProducerDashboardConsumersErrorMapper,
   rejectPurposeVersionErrorMapper,
   retrieveLatestRiskAnalysisConfigurationErrorMapper,
   retrieveRiskAnalysisConfigurationByVersionErrorMapper,
@@ -63,6 +69,8 @@ import {
   updatePurposeByTemplateErrorMapper,
   updatePurposeErrorMapper,
   updateReversePurposeErrorMapper,
+  patchUpdatePurposeErrorMapper,
+  patchUpdateReversePurposeErrorMapper,
   maintenanceFixRiskAnalysisErrorMapper,
   maintenanceFixReviewerWorkflowErrorMapper,
 } from "../utilities/errorMappers.js";
@@ -111,6 +119,7 @@ const purposeRouter = (
           excludeDraft,
           reviewerId,
           signingStates,
+          sortByRiskAnalysisAssignmentDateDescending,
           offset,
           limit,
         } = req.query;
@@ -127,6 +136,7 @@ const purposeRouter = (
               ? unsafeBrandId<UserId>(reviewerId)
               : undefined,
             signingStates: signingStates?.map(apiSigningStateToSigningState),
+            sortByRiskAnalysisAssignmentDateDescending,
           },
           { offset, limit },
           ctx
@@ -217,7 +227,7 @@ const purposeRouter = (
       const ctx = fromAppContext(req.ctx);
 
       try {
-        validateAuthorization(ctx, [M2M_ADMIN_ROLE]);
+        validateAuthorization(ctx, [ADMIN_ROLE, M2M_ADMIN_ROLE]);
 
         const {
           data: { purpose },
@@ -236,12 +246,200 @@ const purposeRouter = (
       } catch (error) {
         const errorRes = makeApiProblem(
           error,
-          updateReversePurposeErrorMapper,
+          patchUpdateReversePurposeErrorMapper,
           ctx
         );
         return res.status(errorRes.status).send(errorRes);
       }
     })
+    .get("/producers/dashboard/saturation", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+
+      try {
+        validateAuthorization(ctx, [
+          ADMIN_ROLE,
+          SUPPORT_ROLE,
+          API_ROLE,
+          VIEWER_ROLE,
+        ]);
+
+        const result = await purposeService.getProducerDashboardSaturation(
+          {
+            q: req.query.q,
+            sortBy: req.query.sortBy,
+            offset: req.query.offset,
+            limit: req.query.limit,
+          },
+          ctx
+        );
+
+        return res
+          .status(200)
+          .send(purposeApi.ProducerDashboardSaturation.parse(result));
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getProducerDashboardSaturationErrorMapper,
+          ctx
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .get("/producers/dashboard/consumers", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+
+      try {
+        validateAuthorization(ctx, [
+          ADMIN_ROLE,
+          SUPPORT_ROLE,
+          API_ROLE,
+          VIEWER_ROLE,
+        ]);
+
+        const result = await purposeService.getProducerDashboardConsumers(
+          {
+            q: req.query.q,
+            sortBy: req.query.sortBy,
+            offset: req.query.offset,
+            limit: req.query.limit,
+          },
+          ctx
+        );
+
+        return res
+          .status(200)
+          .send(purposeApi.ProducerDashboardConsumers.parse(result));
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getProducerDashboardConsumersErrorMapper,
+          ctx
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .get(
+      "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/purposes",
+      async (req, res) => {
+        const ctx = fromAppContext(req.ctx);
+
+        try {
+          validateAuthorization(ctx, [
+            ADMIN_ROLE,
+            SUPPORT_ROLE,
+            API_ROLE,
+            VIEWER_ROLE,
+          ]);
+
+          const result =
+            await purposeService.getProducerEServiceMonitoringPurposes(
+              unsafeBrandId<EServiceId>(req.params.eserviceId),
+              unsafeBrandId<DescriptorId>(req.params.descriptorId),
+              ctx
+            );
+
+          return res
+            .status(200)
+            .send(purposeApi.ProducerEServiceMonitoringPurposes.parse(result));
+        } catch (error) {
+          const errorRes = makeApiProblem(
+            error,
+            getProducerEServiceMonitoringPurposesErrorMapper,
+            ctx
+          );
+          return res.status(errorRes.status).send(errorRes);
+        }
+      }
+    )
+    .get(
+      "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/saturation",
+      async (req, res) => {
+        const ctx = fromAppContext(req.ctx);
+
+        try {
+          validateAuthorization(ctx, [
+            ADMIN_ROLE,
+            SUPPORT_ROLE,
+            API_ROLE,
+            VIEWER_ROLE,
+          ]);
+
+          const result =
+            await purposeService.getProducerEServiceMonitoringSaturation(
+              unsafeBrandId<EServiceId>(req.params.eserviceId),
+              unsafeBrandId<DescriptorId>(req.params.descriptorId),
+              {
+                q: req.query.q,
+                sortBy: req.query.sortBy,
+                offset: req.query.offset,
+                limit: req.query.limit,
+              },
+              ctx
+            );
+
+          return res
+            .status(200)
+            .send(
+              purposeApi.ProducerEServiceMonitoringSaturation.parse(result)
+            );
+        } catch (error) {
+          const errorRes = makeApiProblem(
+            error,
+            getProducerEServiceMonitoringSaturationErrorMapper,
+            ctx
+          );
+          return res.status(errorRes.status).send(errorRes);
+        }
+      }
+    )
+    .get(
+      "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/consumers/:consumerId/purposes",
+      async (req, res) => {
+        const ctx = fromAppContext(req.ctx);
+
+        try {
+          validateAuthorization(ctx, [
+            ADMIN_ROLE,
+            SUPPORT_ROLE,
+            API_ROLE,
+            VIEWER_ROLE,
+          ]);
+
+          const result =
+            await purposeService.getProducerEServiceMonitoringConsumerPurposes(
+              unsafeBrandId<EServiceId>(req.params.eserviceId),
+              unsafeBrandId<DescriptorId>(req.params.descriptorId),
+              unsafeBrandId<TenantId>(req.params.consumerId),
+              {
+                q: req.query.q,
+                sortBy: req.query.sortBy,
+                states: req.query.states.map(
+                  apiPurposeVersionStateToPurposeVersionState
+                ),
+                includeArchived: req.query.includeArchived,
+                offset: req.query.offset,
+                limit: req.query.limit,
+              },
+              ctx
+            );
+
+          return res
+            .status(200)
+            .send(
+              purposeApi.ProducerEServiceMonitoringConsumerPurposes.parse(
+                result
+              )
+            );
+        } catch (error) {
+          const errorRes = makeApiProblem(
+            error,
+            getProducerEServiceMonitoringConsumerPurposesErrorMapper,
+            ctx
+          );
+          return res.status(errorRes.status).send(errorRes);
+        }
+      }
+    )
     .get("/purposes/:purposeId/remainingDailyCalls", async (req, res) => {
       const ctx = fromAppContext(req.ctx);
 
@@ -325,7 +523,7 @@ const purposeRouter = (
       const ctx = fromAppContext(req.ctx);
 
       try {
-        validateAuthorization(ctx, [M2M_ADMIN_ROLE]);
+        validateAuthorization(ctx, [ADMIN_ROLE, M2M_ADMIN_ROLE]);
 
         const {
           data: { purpose },
@@ -342,7 +540,11 @@ const purposeRouter = (
           .status(200)
           .send(purposeApi.Purpose.parse(purposeToApiPurpose(purpose)));
       } catch (error) {
-        const errorRes = makeApiProblem(error, updatePurposeErrorMapper, ctx);
+        const errorRes = makeApiProblem(
+          error,
+          patchUpdatePurposeErrorMapper,
+          ctx
+        );
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -529,9 +731,9 @@ const purposeRouter = (
         const ctx = fromAppContext(req.ctx);
 
         try {
-          validateAuthorization(ctx, [ADMIN_ROLE]);
+          validateAuthorization(ctx, [ADMIN_ROLE, M2M_ADMIN_ROLE]);
 
-          await purposeService.rejectPurposeVersion(
+          const { data, metadata } = await purposeService.rejectPurposeVersion(
             {
               purposeId: unsafeBrandId(req.params.purposeId),
               versionId: unsafeBrandId(req.params.versionId),
@@ -539,7 +741,14 @@ const purposeRouter = (
             },
             ctx
           );
-          return res.status(204).send();
+          setMetadataVersionHeader(res, metadata);
+          return res
+            .status(200)
+            .send(
+              purposeApi.PurposeVersion.parse(
+                purposeVersionToApiPurposeVersion(data)
+              )
+            );
         } catch (error) {
           const errorRes = makeApiProblem(
             error,

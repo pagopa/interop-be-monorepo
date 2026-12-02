@@ -2,7 +2,7 @@
 import { catalogApi } from "pagopa-interop-api-clients";
 import { AuthRole, authRole } from "pagopa-interop-commons";
 import { generateToken } from "pagopa-interop-commons-test";
-import { generateId } from "pagopa-interop-models";
+import { featureFlagNotEnabled, generateId } from "pagopa-interop-models";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -64,6 +64,14 @@ describe("GET /producers/dashboard/eservices", () => {
     const res = await makeRequest(generateToken(role));
     expect(res.status).toBe(403);
     expect(catalogService.getProducerDashboardEServices).not.toHaveBeenCalled();
+  });
+
+  it("Should return 501 if the feature flag is not enabled", async () => {
+    vi.mocked(catalogService.getProducerDashboardEServices).mockRejectedValue(
+      featureFlagNotEnabled("featureFlagProducerDashboard")
+    );
+    const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
+    expect(res.status).toBe(501);
   });
 
   it("Should return 500 for unexpected errors", async () => {

@@ -89,6 +89,10 @@ import {
 } from "./services/privacyNoticeService.js";
 import { privacyNoticeStorageServiceBuilder } from "./services/privacyNoticeStorage.js";
 import {
+  ProducerDashboardService,
+  producerDashboardServiceBuilder,
+} from "./services/producerDashboardService.js";
+import {
   ProducerKeychainService,
   producerKeychainServiceBuilder,
 } from "./services/producerKeychainService.js";
@@ -109,7 +113,10 @@ import {
   tenantServiceBuilder,
 } from "./services/tenantService.js";
 import { ToolsService, toolsServiceBuilder } from "./services/toolService.js";
-import { uiAuthDataValidationMiddleware } from "./utilities/middlewares.js";
+import {
+  uiAuthDataValidationMiddleware,
+  endpointContextMiddleware,
+} from "./utilities/middlewares.js";
 
 type BFFServices = {
   agreementService: AgreementService;
@@ -123,6 +130,7 @@ type BFFServices = {
   inAppNotificationService: InAppNotificationService;
   eServiceTemplateService: EServiceTemplateService;
   privacyNoticeService: PrivacyNoticeService;
+  producerDashboardService: ProducerDashboardService;
   producerKeychainService: ProducerKeychainService;
   purposeService: PurposeService;
   purposeTemplateService: PurposeTemplateService;
@@ -207,6 +215,7 @@ export async function createServices(
       fileManager,
       consentTypeMap
     ),
+    producerDashboardService: producerDashboardServiceBuilder(clients),
     producerKeychainService: producerKeychainServiceBuilder(clients),
     purposeService: purposeServiceBuilder(clients, fileManager),
     purposeTemplateService: purposeTemplateServiceBuilder(
@@ -256,6 +265,7 @@ export async function createApp(
     healthRouter(bffApi.healthApi.api),
     swaggerRouter,
     contextMiddleware(serviceName, false),
+    endpointContextMiddleware(),
     await applicationAuditBeginMiddleware(serviceName, config),
     await applicationAuditEndMiddleware(serviceName, config),
     await applicationAuditEndSessionTokenExchangeMiddleware(
@@ -278,7 +288,7 @@ export async function createApp(
     notificationConfigRouter(zodiosCtx, services.notificationConfigService),
     inAppNotificationRouter(zodiosCtx, services.inAppNotificationService),
     privacyNoticeRouter(zodiosCtx, services.privacyNoticeService),
-    producerDashboardRouter(zodiosCtx, services.catalogService),
+    producerDashboardRouter(zodiosCtx, services.producerDashboardService),
     producerDelegationRouter(zodiosCtx, services.delegationService),
     producerKeychainRouter(zodiosCtx, services.producerKeychainService),
     purposeRouter(zodiosCtx, services.purposeService),

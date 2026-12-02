@@ -15,6 +15,7 @@ import {
   DescriptorState,
   descriptorState,
   EService,
+  featureFlagNotEnabled,
   generateId,
   PurposeVersionState,
   purposeVersionState,
@@ -22,8 +23,9 @@ import {
   agreementState,
 } from "pagopa-interop-models";
 import { upsertPurpose } from "pagopa-interop-readmodel/testUtils";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { config } from "../../src/config/config.js";
 import {
   addOneAgreement,
   addOneDelegation,
@@ -53,6 +55,14 @@ describe("getProducerDashboardEServices", () => {
     },
     averageActivePurposesPerEService: 0,
   };
+
+  beforeEach(() => {
+    config.featureFlagProducerDashboard = true;
+  });
+
+  afterEach(() => {
+    config.featureFlagProducerDashboard = false;
+  });
 
   const addEService = async (
     states: DescriptorState[] = [descriptorState.published],
@@ -279,7 +289,7 @@ describe("getProducerDashboardEServices", () => {
     expect(result.averageActivePurposesPerEService).toBe(0);
   });
 
-  it("should keep owned e-services delegated to another producer in scope", async () => {
+  it("should exclude owned e-services actively delegated to another producer", async () => {
     const owned = await addEService();
     await addOneDelegation({
       ...getMockDelegation({
@@ -293,13 +303,14 @@ describe("getProducerDashboardEServices", () => {
     const consumer = await addAgreement(owned, agreementState.active);
     await addPurpose(owned, consumer, [purposeVersionState.active]);
     expect(await catalogService.getProducerDashboardEServices(context)).toEqual(
-      {
-        ...emptyDashboard,
-        eservices: { ...emptyDashboard.eservices, total: 1, published: 1 },
-        activeAgreements: 1,
-        alignment: { ...emptyDashboard.alignment, aligned: 1 },
-        averageActivePurposesPerEService: 1,
-      }
+      emptyDashboard
     );
+  });
+
+  it("should throw featureFlagNotEnabled when the feature flag is disabled", async () => {
+    config.featureFlagProducerDashboard = false;
+    await expect(
+      catalogService.getProducerDashboardEServices(context)
+    ).rejects.toEqual(featureFlagNotEnabled("featureFlagProducerDashboard"));
   });
 });

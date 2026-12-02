@@ -1,18 +1,16 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { bffApi, catalogApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import { bffApi } from "pagopa-interop-api-clients";
+import { authRole } from "pagopa-interop-commons";
 import { generateToken } from "pagopa-interop-commons-test";
-import { generateId } from "pagopa-interop-models";
+import { featureFlagNotEnabled, generateId } from "pagopa-interop-models";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appBasePath } from "../../../src/config/appBasePath.js";
-import { config } from "../../../src/config/config.js";
-import { api, clients } from "../../vitest.api.setup.js";
+import { api, services } from "../../vitest.api.setup.js";
 
-describe("API GET /producers/dashboard", () => {
-  const originalFlag = config.featureFlagProducerDashboard;
-  const dashboard: catalogApi.ProducerDashboardEServices = {
+describe("API GET /producers/dashboard test", () => {
+  const mockDashboard: bffApi.ProducerDashboard = {
     eservices: {
       total: 4,
       published: 1,
@@ -30,102 +28,41 @@ describe("API GET /producers/dashboard", () => {
     },
     averageActivePurposesPerEService: 1.5,
   };
-  const authorizedRoles: AuthRole[] = [
-    authRole.ADMIN_ROLE,
-    authRole.SUPPORT_ROLE,
-    authRole.API_ROLE,
-    authRole.SECURITY_ROLE,
-    authRole.VIEWER_ROLE,
-  ];
-  const correlationId = generateId();
-  const forwardedFor = "127.0.0.1";
-  const makeRequest = (token: string) =>
+
+  beforeEach(() => {
+    services.producerDashboardService.getProducerDashboard = vi
+      .fn()
+      .mockResolvedValue(mockDashboard);
+  });
+
+  const makeRequest = async (token: string) =>
     request(api)
       .get(`${appBasePath}/producers/dashboard`)
       .set("Authorization", `Bearer ${token}`)
-      .set("X-Correlation-Id", correlationId)
-      .set("X-Forwarded-For", forwardedFor);
+      .set("X-Correlation-Id", generateId())
+      .send();
 
-  beforeEach(() => {
-    config.featureFlagProducerDashboard = true;
-    clients.catalogProcessClient.getProducerDashboardEServices = vi
-      .fn()
-      .mockResolvedValue(dashboard);
-  });
-
-  afterEach(() => {
-    config.featureFlagProducerDashboard = originalFlag;
-  });
-
-  it.each(authorizedRoles)(
-    "Should return 200 for user with role %s",
-    async (role) => {
-      const token = generateToken(role);
-      const res = await makeRequest(token);
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual(bffApi.ProducerDashboard.parse(dashboard));
-      expect(
-        clients.catalogProcessClient.getProducerDashboardEServices
-      ).toHaveBeenCalledExactlyOnceWith({
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "X-Correlation-Id": res.headers["x-correlation-id"],
-          "X-Forwarded-For": forwardedFor,
-        },
-      });
-    }
-  );
-
-  it.each(
-    Object.values(authRole).filter((role) => !authorizedRoles.includes(role))
-  )("Should return 403 for user with role %s", async (role) => {
-    const res = await makeRequest(generateToken(role));
-    expect(res.status).toBe(403);
-    expect(
-      clients.catalogProcessClient.getProducerDashboardEServices
-    ).not.toHaveBeenCalled();
-  });
-
-  it("Should return 501 when feature flag is disabled", async () => {
-    config.featureFlagProducerDashboard = false;
-    const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
-    expect(res.status).toBe(501);
-    expect(
-      clients.catalogProcessClient.getProducerDashboardEServices
-    ).not.toHaveBeenCalled();
-  });
-
-  it("Should return zero counters for an empty dashboard", async () => {
-    const emptyDashboard: catalogApi.ProducerDashboardEServices = {
-      eservices: {
-        total: 0,
-        published: 0,
-        suspended: 0,
-        archiving: 0,
-        archivingSuspended: 0,
-      },
-      pendingAgreements: 0,
-      waitingForApprovalPurposes: 0,
-      activeAgreements: 0,
-      alignment: {
-        aligned: 0,
-        agreementWithoutPurposes: 0,
-        purposesWithoutAgreement: 0,
-      },
-      averageActivePurposesPerEService: 0,
-    };
-    vi.mocked(
-      clients.catalogProcessClient.getProducerDashboardEServices
-    ).mockResolvedValue(emptyDashboard);
+  it("Should return 200 for user with role Admin", async () => {
     const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual(emptyDashboard);
+    expect(res.body).toEqual(mockDashboard);
+    expect(
+      services.producerDashboardService.getProducerDashboard
+    ).toHaveBeenCalledOnce();
   });
 
-  it("Should return 500 for an unexpected catalog error", async () => {
-    vi.mocked(
-      clients.catalogProcessClient.getProducerDashboardEServices
-    ).mockRejectedValue(new Error("Unexpected catalog error"));
+  it("Should return 501 if the feature flag is not enabled", async () => {
+    services.producerDashboardService.getProducerDashboard = vi
+      .fn()
+      .mockRejectedValue(featureFlagNotEnabled("featureFlagProducerDashboard"));
+    const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
+    expect(res.status).toBe(501);
+  });
+
+  it("Should return 500 for an unexpected error", async () => {
+    services.producerDashboardService.getProducerDashboard = vi
+      .fn()
+      .mockRejectedValue(new Error("Unexpected catalog error"));
     const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
     expect(res.status).toBe(500);
   });

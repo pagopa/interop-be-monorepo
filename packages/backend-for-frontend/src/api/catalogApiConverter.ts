@@ -60,6 +60,39 @@ export function toEserviceCatalogProcessQueryParams(
   };
 }
 
+export function toCompactCatalogEServicesQueryParams(
+  queryParams: bffApi.BffGetCompactCatalogEServicesQueryParam
+): catalogApi.GetEServicesQueryParams {
+  return {
+    ...queryParams,
+    name: queryParams.q,
+    eservicesIds: [],
+    producersIds: [],
+    attributesIds: [],
+    consumersIds: [],
+    templatesIds: [],
+  };
+}
+
+export function toCompactCatalogEService(
+  eservice: catalogApi.EService,
+  producerTenant: tenantApi.Tenant,
+  activeDescriptor?: catalogApi.EServiceDescriptor
+): bffApi.CompactCatalogEService {
+  return {
+    id: eservice.id,
+    name: eservice.name,
+    producer: {
+      id: producerTenant.id,
+      name: producerTenant.name,
+    },
+    personalData: eservice.personalData,
+    activeDescriptor: activeDescriptor
+      ? toCompactDescriptor(activeDescriptor)
+      : undefined,
+  };
+}
+
 export function toBffCatalogTenant(
   organization: tenantApi.Tenant,
   hasNotifications?: boolean
@@ -71,6 +104,16 @@ export function toBffCatalogTenant(
     selfcareId: organization.selfcareId,
   };
 }
+
+export const toBffCatalogQueryTemplateInstancesGroup = (
+  group: catalogApi.CatalogTemplateInstancesGroupQueryResult
+): bffApi.CatalogTemplateInstancesGroupQueryResult => ({
+  id: group.id,
+  name: group.name,
+  description: group.description,
+  numInstances: group.numInstances,
+  resultType: "template",
+});
 
 export function toBffCatalogApiEService(
   eservice: catalogApi.EService,
@@ -507,6 +550,33 @@ export function toBffEServiceTemplateInstance(
   };
 }
 
+export function toBffProducerEServiceMonitoringArchivingAgreements(
+  archivingAgreements: catalogApi.ProducerEServiceMonitoringArchivingAgreements
+): bffApi.ProducerEServiceMonitoringArchivingAgreements {
+  return {
+    eservice: {
+      id: archivingAgreements.eservice.id,
+      name: archivingAgreements.eservice.name,
+    },
+    version: archivingAgreements.version,
+    otherVersions: archivingAgreements.otherVersions.map((v) => ({
+      descriptorId: v.descriptorId,
+      version: v.version,
+    })),
+    archivableOn: archivingAgreements.archivableOn,
+    results: archivingAgreements.results.map((r) => ({
+      agreement: { id: r.agreement.id, state: r.agreement.state },
+      consumer: {
+        id: r.consumer.id,
+        name: r.consumer.name,
+        kind: r.consumer.kind,
+      },
+      submittedAt: r.submittedAt,
+    })),
+    pagination: archivingAgreements.pagination,
+  };
+}
+
 export function apiTechnologyToTechnology(
   input: catalogApi.EServiceTechnology
 ): Technology {
@@ -514,4 +584,41 @@ export function apiTechnologyToTechnology(
     .with("REST", () => technology.rest)
     .with("SOAP", () => technology.soap)
     .exhaustive();
+}
+
+export function toBffMonitoringArchiving(
+  archiving: catalogApi.MonitoringArchiving
+): bffApi.MonitoringArchiving {
+  return {
+    results: archiving.results.map((r) => ({
+      eservice: { id: r.eservice.id, name: r.eservice.name },
+      descriptorId: r.descriptorId,
+      version: r.version,
+      consumersCount: r.consumersCount,
+      archivableOn: r.archivableOn,
+    })),
+    pagination: archiving.pagination,
+  };
+}
+
+export function toBffProducerDashboardConsumer(
+  dashboard: catalogApi.ProducerDashboardConsumer
+): bffApi.ProducerDashboardConsumer {
+  return {
+    consumer: dashboard.consumer && {
+      id: dashboard.consumer.id,
+      name: dashboard.consumer.name,
+      kind: dashboard.consumer.kind,
+    },
+    eservicesCount: dashboard.eservicesCount,
+    results: dashboard.results.map((r) => ({
+      eservice: { id: r.eservice.id, name: r.eservice.name },
+      descriptorId: r.descriptorId,
+      version: r.version,
+      agreement: { id: r.agreement.id, state: r.agreement.state },
+      activePurposesCount: r.activePurposesCount,
+      approvedDailyCalls: r.approvedDailyCalls,
+    })),
+    pagination: dashboard.pagination,
+  };
 }
