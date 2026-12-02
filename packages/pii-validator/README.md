@@ -22,6 +22,8 @@ The closed API vocabulary contains:
 
 The engine recognizes these categories using Moo candidate extraction, validator.js checks and category-specific adapters. `detectCategories(text)` returns unique categories in vocabulary order, never source text or candidates. Tokenization and recognition failures produce fixed, sanitized internal errors without raw causes. Direct unit tests cover candidate spans, boundaries, lazy lexer caching, interleaved scans, validators and recognizer behavior. These are deterministic format checks, not proof of document authenticity or measured accuracy. `PERSON` is deliberately excluded.
 
+`IT_IBAN_CODE` supports compact Italian IBANs and the canonical grouped form `IT60 X054 2811 1010 0000 0123 456`, using single ASCII spaces between groups. The `IT` prefix is uppercase; BBAN letters may be lowercase. Other grouping, repeated spaces, tabs, line breaks, NBSP and hyphens within the candidate are outside this coverage. Grouped and compact IBANs share the alphanumeric scan with fiscal codes, CIE and driving licences, preserving original text and offsets. These checks validate format and checksum rather than account ownership.
+
 ## Deferred work
 
 The HTTP service remains disconnected from the engine and still returns a redacted `501` for valid batches. HTTP activation, privacy integration, persistence, process integration and accuracy evaluation are deferred. No NLP model is included.

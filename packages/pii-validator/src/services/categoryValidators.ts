@@ -37,9 +37,8 @@ export function isCardCandidate(candidate: Candidate): boolean {
 
 export function isIbanCandidate(candidate: Candidate): boolean {
   return (
-    candidate.text.length === 27 &&
     italianIbanPattern.test(candidate.text) &&
-    validator.isIBAN(candidate.text)
+    validator.isIBAN(candidate.text, { whitelist: ["IT"] })
   );
 }
 
