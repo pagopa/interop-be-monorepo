@@ -394,6 +394,10 @@ export const getProducerDashboardSaturationErrorMapper = (
     .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
+/** @alias */
+export const getProducerDashboardConsumersErrorMapper =
+  getProducerDashboardSaturationErrorMapper;
+
 export const getProducerEServiceMonitoringPurposesErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
@@ -409,6 +413,10 @@ export const getProducerEServiceMonitoringPurposesErrorMapper = (
 
 /** @alias */
 export const getProducerEServiceMonitoringSaturationErrorMapper =
+  getProducerEServiceMonitoringPurposesErrorMapper;
+
+/** @alias */
+export const getProducerEServiceMonitoringConsumerPurposesErrorMapper =
   getProducerEServiceMonitoringPurposesErrorMapper;
 
 export const assignRiskAnalysisReviewerErrorMapper = (

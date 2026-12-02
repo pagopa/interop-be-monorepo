@@ -9,7 +9,10 @@ import {
   toBffProducerEServiceMonitoringArchivingAgreements,
 } from "../api/catalogApiConverter.js";
 import {
+  toBffProducerDashboardConsumers,
   toBffProducerDashboardSaturation,
+  toBffProducerEServiceMonitoring,
+  toBffProducerEServiceMonitoringConsumerPurposes,
   toBffProducerEServiceMonitoringSaturation,
 } from "../api/purposeApiConverter.js";
 import { PagoPAInteropBeClients } from "../clients/clientsProvider.js";
@@ -84,6 +87,26 @@ export function producerDashboardServiceBuilder({
 
       return toBffMonitoringArchiving(result);
     },
+    async getProducerDashboardConsumers(
+      queries: {
+        offset: number;
+        limit: number;
+        q?: string | undefined;
+        sortBy?: bffApi.ProducerConsumersSortBy | undefined;
+      },
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<bffApi.ProducerDashboardConsumers> {
+      logger.info(
+        `Retrieving producer dashboard consumers for q ${queries.q}, sortBy ${queries.sortBy}, offset ${queries.offset}, limit ${queries.limit}`
+      );
+
+      const result = await purposeProcessClient.getProducerDashboardConsumers({
+        queries,
+        headers,
+      });
+
+      return toBffProducerDashboardConsumers(result);
+    },
     async getProducerEServiceMonitoringSaturation(
       eserviceId: string,
       descriptorId: string,
@@ -129,6 +152,57 @@ export function producerDashboardServiceBuilder({
       });
 
       return toBffProducerDashboardConsumer(result);
+    },
+    async getProducerEServiceMonitoringConsumerPurposes(
+      eserviceId: string,
+      descriptorId: string,
+      consumerId: string,
+      queries: {
+        offset: number;
+        limit: number;
+        q?: string | undefined;
+        sortBy?: bffApi.DateNameSortBy | undefined;
+        states?: bffApi.PurposeVersionState[] | undefined;
+        includeArchived?: boolean | undefined;
+      },
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<bffApi.ProducerEServiceMonitoringConsumerPurposes> {
+      logger.info(
+        `Retrieving purposes of consumer ${consumerId} for e-service ${eserviceId}, descriptor ${descriptorId}, q ${queries.q}, sortBy ${queries.sortBy}, states ${queries.states}, includeArchived ${queries.includeArchived}, offset ${queries.offset}, limit ${queries.limit}`
+      );
+
+      const result =
+        await purposeProcessClient.getProducerEServiceMonitoringConsumerPurposes(
+          {
+            params: { eserviceId, descriptorId, consumerId },
+            queries,
+            headers,
+          }
+        );
+
+      return toBffProducerEServiceMonitoringConsumerPurposes(result);
+    },
+    async getProducerEServiceMonitoring(
+      eserviceId: string,
+      descriptorId: string,
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<bffApi.ProducerEServiceMonitoring> {
+      logger.info(
+        `Retrieving e-service monitoring for e-service ${eserviceId}, descriptor ${descriptorId}`
+      );
+
+      const [purposes, agreements] = await Promise.all([
+        purposeProcessClient.getProducerEServiceMonitoringPurposes({
+          params: { eserviceId, descriptorId },
+          headers,
+        }),
+        catalogProcessClient.getProducerEServiceMonitoringAgreements({
+          params: { eserviceId },
+          headers,
+        }),
+      ]);
+
+      return toBffProducerEServiceMonitoring(purposes, agreements);
     },
   };
 }

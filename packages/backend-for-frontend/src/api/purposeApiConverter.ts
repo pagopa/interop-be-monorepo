@@ -1,4 +1,4 @@
-import { bffApi, purposeApi } from "pagopa-interop-api-clients";
+import { bffApi, catalogApi, purposeApi } from "pagopa-interop-api-clients";
 
 export function toBffApiRiskAnalysisForm(
   riskAnalysisForm: purposeApi.RiskAnalysisForm
@@ -70,6 +70,20 @@ export function toBffProducerDashboardSaturation(
   };
 }
 
+export function toBffProducerDashboardConsumers(
+  consumers: purposeApi.ProducerDashboardConsumers
+): bffApi.ProducerDashboardConsumers {
+  return {
+    totalConsumers: consumers.totalConsumers,
+    results: consumers.results.map((r) => ({
+      consumer: r.consumer,
+      eservicesCount: r.eservicesCount,
+      activePurposesCount: r.activePurposesCount,
+    })),
+    pagination: consumers.pagination,
+  };
+}
+
 export function toBffProducerEServiceMonitoringSaturation(
   saturation: purposeApi.ProducerEServiceMonitoringSaturation
 ): bffApi.ProducerEServiceMonitoringSaturation {
@@ -90,5 +104,62 @@ export function toBffProducerEServiceMonitoringSaturation(
       waitingForApprovalDailyCalls: result.waitingForApprovalDailyCalls,
     })),
     pagination: saturation.pagination,
+  };
+}
+
+export function toBffProducerEServiceMonitoringConsumerPurposes(
+  consumerPurposes: purposeApi.ProducerEServiceMonitoringConsumerPurposes
+): bffApi.ProducerEServiceMonitoringConsumerPurposes {
+  return {
+    eservice: consumerPurposes.eservice,
+    version: consumerPurposes.version,
+    consumer: consumerPurposes.consumer,
+    dailyCallsPerConsumer: consumerPurposes.dailyCallsPerConsumer,
+    customizedByAttribute: consumerPurposes.customizedByAttribute,
+    approvedDailyCalls: consumerPurposes.approvedDailyCalls,
+    percentage: consumerPurposes.percentage,
+    waitingForApprovalPurposes: consumerPurposes.waitingForApprovalPurposes,
+    results: consumerPurposes.results.map((result) => ({
+      purposeId: result.purposeId,
+      title: result.title,
+      dailyCalls: result.dailyCalls,
+      state: result.state,
+      suspendedByConsumer: result.suspendedByConsumer,
+      suspendedByProducer: result.suspendedByProducer,
+      updatedAt: result.updatedAt,
+      hasPendingQuotaChange: result.hasPendingQuotaChange,
+    })),
+    pagination: consumerPurposes.pagination,
+  };
+}
+
+export function toBffProducerEServiceMonitoring(
+  purposes: purposeApi.ProducerEServiceMonitoringPurposes,
+  agreements: catalogApi.ProducerEServiceMonitoringAgreements
+): bffApi.ProducerEServiceMonitoring {
+  return {
+    approvedDailyCalls: purposes.approvedDailyCalls,
+    dailyCallsTotal: purposes.dailyCallsTotal,
+    percentage: purposes.percentage,
+    waitingForApprovalNewPurposes: purposes.waitingForApprovalNewPurposes,
+    waitingForApprovalQuotaChanges: purposes.waitingForApprovalQuotaChanges,
+    consumersByVersion: {
+      total: agreements.consumersByVersion.total,
+      versions: agreements.consumersByVersion.versions.map((v) => ({
+        descriptorId: v.descriptorId,
+        version: v.version,
+        consumersCount: v.consumersCount,
+      })),
+      olderVersionsConsumersCount:
+        agreements.consumersByVersion.olderVersionsConsumersCount,
+      medianUpgradeDays: agreements.consumersByVersion.medianUpgradeDays,
+    },
+    consumersByKind: {
+      total: agreements.consumersByKind.total,
+      pa: agreements.consumersByKind.pa,
+      gspScp: agreements.consumersByKind.gspScp,
+      private: agreements.consumersByKind.private,
+    },
+    pendingAgreements: agreements.pendingAgreements,
   };
 }

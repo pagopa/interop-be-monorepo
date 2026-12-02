@@ -16,6 +16,7 @@ import {
   DescriptorState,
   descriptorState,
   EService,
+  featureFlagNotEnabled,
   generateId,
   operationForbidden,
   TenantId,
@@ -23,8 +24,9 @@ import {
   tenantKind,
   UserId,
 } from "pagopa-interop-models";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { config } from "../../src/config/config.js";
 import { eServiceNotFound } from "../../src/model/domain/errors.js";
 import {
   addOneAgreement,
@@ -40,6 +42,14 @@ describe("getProducerEServiceMonitoringAgreements", () => {
   const producerId: TenantId = generateId();
   const context = getMockContext({ authData: getMockAuthData(producerId) });
   const latestPublishedAt = new Date("2026-01-01T00:00:00Z");
+
+  beforeEach(() => {
+    config.featureFlagProducerDashboard = true;
+  });
+
+  afterEach(() => {
+    config.featureFlagProducerDashboard = false;
+  });
 
   // Descriptor i has version i + 1, the last one is the latest.
   const addEService = async (
@@ -382,6 +392,19 @@ describe("getProducerEServiceMonitoringAgreements", () => {
     );
 
     expect(result.consumersByVersion.medianUpgradeDays).toBeUndefined();
+  });
+
+  it("should throw featureFlagNotEnabled when the feature flag is disabled", async () => {
+    config.featureFlagProducerDashboard = false;
+
+    await expect(
+      catalogService.getProducerEServiceMonitoringAgreements(
+        generateId<EService["id"]>(),
+        context
+      )
+    ).rejects.toThrowError(
+      featureFlagNotEnabled("featureFlagProducerDashboard")
+    );
   });
 
   it("should throw eServiceNotFound if the e-service does not exist", async () => {
