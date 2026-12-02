@@ -1,7 +1,7 @@
 /* eslint-disable functional/immutable-data */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const enableSubunitPropagationMock = vi.fn();
+const enableSubunitPropagationOnMainEntityAttributesMock = vi.fn();
 
 vi.mock("pagopa-interop-commons", async () => {
   const actual = await vi.importActual<typeof import("pagopa-interop-commons")>(
@@ -52,7 +52,8 @@ vi.mock("../src/services/ipaCertifiedAttributesImporterService.js", () => ({
   buildTenantsIndex: vi.fn(() => ({})),
   getTenantParentUpdates: vi.fn(() => []),
   updateTenantsParent: vi.fn(async () => 0),
-  enableSubunitPropagation: enableSubunitPropagationMock,
+  enableSubunitPropagationOnMainEntityAttributes:
+    enableSubunitPropagationOnMainEntityAttributesMock,
   getTenantUpsertData: vi.fn(() => []),
   getNewAttributes: vi.fn(() => []),
   createNewAttributes: vi.fn(async () => 0),
@@ -74,9 +75,9 @@ describe("IPA importer subunit propagation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.exitCode = undefined;
-    enableSubunitPropagationMock.mockResolvedValue({
+    enableSubunitPropagationOnMainEntityAttributesMock.mockResolvedValue({
       attributes: [],
-      suspendedAttributeIds: new Set(),
+      attributeIdsExcludedFromAssignmentAndRevocation: new Set(),
       failures: 0,
     });
   });
@@ -84,20 +85,26 @@ describe("IPA importer subunit propagation", () => {
   it("should enable the subunit propagation when the AOO/UO attributes feature flag is enabled", async () => {
     await runImporter(true);
 
-    expect(enableSubunitPropagationMock).toHaveBeenCalledTimes(1);
+    expect(
+      enableSubunitPropagationOnMainEntityAttributesMock
+    ).toHaveBeenCalledTimes(1);
     expect(process.exitCode).toBeUndefined();
   });
 
   it("should not enable the subunit propagation when the AOO/UO attributes feature flag is disabled", async () => {
     await runImporter(false);
 
-    expect(enableSubunitPropagationMock).not.toHaveBeenCalled();
+    expect(
+      enableSubunitPropagationOnMainEntityAttributesMock
+    ).not.toHaveBeenCalled();
   });
 
   it("should set the exit code to 1 when a propagation update fails", async () => {
-    enableSubunitPropagationMock.mockResolvedValue({
+    enableSubunitPropagationOnMainEntityAttributesMock.mockResolvedValue({
       attributes: [],
-      suspendedAttributeIds: new Set(["attribute-id"]),
+      attributeIdsExcludedFromAssignmentAndRevocation: new Set([
+        "attribute-id",
+      ]),
       failures: 1,
     });
 

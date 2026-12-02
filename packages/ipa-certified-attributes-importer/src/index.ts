@@ -18,7 +18,7 @@ import {
   buildTenantsIndex,
   createTenantProcessClient,
   createNewAttributes,
-  enableSubunitPropagation,
+  enableSubunitPropagationOnMainEntityAttributes,
   getAttributesToAssign,
   getAttributesToRevoke,
   getNewAttributes,
@@ -72,27 +72,27 @@ try {
   const headers = getInteropHeaders({ token, correlationId });
 
   let attributes = initialAttributes;
-  let suspendedAttributeIds = new Set<string>();
+  let attributeIdsExcludedFromAssignmentAndRevocation = new Set<string>();
   let failedPropagationUpdates = 0;
 
   if (isFeatureFlagEnabled(config, "featureFlagAooUoAttributes")) {
-    loggerInstance.info("Enabling subunit propagation");
-
-    const propagationResult = await enableSubunitPropagation(
-      registryData,
-      tenants,
-      initialAttributes,
-      readModelServiceSQL,
-      headers,
-      loggerInstance,
-      config.attributeRegistryUrl,
-      {
-        defaultPollingMaxRetries: config.defaultPollingMaxRetries,
-        defaultPollingRetryDelay: config.defaultPollingRetryDelay,
-      }
-    );
+    const propagationResult =
+      await enableSubunitPropagationOnMainEntityAttributes(
+        registryData,
+        tenants,
+        initialAttributes,
+        readModelServiceSQL,
+        headers,
+        loggerInstance,
+        config.attributeRegistryUrl,
+        {
+          defaultPollingMaxRetries: config.defaultPollingMaxRetries,
+          defaultPollingRetryDelay: config.defaultPollingRetryDelay,
+        }
+      );
     attributes = propagationResult.attributes;
-    suspendedAttributeIds = propagationResult.suspendedAttributeIds;
+    attributeIdsExcludedFromAssignmentAndRevocation =
+      propagationResult.attributeIdsExcludedFromAssignmentAndRevocation;
     failedPropagationUpdates = propagationResult.failures;
   }
 
@@ -101,7 +101,7 @@ try {
     tenants,
     config.economicAccountCompaniesAllowlist,
     attributes,
-    suspendedAttributeIds
+    attributeIdsExcludedFromAssignmentAndRevocation
   );
 
   loggerInstance.info("Creating new attributes");
@@ -156,7 +156,7 @@ try {
     tenantUpsertData,
     tenants,
     attributes,
-    suspendedAttributeIds
+    attributeIdsExcludedFromAssignmentAndRevocation
   );
 
   const failedRevocations = await revokeAttributes(

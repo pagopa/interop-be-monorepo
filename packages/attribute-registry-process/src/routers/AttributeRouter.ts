@@ -414,15 +414,16 @@ const attributeRouter = (
       }
     })
     .post(
-      "/internal/certifiedAttributes/:attributeId/subunitPropagation/enable",
+      "/internal/certifiedAttributes/:attributeId/subunitPropagation/update",
       async (req, res) => {
         const ctx = fromAppContext(req.ctx);
 
         try {
           validateAuthorization(ctx, [INTERNAL_ROLE]);
 
-          await attributeRegistryService.internalEnableAttributeSubunitPropagation(
+          await attributeRegistryService.internalUpdateAttributeSubunitPropagationFlag(
             unsafeBrandId(req.params.attributeId),
+            req.body.subunitPropagationEnabled,
             ctx
           );
 

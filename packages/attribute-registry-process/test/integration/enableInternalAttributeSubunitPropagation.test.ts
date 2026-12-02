@@ -20,8 +20,8 @@ import {
   readLastAttributeEvent,
 } from "../integrationUtils.js";
 
-describe("internalEnableAttributeSubunitPropagation", () => {
-  const getEligibleAttribute = (
+describe("internalUpdateAttributeSubunitPropagationFlag", () => {
+  const getMockCertifiedIpaAttribute = (
     subunitPropagationEnabled?: boolean
   ): Attribute => ({
     ...getMockAttribute(attributeKind.certified),
@@ -31,14 +31,19 @@ describe("internalEnableAttributeSubunitPropagation", () => {
       : {}),
   });
 
-  it.each([undefined, false])(
-    "should enable the propagation and write the event if it is %s",
-    async (initialValue) => {
-      const attribute = getEligibleAttribute(initialValue);
+  it.each([
+    { initialValue: undefined, requestedValue: true },
+    { initialValue: false, requestedValue: true },
+    { initialValue: true, requestedValue: false },
+  ])(
+    "should update the subunit propagation flag from $initialValue to $requestedValue and write an event",
+    async ({ initialValue, requestedValue }) => {
+      const attribute = getMockCertifiedIpaAttribute(initialValue);
       await addOneAttribute(attribute);
 
-      await attributeRegistryService.internalEnableAttributeSubunitPropagation(
+      await attributeRegistryService.internalUpdateAttributeSubunitPropagationFlag(
         attribute.id,
+        requestedValue,
         getMockContextInternal({})
       );
 
@@ -55,30 +60,42 @@ describe("internalEnableAttributeSubunitPropagation", () => {
           payload: event.data,
         }).attribute
       ).toEqual(
-        toAttributeV1({ ...attribute, subunitPropagationEnabled: true })
+        toAttributeV1({
+          ...attribute,
+          subunitPropagationEnabled: requestedValue,
+        })
       );
     }
   );
 
-  it("should not write any event if the propagation is already enabled", async () => {
-    const attribute = getEligibleAttribute(true);
-    await addOneAttribute(attribute);
+  it.each([
+    { initialValue: true, requestedValue: true },
+    { initialValue: false, requestedValue: false },
+    { initialValue: undefined, requestedValue: false },
+  ])(
+    "should not write an event when the flag is $initialValue and the requested value is $requestedValue",
+    async ({ initialValue, requestedValue }) => {
+      const attribute = getMockCertifiedIpaAttribute(initialValue);
+      await addOneAttribute(attribute);
 
-    await attributeRegistryService.internalEnableAttributeSubunitPropagation(
-      attribute.id,
-      getMockContextInternal({})
-    );
+      await attributeRegistryService.internalUpdateAttributeSubunitPropagationFlag(
+        attribute.id,
+        requestedValue,
+        getMockContextInternal({})
+      );
 
-    const event = await readLastAttributeEvent(attribute.id);
-    expect(event.version).toBe("0");
-  });
+      const event = await readLastAttributeEvent(attribute.id);
+      expect(event.version).toBe("0");
+    }
+  );
 
   it("should throw attributeNotFound if the attribute does not exist", async () => {
     const unknownId = generateId<Attribute["id"]>();
 
     await expect(
-      attributeRegistryService.internalEnableAttributeSubunitPropagation(
+      attributeRegistryService.internalUpdateAttributeSubunitPropagationFlag(
         unknownId,
+        true,
         getMockContextInternal({})
       )
     ).rejects.toThrowError(attributeNotFound(unknownId));

@@ -8,27 +8,54 @@ import { describe, it, expect, vi } from "vitest";
 import { attributeNotFound } from "../../src/model/domain/errors.js";
 import { api, attributeRegistryService } from "../vitest.api.setup.js";
 
-describe("API POST /internal/certifiedAttributes/{attributeId}/subunitPropagation/enable", () => {
+describe("API POST /internal/certifiedAttributes/{attributeId}/subunitPropagation/update", () => {
   const attributeId = generateId();
 
-  const makeRequest = async (token: string, id: string = attributeId) =>
+  const makeRequest = async (
+    token: string,
+    body: object = { subunitPropagationEnabled: true },
+    id: string = attributeId
+  ) =>
     request(api)
-      .post(`/internal/certifiedAttributes/${id}/subunitPropagation/enable`)
+      .post(`/internal/certifiedAttributes/${id}/subunitPropagation/update`)
       .set("Authorization", `Bearer ${token}`)
-      .set("X-Correlation-Id", generateId());
+      .set("X-Correlation-Id", generateId())
+      .send(body);
 
-  it("Should return 204 for user with role Internal", async () => {
-    attributeRegistryService.internalEnableAttributeSubunitPropagation = vi
-      .fn()
-      .mockResolvedValue(undefined);
+  it.each([true, false])(
+    "Should update the flag to %s for user with role Internal",
+    async (value) => {
+      attributeRegistryService.internalUpdateAttributeSubunitPropagationFlag =
+        vi.fn().mockResolvedValue(undefined);
 
-    const res = await makeRequest(generateToken(authRole.INTERNAL_ROLE));
+      const res = await makeRequest(generateToken(authRole.INTERNAL_ROLE), {
+        subunitPropagationEnabled: value,
+      });
 
-    expect(res.status).toBe(204);
-    expect(
-      attributeRegistryService.internalEnableAttributeSubunitPropagation
-    ).toHaveBeenCalledWith(attributeId, expect.anything());
-  });
+      expect(res.status).toBe(204);
+      expect(
+        attributeRegistryService.internalUpdateAttributeSubunitPropagationFlag
+      ).toHaveBeenCalledWith(attributeId, value, expect.anything());
+    }
+  );
+
+  it.each([{}, { subunitPropagationEnabled: "false" }])(
+    "Should return 400 for invalid body %j",
+    async (body) => {
+      attributeRegistryService.internalUpdateAttributeSubunitPropagationFlag =
+        vi.fn();
+
+      const res = await makeRequest(
+        generateToken(authRole.INTERNAL_ROLE),
+        body
+      );
+
+      expect(res.status).toBe(400);
+      expect(
+        attributeRegistryService.internalUpdateAttributeSubunitPropagationFlag
+      ).not.toHaveBeenCalled();
+    }
+  );
 
   it.each(
     Object.values(authRole).filter((role) => role !== authRole.INTERNAL_ROLE)
@@ -38,7 +65,7 @@ describe("API POST /internal/certifiedAttributes/{attributeId}/subunitPropagatio
   });
 
   it("Should return 404 if the attribute does not exist", async () => {
-    attributeRegistryService.internalEnableAttributeSubunitPropagation = vi
+    attributeRegistryService.internalUpdateAttributeSubunitPropagationFlag = vi
       .fn()
       .mockRejectedValue(attributeNotFound(attributeId));
 

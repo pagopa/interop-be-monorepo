@@ -487,12 +487,13 @@ export function attributeRegistryServiceBuilder(
       return newInternalCertifiedDiscreteAttribute;
     },
 
-    async internalEnableAttributeSubunitPropagation(
+    async internalUpdateAttributeSubunitPropagationFlag(
       attributeId: AttributeId,
+      subunitPropagationEnabled: boolean,
       { correlationId, logger }: WithLogger<AppContext<InternalAuthData>>
     ): Promise<void> {
       logger.info(
-        `Enabling subunit propagation of attribute ${attributeId} - Internal Request`
+        `Updating subunit propagation flag of attribute ${attributeId} to ${subunitPropagationEnabled} - Internal Request`
       );
 
       const attribute = await readModelService.getAttributeById(attributeId);
@@ -500,10 +501,13 @@ export function attributeRegistryServiceBuilder(
         throw attributeNotFound(attributeId);
       }
 
-      if (attribute.data.subunitPropagationEnabled !== true) {
+      if (
+        (attribute.data.subunitPropagationEnabled ?? false) !==
+        subunitPropagationEnabled
+      ) {
         await repository.createEvent(
           toCreateEventAttributeSubunitPropagationUpdated(
-            { ...attribute.data, subunitPropagationEnabled: true },
+            { ...attribute.data, subunitPropagationEnabled },
             attribute.metadata.version,
             correlationId
           )
