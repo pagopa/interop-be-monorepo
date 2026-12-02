@@ -276,6 +276,50 @@ describe("bounded candidate spans", () => {
     }
   );
 
+  it.each([
+    '"qa"@example.com',
+    '"a@b"@example.com',
+    "!@example.com",
+    "?@example.com",
+    "'@example.com",
+    "!?qa@example.com",
+  ])(
+    "preserves email syntax and original spans through edge cleanup: %s",
+    (address) => {
+      for (const [left, right] of [
+        ["", ""],
+        ["(", "),"],
+        ["<", ">."],
+        ['"', '"'],
+      ]) {
+        const source = `😀 Scrivi ${left}${address}${right} grazie`;
+        const start = source.indexOf(address);
+        expect(Array.from(extractEmailCandidates(source))).toEqual([
+          { text: address, start, end: start + address.length },
+        ]);
+        expect(source.slice(start, start + address.length)).toBe(address);
+      }
+    }
+  );
+
+  it("preserves email after a long run of surrounding punctuation", () => {
+    const source = `${"(".repeat(20000)}!@example.com),`;
+    expect(Array.from(extractEmailCandidates(source))).toEqual([
+      {
+        text: "!@example.com",
+        start: 20000,
+        end: 20000 + "!@example.com".length,
+      },
+    ]);
+  });
+
+  it("keeps repeated at-signs in one candidate without recovering a suffix", () => {
+    const source = "qa@@example.com";
+    expect(Array.from(extractEmailCandidates(source))).toEqual([
+      { text: source, start: 0, end: source.length },
+    ]);
+  });
+
   it("preserves the previous full-segmentation boundaries and UTF-16 offsets", () => {
     const segmenter = new Intl.Segmenter("it", { granularity: "word" });
     const edges = [
