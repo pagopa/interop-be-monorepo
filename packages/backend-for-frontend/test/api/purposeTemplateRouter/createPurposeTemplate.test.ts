@@ -67,4 +67,17 @@ describe("API POST /purposeTemplates", () => {
     );
     expect(res.status).toBe(400);
   });
+
+  it("Should return 400 for blank purposeFreeOfChargeReason when purposeIsFreeOfCharge is true", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const res = await makeRequest(token, {
+      ...mockPurposeTemplate,
+      purposeIsFreeOfCharge: true,
+      purposeFreeOfChargeReason: "   ",
+    });
+    expect(res.status).toBe(400);
+    expect(
+      clients.purposeTemplateProcessClient.createPurposeTemplate
+    ).not.toHaveBeenCalled();
+  });
 });
