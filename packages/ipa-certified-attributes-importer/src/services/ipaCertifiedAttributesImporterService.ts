@@ -219,10 +219,15 @@ function getEntityCodesWithOnboardedSubUnits(
 }
 
 /**
- * Enables the subunit propagation of the main entity attributes
- * that have eligible subunits, then waits for the read model to confirm it.
- * Attributes that cannot be enabled or confirmed are returned as suspended, so that
- * their assignments are neither added nor revoked in the current run.
+ * Enables subunit propagation on the IPA attributes of main entities with
+ * onboarded, non-SCEC AOO/UO, provided any referenced AOO exists in IPA.
+ * Does not assign or revoke attributes.
+ *
+ * Returns:
+ * - Attributes read from the read model, used to calculate the expected assignments.
+ * - IDs of attributes whose update failed or was not confirmed after polling,
+ *   excluded from assignments and revocations in the current run.
+ * - Failure count, used to mark the job as failed.
  */
 export async function enableSubunitPropagationOnMainEntityAttributes(
   registryData: RegistryData,
@@ -325,7 +330,7 @@ export async function enableSubunitPropagationOnMainEntityAttributes(
 
   for (const attribute of attributesWithPropagationNotConfirmed) {
     loggerInstance.error(
-      `Subunit propagation of attribute ${attribute.origin}/${attribute.code} not confirmed by the read model. Suspending it for this run`
+      `Subunit propagation enablement for attribute ${attribute.origin}/${attribute.code} was not reflected in the read model after polling. Skipping assignments and revocations for this attribute in the current run`
     );
     attributeIdsExcludedFromAssignmentAndRevocation.add(attribute.id);
   }
