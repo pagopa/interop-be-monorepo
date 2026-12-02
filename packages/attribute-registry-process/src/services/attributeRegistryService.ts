@@ -34,7 +34,10 @@ import {
   tenantNotFound,
   attributeDuplicateByCodeOriginOrName,
 } from "../model/domain/errors.js";
-import { toCreateEventAttributeAdded } from "../model/domain/toEvent.js";
+import {
+  toCreateEventAttributeAdded,
+  toCreateEventAttributeSubunitPropagationUpdated,
+} from "../model/domain/toEvent.js";
 import { ReadModelServiceSQL } from "./readModelServiceSQL.js";
 
 const retrieveTenant = async (
@@ -482,6 +485,30 @@ export function attributeRegistryServiceBuilder(
       await repository.createEvent(event);
 
       return newInternalCertifiedDiscreteAttribute;
+    },
+
+    async internalEnableAttributeSubunitPropagation(
+      attributeId: AttributeId,
+      { correlationId, logger }: WithLogger<AppContext<InternalAuthData>>
+    ): Promise<void> {
+      logger.info(
+        `Enabling subunit propagation of attribute ${attributeId} - Internal Request`
+      );
+
+      const attribute = await readModelService.getAttributeById(attributeId);
+      if (!attribute) {
+        throw attributeNotFound(attributeId);
+      }
+
+      if (attribute.data.subunitPropagationEnabled !== true) {
+        await repository.createEvent(
+          toCreateEventAttributeSubunitPropagationUpdated(
+            { ...attribute.data, subunitPropagationEnabled: true },
+            attribute.metadata.version,
+            correlationId
+          )
+        );
+      }
     },
   };
 }
