@@ -55,6 +55,7 @@ export const DigestNotificationType = z.enum([
   "agreementToConsumer",
   "purposeToProducer",
   "purposeToConsumer",
+  "riskAnalysisToReviewer",
   "delegation",
   "attribute",
   "notificationSettings",

@@ -31,6 +31,7 @@ import {
   Tenant,
   agreementState,
   descriptorState,
+  eserviceMode,
   generateId,
   purposeVersionState,
   tenantKind,
@@ -52,6 +53,7 @@ import {
   duplicatedPurposeTitle,
   tenantIsNotTheConsumer,
   invalidFreeOfChargeReason,
+  eServiceModeNotAllowed,
 } from "../../src/model/domain/errors.js";
 import {
   addOneAgreement,
@@ -98,6 +100,22 @@ describe("createPurpose", () => {
     agreementEservice1.consumerId,
     buildRiskAnalysisFormSeed(mockValidRiskAnalysisForm)
   );
+
+  it("should reject creating a purpose for a RECEIVE e-service", async () => {
+    await addOneTenant(tenant);
+    await addOneAgreement(agreementEservice1);
+    await addOneEService({ ...eService1, mode: eserviceMode.receive });
+
+    await expect(
+      purposeService.createPurpose(
+        purposeSeed,
+        getMockContext({ authData: getMockAuthData(tenant.id) })
+      )
+    ).rejects.toThrowError(
+      eServiceModeNotAllowed(eService1.id, eserviceMode.deliver)
+    );
+  });
+
   it("should write on event-store for the creation of a purpose", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date());
