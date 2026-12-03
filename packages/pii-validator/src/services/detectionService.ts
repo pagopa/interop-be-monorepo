@@ -1,12 +1,18 @@
 import { DetectionRequest, DetectionResponse } from "../model/contracts.js";
-import { detectionNotImplemented } from "../model/errors.js";
+import { detectCategories } from "./recognizers.js";
 
-export interface DetectionService {
-  detect(request: DetectionRequest): Promise<DetectionResponse>;
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+export function detectionServiceBuilder() {
+  return {
+    async detect(request: DetectionRequest): Promise<DetectionResponse> {
+      return {
+        results: request.fields.map(({ fieldId, text }) => ({
+          fieldId,
+          detectedCategories: text === "" ? [] : detectCategories(text),
+        })),
+      };
+    },
+  };
 }
 
-export const detectionService: DetectionService = {
-  async detect(_request): Promise<DetectionResponse> {
-    throw detectionNotImplemented();
-  },
-};
+export type DetectionService = ReturnType<typeof detectionServiceBuilder>;
