@@ -1483,124 +1483,6 @@
                                   </td>
                                 </tr>
                                 {{/if}}
-                                <!-- Attributi -->
-                                {{#if hasAttributesContent}}
-                                {{#if showAttributes}} 
-                                <tr>
-                                  <td
-                                    align="left"
-                                    class="mobile-padding content-wrapper"
-                                  >
-                                  <table
-                                    class="section-header-table" role="presentation"
-                                    width="100%"
-                                    cellpadding="0"
-                                    cellspacing="0"
-                                    border="0"
-                                  >
-                                    <tr>
-                                      <td valign="middle">
-                                        <h2 class="h2-title">
-                                          Attributi
-                                        </h2>
-                                      </td>
-                                      {{#if viewAllAttributesLink}}
-                                      <td valign="middle" align="right" style="white-space: nowrap;">
-                                        <a
-                                          href="{{viewAllAttributesLink}}"
-                                          class="link-primary" style="color: #0073e6;"
-                                          aria-label="Visualizza tutti gli attributi"
-                                          >Visualizza tutte</a
-                                        >
-                                      </td>
-                                      {{/if}}
-                                    </tr>
-                                  </table>
-                                  <!-- Assigned Attributes -->
-                                  {{#if receivedAttributes.totalCount}}
-                                    <p class="body-text-no-margin">
-                                      <strong>
-                                        {{#if receivedAttributesSingular}}
-                                        Ti è stato assegnato un nuovo attributo:
-                                        {{else}}
-                                        Ti sono stati assegnati {{ 
-                                        receivedAttributes.totalCount }} nuovi
-                                        attributi{{#if receivedAttributesExceededItemsCount }}, tra cui:{{else}}:{{/if}}
-                                        {{/if}}
-                                      </strong>
-                                    </p>
-                                    <div class="section-cell">
-                                      <ul class="list-items">
-                                        {{#each receivedAttributes.items}}
-                                        <ul class="list-item">
-                                          <a
-                                            href="{{ link }}"
-                                            class="link-primary" style="color: #0073e6;"
-                                            >{{ name }}</a
-                                          >
-                                          <span class="list-item-secondary">
-                                            {{attributeKindLabel}} assegnato da {{
-                                            producerName }}</span
-                                          >
-                                        </ul>
-                                        {{/each}}
-                                        {{#if receivedAttributesExceededItemsCount }}
-                                        <ul class="list-item">
-                                          E altre
-                                          <strong>{{ receivedAttributesExceededItemsCount }}</strong>.
-                                        </ul>
-                                        {{/if}}
-                                      </ul>
-                                    </div>
-                                  {{/if}}
-                                  <!-- Revoked Attributes -->
-                                  {{#if revokedAttributes.totalCount}}
-                                    <p class="body-text-no-margin">
-                                      <strong>
-                                        {{#if revokedAttributesSingular}}
-                                        Ti è stato revocato un attributo:
-                                        {{else}}
-                                        Ti sono stati revocati {{ 
-                                        revokedAttributes.totalCount }} attributi{{#if revokedAttributesExceededItemsCount }}, tra cui:{{else}}:{{/if}}
-                                        {{/if}}
-                                      </strong>
-                                    </p>
-                                    <div class="section-cell">
-                                      <ul class="list-items">
-                                        {{#each revokedAttributes.items}}
-                                        <ul class="list-item">
-                                          <a
-                                            href="{{ link }}"
-                                            class="link-primary" style="color: #0073e6;"
-                                            >{{ name }}</a
-                                          >
-                                          <span class="list-item-secondary">
-                                            revocati da {{
-                                            producerName }}</span
-                                          >
-                                        </ul>
-                                        {{/each}}
-                                        {{#if revokedAttributesExceededItemsCount }}
-                                        <ul class="list-item">
-                                          E altre
-                                          <strong>{{ revokedAttributesExceededItemsCount }}</strong>.
-                                        </ul>
-                                        {{/if}}
-                                      </ul>
-                                      <!-- Red Alert -->
-                                      <div class="alert-error" role="note">
-                                        <p class="alert-text">
-                                          La revoca di un attributo interrompe l'accesso
-                                          agli e-service con cui stai scambiando dati e che
-                                          hanno quell'attributo come requisito di accesso.
-                                        </p>
-                                      </div>
-                                    </div>
-                                  {{/if}}
-                                  </td>
-                                </tr>
-                                {{/if}}
-                                  {{/if}}
                                 {{#if hasArchivingProducerContent}}
                                 <tr>
                                   <td align="left" class="mobile-padding content-wrapper">
@@ -1626,10 +1508,11 @@
                                         </tr>
                                       </table>
 
-                                      <!-- Stat cards -->
+                                      <!-- Stat cards (cards with a zero count are hidden) -->
                                       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 16px; margin-bottom: 16px;">
                                         <tr>
-                                          <td width="33%" valign="top" style="padding-right: 8px;">
+                                          {{#if archivingImminentEservices.totalCount}}
+                                          <td width="{{ archivingProducerCardWidth }}" valign="top" style="padding: 0 4px;">
                                             <div class="stat-card-highlight">
                                               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                                                 <tr>
@@ -1643,7 +1526,9 @@
                                               </table>
                                             </div>
                                           </td>
-                                          <td width="33%" valign="top" style="padding: 0 4px;">
+                                          {{/if}}
+                                          {{#if archivingEserviceScopeCount}}
+                                          <td width="{{ archivingProducerCardWidth }}" valign="top" style="padding: 0 4px;">
                                             <div class="stat-card">
                                               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                                                 <tr>
@@ -1657,7 +1542,9 @@
                                               </table>
                                             </div>
                                           </td>
-                                          <td width="33%" valign="top" style="padding-left: 8px;">
+                                          {{/if}}
+                                          {{#if archivingDescriptorScopeCount}}
+                                          <td width="{{ archivingProducerCardWidth }}" valign="top" style="padding: 0 4px;">
                                             <div class="stat-card">
                                               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                                                 <tr>
@@ -1671,6 +1558,7 @@
                                               </table>
                                             </div>
                                           </td>
+                                          {{/if}}
                                         </tr>
                                       </table>
 
@@ -2164,6 +2052,124 @@
                                 </tr>
                                 {{/if}}
                                 {{/if}}
+                                <!-- Attributi -->
+                                {{#if hasAttributesContent}}
+                                {{#if showAttributes}} 
+                                <tr>
+                                  <td
+                                    align="left"
+                                    class="mobile-padding content-wrapper"
+                                  >
+                                  <table
+                                    class="section-header-table" role="presentation"
+                                    width="100%"
+                                    cellpadding="0"
+                                    cellspacing="0"
+                                    border="0"
+                                  >
+                                    <tr>
+                                      <td valign="middle">
+                                        <h2 class="h2-title">
+                                          Attributi
+                                        </h2>
+                                      </td>
+                                      {{#if viewAllAttributesLink}}
+                                      <td valign="middle" align="right" style="white-space: nowrap;">
+                                        <a
+                                          href="{{viewAllAttributesLink}}"
+                                          class="link-primary" style="color: #0073e6;"
+                                          aria-label="Visualizza tutti gli attributi"
+                                          >Visualizza tutte</a
+                                        >
+                                      </td>
+                                      {{/if}}
+                                    </tr>
+                                  </table>
+                                  <!-- Assigned Attributes -->
+                                  {{#if receivedAttributes.totalCount}}
+                                    <p class="body-text-no-margin">
+                                      <strong>
+                                        {{#if receivedAttributesSingular}}
+                                        Ti è stato assegnato un nuovo attributo:
+                                        {{else}}
+                                        Ti sono stati assegnati {{ 
+                                        receivedAttributes.totalCount }} nuovi
+                                        attributi{{#if receivedAttributesExceededItemsCount }}, tra cui:{{else}}:{{/if}}
+                                        {{/if}}
+                                      </strong>
+                                    </p>
+                                    <div class="section-cell">
+                                      <ul class="list-items">
+                                        {{#each receivedAttributes.items}}
+                                        <ul class="list-item">
+                                          <a
+                                            href="{{ link }}"
+                                            class="link-primary" style="color: #0073e6;"
+                                            >{{ name }}</a
+                                          >
+                                          <span class="list-item-secondary">
+                                            {{attributeKindLabel}} assegnato da {{
+                                            producerName }}</span
+                                          >
+                                        </ul>
+                                        {{/each}}
+                                        {{#if receivedAttributesExceededItemsCount }}
+                                        <ul class="list-item">
+                                          E altre
+                                          <strong>{{ receivedAttributesExceededItemsCount }}</strong>.
+                                        </ul>
+                                        {{/if}}
+                                      </ul>
+                                    </div>
+                                  {{/if}}
+                                  <!-- Revoked Attributes -->
+                                  {{#if revokedAttributes.totalCount}}
+                                    <p class="body-text-no-margin">
+                                      <strong>
+                                        {{#if revokedAttributesSingular}}
+                                        Ti è stato revocato un attributo:
+                                        {{else}}
+                                        Ti sono stati revocati {{ 
+                                        revokedAttributes.totalCount }} attributi{{#if revokedAttributesExceededItemsCount }}, tra cui:{{else}}:{{/if}}
+                                        {{/if}}
+                                      </strong>
+                                    </p>
+                                    <div class="section-cell">
+                                      <ul class="list-items">
+                                        {{#each revokedAttributes.items}}
+                                        <ul class="list-item">
+                                          <a
+                                            href="{{ link }}"
+                                            class="link-primary" style="color: #0073e6;"
+                                            >{{ name }}</a
+                                          >
+                                          <span class="list-item-secondary">
+                                            revocati da {{
+                                            producerName }}</span
+                                          >
+                                        </ul>
+                                        {{/each}}
+                                        {{#if revokedAttributesExceededItemsCount }}
+                                        <ul class="list-item">
+                                          E altre
+                                          <strong>{{ revokedAttributesExceededItemsCount }}</strong>.
+                                        </ul>
+                                        {{/if}}
+                                      </ul>
+                                      <!-- Red Alert -->
+                                      <div class="alert-error" role="note">
+                                        <p class="alert-text">
+                                          La revoca di un attributo interrompe l'accesso
+                                          agli e-service con cui stai scambiando dati e che
+                                          hanno quell'attributo come requisito di accesso.
+                                        </p>
+                                      </div>
+                                    </div>
+                                  {{/if}}
+                                  </td>
+                                </tr>
+                                {{/if}}
+                                {{/if}}
                                 <tr>
                                   <td
                                     align="left"
@@ -2186,8 +2192,10 @@
                                       "
                                     >
                                       <p style="margin-top: 0px">
-                                        Questa comunicazione riguarda l'ente {{tenantName}}. Per visualizzare i dettagli accedi al portale con le tue credenziali.<br />Il
-                                        team di PDND Interoperabilità
+                                        Questa comunicazione riguarda l'ente <strong>{{tenantName}}</strong>. Per visualizzare i dettagli accedi al portale con le tue credenziali.
+                                      </p>
+                                      <p>
+                                        Il team di PDND Interoperabilità
                                       </p>
                                     </div>
                                   </td>
