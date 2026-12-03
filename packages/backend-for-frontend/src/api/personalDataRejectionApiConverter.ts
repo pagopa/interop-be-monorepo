@@ -1,6 +1,12 @@
 import { isAxiosError } from "axios";
 import { catalogApi, piiValidatorApi } from "pagopa-interop-api-clients";
-import { emptyErrorMapper, genericError } from "pagopa-interop-models";
+import { catalogErrorCodes } from "pagopa-interop-commons";
+import {
+  emptyErrorMapper,
+  genericError,
+  serviceErrorCode,
+  serviceName,
+} from "pagopa-interop-models";
 import { z } from "zod";
 
 import {
@@ -9,6 +15,8 @@ import {
 } from "../model/applyError.js";
 import { makeApiProblem } from "../model/errors.js";
 import { UserFacingProblem } from "../model/types.js";
+
+const personalDataRejectedCode = `${serviceErrorCode[serviceName.CATALOG_PROCESS]}-${catalogErrorCodes.personalDataRejected}`;
 
 // Only category labels live here; the endpoint's message templates are in the CSV.
 const categoryLabels = {
@@ -51,7 +59,7 @@ function formatCategories(
 
 // Strip unrelated upstream properties instead of carrying arbitrary error data.
 const rejectionItem = catalogApi.ProblemError.strip().extend({
-  code: z.literal("001-0079"),
+  code: z.literal(personalDataRejectedCode),
   detectedCategories: z.array(z.string().min(1)).nonempty().optional(),
 });
 const rejectionProblem = catalogApi.Problem.strip().extend({
@@ -91,7 +99,7 @@ export async function toPersonalDataRejectionProblem(
     const codes = data.errors.map((item: unknown) =>
       isRecord(item) ? item.code : undefined
     );
-    if (!codes.includes("001-0079")) {
+    if (!codes.includes(personalDataRejectedCode)) {
       return undefined;
     }
     // Explicit projection avoids reading/logging unrelated upstream properties.
