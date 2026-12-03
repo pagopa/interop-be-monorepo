@@ -31,7 +31,7 @@ describe("updateProducerKeychain", () => {
   const seed = {
     name: "Updated producer keychain name",
     description: "Updated producer keychain description",
-  } satisfies m2mGatewayApiV3.ProducerKeychainUpdateSeed;
+  } satisfies m2mGatewayApiV3.PatchUpdateProducerKeychainSeed;
   const updatedProducerKeychain = { ...originalProducerKeychain, ...seed };
   const finalResponse = getMockWithMetadata(updatedProducerKeychain, 4);
   const mockUpdateProducerKeychain = vi.fn().mockResolvedValue(finalResponse);

@@ -298,7 +298,7 @@ paths:
       tags:
         - purpose
       operationId: createPurpose
-      description: Creates the Purpose
+      description: Creates a purpose for an e-service in DELIVER mode
       responses:
         "201":
           description: Purpose created

@@ -22,7 +22,7 @@ import { describe, expect, it } from "vitest";
 import { reviewerRiskAnalysesToDigest } from "../src/model/digestDataConverter.js";
 import {
   buildEserviceLink,
-  buildPurposeLink,
+  buildReviewerRiskAnalysisLink,
 } from "../src/services/deeplinkBuilder.js";
 import {
   addOneEService,
@@ -382,13 +382,18 @@ describe("reviewerRiskAnalysesToDigest", () => {
       reviewerRiskAnalysesToDigest(
         [item],
         "selfcare-id",
+        "approval",
         new Map([[eserviceId, descriptorId]])
       )
     ).toEqual({
       items: [
         {
           purposeTitle: "Finalità",
-          purposeLink: buildPurposeLink(item.purposeId, false, "selfcare-id"),
+          purposeLink: buildReviewerRiskAnalysisLink(
+            item.purposeId,
+            "approval",
+            "selfcare-id"
+          ),
           eserviceName: "E-service",
           eserviceLink: buildEserviceLink(
             eserviceId,
@@ -402,7 +407,11 @@ describe("reviewerRiskAnalysesToDigest", () => {
   });
 
   it("should leave the e-service without link when the descriptor is unknown", () => {
-    const digest = reviewerRiskAnalysesToDigest([item], "selfcare-id");
+    const digest = reviewerRiskAnalysesToDigest(
+      [item],
+      "selfcare-id",
+      "infoCompile"
+    );
 
     expect(digest.items[0].eserviceLink).toBeUndefined();
   });

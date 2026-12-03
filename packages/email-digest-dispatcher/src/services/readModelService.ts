@@ -1921,6 +1921,11 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
             )
           )
         )
+        .orderBy(
+          desc(
+            sql`COALESCE(${tenantCertifiedAttributeInReadmodelTenant.assignmentTimestamp}, ${tenantCertifiedDiscreteAttributeInReadmodelTenant.assignmentTimestamp})`
+          )
+        )
         .limit(SECTION_LIST_LIMIT);
 
       logger.info(
@@ -2018,6 +2023,11 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
             isNotNull(
               tenantCertifiedDiscreteAttributeInReadmodelTenant.attributeId
             )
+          )
+        )
+        .orderBy(
+          desc(
+            sql`COALESCE(${tenantCertifiedAttributeInReadmodelTenant.revocationTimestamp}, ${tenantCertifiedDiscreteAttributeInReadmodelTenant.revocationTimestamp})`
           )
         )
         .limit(SECTION_LIST_LIMIT);
