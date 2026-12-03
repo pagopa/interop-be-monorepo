@@ -13,9 +13,18 @@ import {
   InternalError,
 } from "pagopa-interop-models";
 import request from "supertest";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { createApp } from "../../src/app.js";
+import { config } from "../../src/config/config.js";
 import {
   addOneEService,
   catalogService,
@@ -48,6 +57,52 @@ afterAll(() => {
 const api = await createApp(catalogService);
 
 describe("PII rejection through real Catalog HTTP, service and event store", () => {
+  const originalFlag = config.featureFlagPersonalDataPrevention;
+  beforeEach(() => {
+    config.featureFlagPersonalDataPrevention = true;
+  });
+  afterEach(() => {
+    config.featureFlagPersonalDataPrevention = originalFlag;
+  });
+
+  it("persists an HTTP update when OFF without prevention, token or transport", async () => {
+    config.featureFlagPersonalDataPrevention = false;
+    const eservice = {
+      ...getMockEService(),
+      descriptors: [getMockDescriptor(descriptorState.published)],
+    };
+    await addOneEService(eservice);
+    detectionTransport.mockResolvedValueOnce({
+      results: [
+        { fieldId: "description", detectedCategories: ["EMAIL_ADDRESS"] },
+      ],
+    });
+    logs.forEach((log) => log.mockClear());
+    const res = await request(api)
+      .post(`/eservices/${eservice.id}/description/update`)
+      .set(
+        "Authorization",
+        `Bearer ${signPayload({ ...createUserPayload(authRole.ADMIN_ROLE), organizationId: eservice.producerId })}`
+      )
+      .set("X-Correlation-Id", generateId())
+      .send({ description: "OFF HTTP description" });
+    expect(res.status).toBe(200);
+    expect(catalogApi.EService.parse(res.body).description).toBe(
+      "OFF HTTP description"
+    );
+    expect(await countEserviceEvents(eservice.id)).toBe(2);
+    expect(await readLastEserviceEvent(eservice.id)).toMatchObject({
+      version: "1",
+      type: "EServiceDescriptionUpdated",
+    });
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(tokenGet).not.toHaveBeenCalled();
+    expect(detectionTransport).not.toHaveBeenCalled();
+    expect(JSON.stringify(logs.flatMap((log) => log.mock.calls))).not.toContain(
+      "Personal data prevention unavailable; proceeding with the operation"
+    );
+  });
+
   it.each(["token", "transport"])(
     "continues after %s failure without exposing private diagnostics",
     async (source) => {

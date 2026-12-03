@@ -29,8 +29,9 @@ import {
   EServiceTemplateId,
   unsafeBrandId,
 } from "pagopa-interop-models";
-import { expect, describe, it, vi, afterEach } from "vitest";
+import { expect, describe, it, vi, afterEach, beforeEach } from "vitest";
 
+import { config } from "../../src/config/config.js";
 import {
   eserviceWithoutValidDescriptors,
   eServiceNotFound,
@@ -49,6 +50,92 @@ import {
 } from "../integrationUtils.js";
 
 describe("update eService description", () => {
+  const originalFlag = config.featureFlagPersonalDataPrevention;
+  beforeEach(() => {
+    config.featureFlagPersonalDataPrevention = true;
+  });
+  afterEach(() => {
+    config.featureFlagPersonalDataPrevention = originalFlag;
+  });
+
+  it.each(["detected", "token-failure"])(
+    "bypasses prevention when OFF despite %s and persists one update",
+    async (outcome) => {
+      config.featureFlagPersonalDataPrevention = false;
+      const eservice = {
+        ...getMockEService(),
+        descriptors: [getMockDescriptor(descriptorState.published)],
+      };
+      await addOneEService(eservice);
+      detectionTransport.mockResolvedValueOnce({
+        results: [
+          { fieldId: "description", detectedCategories: ["EMAIL_ADDRESS"] },
+        ],
+      });
+      if (outcome === "token-failure") {
+        tokenGet.mockRejectedValueOnce(new Error("synthetic token failure"));
+      }
+      const ctx = getMockContext({
+        authData: getMockAuthData(eservice.producerId),
+      });
+      const warning = vi.spyOn(ctx.logger, "warn");
+      try {
+        await expect(
+          catalogService.updateEServiceDescription(
+            eservice.id,
+            "OFF description",
+            ctx
+          )
+        ).resolves.toMatchObject({
+          data: { description: "OFF description" },
+          metadata: { version: 1 },
+        });
+        expect(await countEserviceEvents(eservice.id)).toBe(2);
+        const event = await readLastEserviceEvent(eservice.id);
+        expect(event).toMatchObject({
+          version: "1",
+          type: "EServiceDescriptionUpdated",
+        });
+        expect(
+          decodeProtobufPayload({
+            messageType: EServiceDescriptionUpdatedV2,
+            payload: event.data,
+          })
+        ).toMatchObject({ eservice: { description: "OFF description" } });
+        expect(prevention.assertAllowed).not.toHaveBeenCalled();
+        expect(tokenGet).not.toHaveBeenCalled();
+        expect(detectionTransport).not.toHaveBeenCalled();
+        expect(warning).not.toHaveBeenCalled();
+      } finally {
+        warning.mockRestore();
+      }
+    }
+  );
+
+  it("preserves producer authorization when OFF without appending or prevention", async () => {
+    config.featureFlagPersonalDataPrevention = false;
+    const eservice = {
+      ...getMockEService(),
+      descriptors: [getMockDescriptor(descriptorState.published)],
+    };
+    await addOneEService(eservice);
+    await expect(
+      catalogService.updateEServiceDescription(
+        eservice.id,
+        "OFF description",
+        getMockContext({ authData: getMockAuthData() })
+      )
+    ).rejects.toThrowError(operationForbidden);
+    expect(await countEserviceEvents(eservice.id)).toBe(1);
+    expect(await readLastEserviceEvent(eservice.id)).toMatchObject({
+      version: "0",
+      type: "EServiceAdded",
+    });
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(tokenGet).not.toHaveBeenCalled();
+    expect(detectionTransport).not.toHaveBeenCalled();
+  });
+
   it("propagates an error outside the capability rejection contract without appending", async () => {
     const eservice = {
       ...getMockEService(),

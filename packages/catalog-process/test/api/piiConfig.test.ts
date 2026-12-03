@@ -1,4 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+beforeEach(() => {
+  vi.stubEnv("FEATURE_FLAG_PERSONAL_DATA_PREVENTION", "false");
+});
 
 const tokenEnv = {
   INTERNAL_JWT_KID: "test-kid",

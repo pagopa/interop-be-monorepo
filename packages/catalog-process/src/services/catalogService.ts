@@ -3435,19 +3435,21 @@ export function catalogServiceBuilder(
 
       assertUpdatedDescriptionDiffersFromCurrent(description, eservice.data);
 
-      try {
-        await personalDataPrevention.assertAllowed(
-          { fields: [{ fieldId: "description", text: description }] },
-          { correlationId, logger }
-        );
-      } catch (error) {
-        if (
-          error instanceof InternalError &&
-          error.code === "PERSONAL_DATA_REJECTED"
-        ) {
-          throw personalDataRejected(readPersonalDataRejection(error));
+      if (isFeatureFlagEnabled(config, "featureFlagPersonalDataPrevention")) {
+        try {
+          await personalDataPrevention.assertAllowed(
+            { fields: [{ fieldId: "description", text: description }] },
+            { correlationId, logger }
+          );
+        } catch (error) {
+          if (
+            error instanceof InternalError &&
+            error.code === "PERSONAL_DATA_REJECTED"
+          ) {
+            throw personalDataRejected(readPersonalDataRejection(error));
+          }
+          throw error;
         }
-        throw error;
       }
 
       const event = await repository.createEvent(

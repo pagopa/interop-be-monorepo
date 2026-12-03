@@ -19,7 +19,14 @@ it.each([
   "invalid-response",
   "connection-reset",
   "token-failure",
+  "disabled",
+  "default-disabled",
 ])("bootstrap preserves prevention policy with %s", async (outcome) => {
+  const disabled = outcome === "disabled" || outcome === "default-disabled";
+  vi.stubEnv(
+    "FEATURE_FLAG_PERSONAL_DATA_PREVENTION",
+    outcome === "default-disabled" ? undefined : disabled ? "false" : "true"
+  );
   const received: Array<{
     url: string | undefined;
     body: string;
@@ -56,7 +63,7 @@ it.each([
                 {
                   fieldId: "description",
                   detectedCategories:
-                    outcome === "detected" ? ["EMAIL_ADDRESS"] : [],
+                    outcome === "detected" || disabled ? ["EMAIL_ADDRESS"] : [],
                 },
               ],
             }
@@ -157,8 +164,20 @@ it.each([
           metadata: { version: 1 },
         });
         expect(createEvent).toHaveBeenCalledOnce();
+        expect(createEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            event: expect.objectContaining({
+              type: "EServiceDescriptionUpdated",
+              data: expect.objectContaining({
+                eservice: expect.objectContaining({
+                  description: "Original description",
+                }),
+              }),
+            }),
+          })
+        );
       }
-      if (outcome === "clean" || outcome === "detected") {
+      if (disabled || outcome === "clean" || outcome === "detected") {
         expect(ctx.logger.warn).not.toHaveBeenCalled();
       } else {
         expect(ctx.logger.warn).toHaveBeenCalledExactlyOnceWith(
@@ -172,9 +191,10 @@ it.each([
     } finally {
       logs.forEach((log) => log.mockRestore());
     }
-    expect(sign).toHaveBeenCalledOnce();
+    if (disabled) expect(sign).not.toHaveBeenCalled();
+    else expect(sign).toHaveBeenCalledOnce();
     expect(received).toEqual(
-      outcome === "token-failure"
+      disabled || outcome === "token-failure"
         ? []
         : [
             {
