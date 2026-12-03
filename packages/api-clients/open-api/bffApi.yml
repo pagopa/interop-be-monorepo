@@ -3977,7 +3977,9 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/EServiceDescriptionBadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   /eservices/{eServiceId}/delegationFlags/update:
     post:
       security:
@@ -14285,6 +14287,32 @@ components:
           $ref: "#/components/headers/RateLimitIntervalHeader"
     BadRequest:
       description: Bad Request
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      headers:
+        "X-Rate-Limit-Limit":
+          $ref: "#/components/headers/RateLimitLimitHeader"
+        "X-Rate-Limit-Remaining":
+          $ref: "#/components/headers/RateLimitRemainingHeader"
+        "X-Rate-Limit-Interval":
+          $ref: "#/components/headers/RateLimitIntervalHeader"
+    EServiceDescriptionBadRequest:
+      description: Bad Request, including a description containing personal data
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      headers:
+        "X-Rate-Limit-Limit":
+          $ref: "#/components/headers/RateLimitLimitHeader"
+        "X-Rate-Limit-Remaining":
+          $ref: "#/components/headers/RateLimitRemainingHeader"
+        "X-Rate-Limit-Interval":
+          $ref: "#/components/headers/RateLimitIntervalHeader"
+    InternalServerError:
+      description: Internal Server Error
       content:
         application/problem+json:
           schema:

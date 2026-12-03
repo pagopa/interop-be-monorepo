@@ -1,0 +1,328 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
+import { AxiosError, AxiosHeaders } from "axios";
+import { bffApi } from "pagopa-interop-api-clients";
+import { CorrelationId, generateId } from "pagopa-interop-models";
+import { describe, expect, it, vi } from "vitest";
+
+import { toPersonalDataRejectionProblem } from "../src/api/personalDataRejectionApiConverter.js";
+
+const legacy = () => ({
+  type: "about:blank",
+  status: 400,
+  title: "Personal data rejected",
+  detail: "The description contains personal data",
+  correlationId: "upstream-correlation",
+  errors: [
+    { code: "001-0079", detail: "The description contains personal data" },
+  ],
+});
+const axiosError = (body: unknown, status = 400) => {
+  const config = { headers: new AxiosHeaders() };
+  return new AxiosError("RAW_CAUSE_SENTINEL", undefined, config, undefined, {
+    data: body,
+    status,
+    statusText: "Failure",
+    headers: {},
+    config,
+  });
+};
+const context = () => ({
+  correlationId: generateId<CorrelationId>(),
+  serviceName: "backend-for-frontend",
+  logger: { warn: vi.fn(), error: vi.fn() },
+});
+
+const structured = () => ({
+  ...legacy(),
+  errors: [
+    {
+      ...legacy().errors[0],
+      fieldId: "description",
+      detectedCategories: ["EMAIL_ADDRESS"],
+    },
+  ],
+});
+
+describe("personal data rejection adapter", () => {
+  it.each([
+    ["FUTURE_CATEGORY"],
+    ["EMAIL_ADDRESS", "FUTURE_CATEGORY"],
+    ["toString"],
+  ])("uses generic copy for unknown categories: %j", (...categories) => {
+    const body = {
+      ...structured(),
+      errors: [{ ...structured().errors[0], detectedCategories: categories }],
+    };
+    const ctx = context();
+    const result = toPersonalDataRejectionProblem(axiosError(body), ctx);
+    const detail =
+      "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.";
+    expect(result).toMatchObject({
+      status: 400,
+      detail,
+      errors: [{ code: "008-0052", detail }],
+    });
+    expect(JSON.stringify(ctx.logger.warn.mock.calls)).not.toMatch(
+      /FUTURE_CATEGORY|EMAIL_ADDRESS|Non puoi/
+    );
+  });
+  it.each([
+    ["EMAIL_ADDRESS", "un indirizzo email"],
+    ["IT_FISCAL_CODE", "un codice fiscale"],
+    ["IT_VAT_CODE", "una partita IVA"],
+    ["IT_IBAN_CODE", "un codice IBAN"],
+    ["CREDIT_CARD", "un numero di carta di credito"],
+    ["IT_PHONE_NUMBER", "un numero di telefono"],
+    ["IT_CIE", "un numero di carta d’identità elettronica"],
+    ["IT_DRIVER_LICENSE", "un numero di patente di guida"],
+  ])(
+    "localizes %s with singular copy and stable presentation dedup",
+    (category, label) => {
+      const body = {
+        ...structured(),
+        errors: [
+          {
+            ...structured().errors[0],
+            detectedCategories: [category, category],
+          },
+        ],
+      };
+      const ctx = context();
+      const before = JSON.stringify(body);
+      const result = toPersonalDataRejectionProblem(axiosError(body), ctx);
+      const detail = `Non puoi inserire ${label} nel campo “Descrizione dell’e-service”. Rimuovi questa informazione e riprova.`;
+      expect(bffApi.Problem.parse(result)).toMatchObject({
+        status: 400,
+        correlationId: ctx.correlationId,
+        detail,
+        errors: [{ code: "008-0052", detail }],
+      });
+      expect(JSON.stringify(ctx.logger.warn.mock.calls)).not.toContain(
+        category
+      );
+      expect(JSON.stringify(ctx.logger.warn.mock.calls)).not.toContain(
+        "Non puoi"
+      );
+      expect(JSON.stringify(body)).toBe(before);
+    }
+  );
+  it("joins three categories in stable order without mutating upstream", () => {
+    const body = {
+      ...structured(),
+      errors: [
+        {
+          ...structured().errors[0],
+          detectedCategories: [
+            "IT_CIE",
+            "EMAIL_ADDRESS",
+            "IT_CIE",
+            "IT_FISCAL_CODE",
+          ],
+        },
+      ],
+    };
+    const before = JSON.stringify(body);
+    expect(
+      toPersonalDataRejectionProblem(axiosError(body), context())?.detail
+    ).toBe(
+      "Non puoi inserire un numero di carta d’identità elettronica, un indirizzo email o un codice fiscale nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova."
+    );
+    expect(JSON.stringify(body)).toBe(before);
+  });
+  it.each([
+    new Error("ordinary"),
+    axiosError({
+      ...legacy(),
+      errors: [{ code: "001-0001", detail: "ordinary" }],
+    }),
+    axiosError(undefined),
+  ])("leaves non-candidates to the existing mapper", (error) => {
+    const ctx = context();
+    expect(toPersonalDataRejectionProblem(error, ctx)).toBeUndefined();
+    expect(ctx.logger.warn).not.toHaveBeenCalled();
+    expect(ctx.logger.error).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["HTTP status", () => axiosError(structured(), 409)],
+    ["body status", () => axiosError({ ...structured(), status: 409 })],
+    ["HTTP 500", () => axiosError(structured(), 500)],
+    [
+      "mixed codes",
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [
+            ...structured().errors,
+            { code: "001-0001", detail: "RAW_DETAIL_SENTINEL" },
+          ],
+        }),
+    ],
+    [
+      "PII after other code",
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [
+            { code: "001-0001", detail: "RAW_DETAIL_SENTINEL" },
+            ...structured().errors,
+          ],
+        }),
+    ],
+    [
+      "partial field",
+      () =>
+        axiosError({
+          ...legacy(),
+          errors: [{ ...legacy().errors[0], fieldId: "description" }],
+        }),
+    ],
+    [
+      "partial categories",
+      () =>
+        axiosError({
+          ...legacy(),
+          errors: [
+            { ...legacy().errors[0], detectedCategories: ["EMAIL_ADDRESS"] },
+          ],
+        }),
+    ],
+    [
+      "empty categories",
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [{ ...structured().errors[0], detectedCategories: [] }],
+        }),
+    ],
+    [
+      "nonstring category",
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [{ ...structured().errors[0], detectedCategories: [42] }],
+        }),
+    ],
+    [
+      "empty category",
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [{ ...structured().errors[0], detectedCategories: [""] }],
+        }),
+    ],
+    [
+      "unexpected field",
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [{ ...structured().errors[0], fieldId: "name" }],
+        }),
+    ],
+    [
+      "duplicate field",
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [...structured().errors, ...structured().errors],
+        }),
+    ],
+    [
+      "mixed legacy metadata",
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [...structured().errors, ...legacy().errors],
+        }),
+    ],
+    ["invalid envelope", () => axiosError({ ...structured(), title: null })],
+    [
+      "invalid error detail",
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [{ ...structured().errors[0], detail: null }],
+        }),
+    ],
+    [
+      "response getter",
+      () =>
+        Object.defineProperty(axiosError(structured()), "response", {
+          get() {
+            throw new Error("RAW_GETTER_SENTINEL");
+          },
+        }),
+    ],
+    [
+      "data getter",
+      () =>
+        axiosError(
+          Object.defineProperty({}, "errors", {
+            get() {
+              throw new Error("RAW_GETTER_SENTINEL");
+            },
+          })
+        ),
+    ],
+    [
+      "item getter",
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [
+            Object.defineProperty({}, "code", {
+              get() {
+                throw new Error("RAW_GETTER_SENTINEL");
+              },
+            }),
+          ],
+        }),
+    ],
+    [
+      "metadata getter",
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [
+            Object.defineProperty(
+              { ...structured().errors[0] },
+              "detectedCategories",
+              {
+                get() {
+                  throw new Error("RAW_GETTER_SENTINEL");
+                },
+              }
+            ),
+          ],
+        }),
+    ],
+  ] as const)("sanitizes invalid candidate: %s", (_name, makeError) => {
+    const ctx = context();
+    const result = toPersonalDataRejectionProblem(makeError(), ctx);
+    expect(result?.status).toBe(500);
+    expect(bffApi.Problem.parse(result)).toMatchObject({
+      correlationId: ctx.correlationId,
+      errors: [{ code: "008-9991", detail: "Unexpected error" }],
+    });
+    expect(
+      JSON.stringify([
+        result,
+        ctx.logger.warn.mock.calls,
+        ctx.logger.error.mock.calls,
+      ])
+    ).not.toMatch(/RAW_|EMAIL_ADDRESS|detectedCategories|fieldId/);
+  });
+  it("projects legacy envelopes without leaking extras or logging upstream details", () => {
+    const body = {
+      ...legacy(),
+      rawInput: "RAW_INPUT_SENTINEL",
+      errors: [{ ...legacy().errors[0], private: "RAW_TOKEN_SENTINEL" }],
+    };
+    const error = axiosError(body);
+    const before = JSON.stringify(error);
+    const ctx = context();
+    const result = toPersonalDataRejectionProblem(error, ctx);
+    expect(bffApi.Problem.parse(result)).toEqual(legacy());
+    expect(JSON.stringify(ctx.logger.warn.mock.calls)).not.toContain("RAW_");
+    expect(JSON.stringify(error)).toBe(before);
+  });
+});

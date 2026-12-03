@@ -19,6 +19,14 @@ export const makeApiProblem = makeUserFacingApiProblemBuilder(
   errorMessages
 );
 
+export function personalDataRejected(): ApiError<ErrorCodes> {
+  return new ApiError({
+    code: "personalDataRejected",
+    title: "Personal data rejected",
+    detail: "The description contains personal data",
+  });
+}
+
 export function selfcareEntityNotFilled(
   className: string,
   field: string
