@@ -18,7 +18,7 @@ import {
   buildTenantsIndex,
   createTenantProcessClient,
   createNewAttributes,
-  enableSubunitPropagation,
+  enableSubunitPropagationOnMainEntityAttributes,
   excludeFailedAttributesFromSeeds,
   getAttributesToAssign,
   getAttributesToRevoke,
@@ -73,30 +73,27 @@ try {
   const headers = getInteropHeaders({ token, correlationId });
 
   let attributes = initialAttributes;
-  let suspendedAttributeIds = new Set<string>();
+  let attributeIdsExcludedFromAssignmentAndRevocation = new Set<string>();
   let failedPropagationUpdates = 0;
 
-  if (
-    isFeatureFlagEnabled(config, "featureFlagAooUoAttributes") &&
-    isFeatureFlagEnabled(config, "featureFlagAooUoAttributesForcedPropagation")
-  ) {
-    loggerInstance.info("Enabling subunit propagation");
-
-    const propagationResult = await enableSubunitPropagation(
-      registryData,
-      tenants,
-      initialAttributes,
-      readModelServiceSQL,
-      headers,
-      loggerInstance,
-      config.attributeRegistryUrl,
-      {
-        defaultPollingMaxRetries: config.defaultPollingMaxRetries,
-        defaultPollingRetryDelay: config.defaultPollingRetryDelay,
-      }
-    );
+  if (isFeatureFlagEnabled(config, "featureFlagAooUoAttributes")) {
+    const propagationResult =
+      await enableSubunitPropagationOnMainEntityAttributes(
+        registryData,
+        tenants,
+        initialAttributes,
+        readModelServiceSQL,
+        headers,
+        loggerInstance,
+        config.attributeRegistryUrl,
+        {
+          defaultPollingMaxRetries: config.defaultPollingMaxRetries,
+          defaultPollingRetryDelay: config.defaultPollingRetryDelay,
+        }
+      );
     attributes = propagationResult.attributes;
-    suspendedAttributeIds = propagationResult.suspendedAttributeIds;
+    attributeIdsExcludedFromAssignmentAndRevocation =
+      propagationResult.attributeIdsExcludedFromAssignmentAndRevocation;
     failedPropagationUpdates = propagationResult.failures;
   }
 
@@ -105,7 +102,7 @@ try {
     tenants,
     config.economicAccountCompaniesAllowlist,
     attributes,
-    suspendedAttributeIds
+    attributeIdsExcludedFromAssignmentAndRevocation
   );
 
   loggerInstance.info("Creating new attributes");
@@ -166,7 +163,7 @@ try {
     tenantUpsertData,
     tenants,
     attributes,
-    suspendedAttributeIds
+    attributeIdsExcludedFromAssignmentAndRevocation
   );
 
   const failedRevocations = await revokeAttributes(
@@ -196,7 +193,7 @@ try {
   );
 
   loggerInstance.info(
-    `IPA certified attributes import completed. Failed propagation updates: ${failedPropagationUpdates}, failed attribute creations/retrievals: ${failedAttributes.length}, failed upserts: ${failedUpserts}, failed revocations: ${failedRevocations}`
+    `IPA certified attributes import completed. Failed propagation updates: ${failedPropagationUpdates}, failed attribute creations/retrievals: ${failedAttributes.length}, failed upserts: ${failedUpserts}, failed revocations: ${failedRevocations}, failed parent updates: ${failedParentUpdates}`
   );
 
   if (
@@ -204,8 +201,7 @@ try {
     failedAttributes.length > 0 ||
     failedUpserts > 0 ||
     failedRevocations > 0 ||
-    failedParentUpdates > 0 ||
-    failedPropagationUpdates > 0
+    failedParentUpdates > 0
   ) {
     process.exitCode = 1;
   }

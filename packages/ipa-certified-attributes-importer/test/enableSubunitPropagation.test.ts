@@ -10,9 +10,10 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Institution } from "../src/services/openDataExtractor.js";
+import { RegistryData } from "../src/services/openDataService.js";
 import { aoo } from "./expectation.js";
 
-const enableInternalAttributeSubunitPropagationMock = vi.fn();
+const internalUpdateAttributeSubunitPropagationFlagMock = vi.fn();
 
 vi.mock("pagopa-interop-api-clients", async () => {
   const actual = await vi.importActual<
@@ -24,14 +25,14 @@ vi.mock("pagopa-interop-api-clients", async () => {
     attributeRegistryApi: {
       ...actual.attributeRegistryApi,
       createAttributeApiClient: vi.fn(() => ({
-        enableInternalAttributeSubunitPropagation:
-          enableInternalAttributeSubunitPropagationMock,
+        internalUpdateAttributeSubunitPropagationFlag:
+          internalUpdateAttributeSubunitPropagationFlagMock,
       })),
     },
   };
 });
 
-const { enableSubunitPropagation } =
+const { enableSubunitPropagationOnMainEntityAttributes } =
   await import("../src/services/ipaCertifiedAttributesImporterService.js");
 
 describe("Enable subunit propagation", () => {
@@ -70,9 +71,9 @@ describe("Enable subunit propagation", () => {
   const run = (
     platformAttributes: Attribute[],
     readModelAttributes: Attribute[],
-    institutions = registryData
-  ): ReturnType<typeof enableSubunitPropagation> =>
-    enableSubunitPropagation(
+    institutions: RegistryData = registryData
+  ): ReturnType<typeof enableSubunitPropagationOnMainEntityAttributes> =>
+    enableSubunitPropagationOnMainEntityAttributes(
       institutions,
       [aooTenant],
       platformAttributes,
@@ -85,11 +86,13 @@ describe("Enable subunit propagation", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    enableInternalAttributeSubunitPropagationMock.mockResolvedValue(undefined);
+    internalUpdateAttributeSubunitPropagationFlagMock.mockResolvedValue(
+      undefined
+    );
   });
 
   it.each([false, undefined])(
-    "should enable the propagation when it is %s and use the confirmed attributes",
+    "should enable the subunit propagation flag when its value is %s and use the confirmed attributes",
     async (initialValue) => {
       const attribute = getEntityAttribute(initialValue);
 
@@ -99,29 +102,31 @@ describe("Enable subunit propagation", () => {
       );
 
       expect(
-        enableInternalAttributeSubunitPropagationMock
-      ).toHaveBeenCalledWith(undefined, {
-        params: { attributeId: attribute.id },
-        headers,
-      });
-      expect(result.suspendedAttributeIds.size).toBe(0);
+        internalUpdateAttributeSubunitPropagationFlagMock
+      ).toHaveBeenCalledWith(
+        { subunitPropagationEnabled: true },
+        { params: { attributeId: attribute.id }, headers }
+      );
+      expect(result.attributeIdsExcludedFromAssignmentAndRevocation.size).toBe(
+        0
+      );
       expect(result.failures).toBe(0);
       expect(result.attributes[0].subunitPropagationEnabled).toBe(true);
     }
   );
 
-  it("should not call the process when the propagation is already enabled", async () => {
+  it("should not call the process when the subunit propagation flag is already enabled", async () => {
     const attribute = getEntityAttribute(true);
 
     const result = await run([attribute], [attribute]);
 
     expect(
-      enableInternalAttributeSubunitPropagationMock
+      internalUpdateAttributeSubunitPropagationFlagMock
     ).not.toHaveBeenCalled();
     expect(result.failures).toBe(0);
   });
 
-  it("should not enable the propagation of an entity having only SCEC subunits", async () => {
+  it("should not enable the subunit propagation flag for an entity having only SCEC subunits", async () => {
     const attribute = getEntityAttribute(false);
     const scecAoo: Institution = {
       ...aooInstitution,
@@ -134,19 +139,21 @@ describe("Enable subunit propagation", () => {
     });
 
     expect(
-      enableInternalAttributeSubunitPropagationMock
+      internalUpdateAttributeSubunitPropagationFlagMock
     ).not.toHaveBeenCalled();
   });
 
   it("should suspend the attribute when the update fails", async () => {
     const attribute = getEntityAttribute(false);
-    enableInternalAttributeSubunitPropagationMock.mockRejectedValueOnce(
+    internalUpdateAttributeSubunitPropagationFlagMock.mockRejectedValueOnce(
       new Error("update failed")
     );
 
     const result = await run([attribute], [attribute]);
 
-    expect(result.suspendedAttributeIds).toEqual(new Set([attribute.id]));
+    expect(result.attributeIdsExcludedFromAssignmentAndRevocation).toEqual(
+      new Set([attribute.id])
+    );
     expect(result.failures).toBe(1);
   });
 
@@ -155,7 +162,9 @@ describe("Enable subunit propagation", () => {
 
     const result = await run([attribute], [attribute]);
 
-    expect(result.suspendedAttributeIds).toEqual(new Set([attribute.id]));
+    expect(result.attributeIdsExcludedFromAssignmentAndRevocation).toEqual(
+      new Set([attribute.id])
+    );
     expect(result.failures).toBe(1);
   });
 });

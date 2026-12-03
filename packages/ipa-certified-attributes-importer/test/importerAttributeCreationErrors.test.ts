@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TenantSeed } from "../src/services/ipaCertifiedAttributesImporterService.js";
 import type { InternalCertifiedAttribute } from "../src/services/openDataService.js";
 
-const enableSubunitPropagationMock = vi.fn();
+const enableSubunitPropagationOnMainEntityAttributesMock = vi.fn();
 const createNewAttributesMock = vi.fn();
 const infoMock = vi.fn();
 const errorMock = vi.fn();
+const updateTenantsParentMock = vi.fn(async () => 0);
 let tenantSeedsForImporter: TenantSeed[] = [];
 let seedsAfterExclusion: TenantSeed[] = [];
 const getTenantUpsertDataMock = vi.fn(() => tenantSeedsForImporter);
@@ -71,8 +72,9 @@ vi.mock("../src/services/ipaCertifiedAttributesImporterService.js", () => ({
   buildTenantsIndex: vi.fn(() => new Map()),
   createTenantProcessClient: vi.fn(),
   getTenantParentUpdates: vi.fn(() => []),
-  updateTenantsParent: vi.fn(async () => 0),
-  enableSubunitPropagation: enableSubunitPropagationMock,
+  updateTenantsParent: updateTenantsParentMock,
+  enableSubunitPropagationOnMainEntityAttributes:
+    enableSubunitPropagationOnMainEntityAttributesMock,
   getTenantUpsertData: getTenantUpsertDataMock,
   getNewAttributes: getNewAttributesMock,
   createNewAttributes: createNewAttributesMock,
@@ -83,16 +85,11 @@ vi.mock("../src/services/ipaCertifiedAttributesImporterService.js", () => ({
   revokeAttributes: vi.fn(async () => 0),
 }));
 
-describe("Forced subunit propagation", () => {
-  const runImporter = async (flags: {
-    aooUoAttributes: boolean;
-    forcedPropagation: boolean;
-  }): Promise<void> => {
+describe("IPA importer subunit propagation and attribute creation", () => {
+  const runImporter = async (aooUoAttributes: boolean): Promise<void> => {
     vi.resetModules();
     const { config } = await import("../src/config/config.js");
-    config.featureFlagAooUoAttributes = flags.aooUoAttributes;
-    config.featureFlagAooUoAttributesForcedPropagation =
-      flags.forcedPropagation;
+    config.featureFlagAooUoAttributes = aooUoAttributes;
 
     await import("../src/index.js");
   };
@@ -105,9 +102,9 @@ describe("Forced subunit propagation", () => {
     seedsAfterExclusion = [];
     createNewAttributesMock.mockResolvedValue([]);
     getNewAttributesMock.mockReturnValue({ attributes: [], nameConflicts: [] });
-    enableSubunitPropagationMock.mockResolvedValue({
+    enableSubunitPropagationOnMainEntityAttributesMock.mockResolvedValue({
       attributes: [],
-      suspendedAttributeIds: new Set(),
+      attributeIdsExcludedFromAssignmentAndRevocation: new Set(),
       failures: 0,
     });
   });
@@ -116,38 +113,48 @@ describe("Forced subunit propagation", () => {
     process.exitCode = undefined;
   });
 
-  it("should enable the subunit propagation when both feature flags are enabled", async () => {
-    await runImporter({ aooUoAttributes: true, forcedPropagation: true });
+  it("should enable the subunit propagation when the feature flag is enabled", async () => {
+    await runImporter(true);
 
-    expect(enableSubunitPropagationMock).toHaveBeenCalledTimes(1);
+    expect(
+      enableSubunitPropagationOnMainEntityAttributesMock
+    ).toHaveBeenCalledTimes(1);
     expect(errorMock).not.toHaveBeenCalled();
     expect(process.exitCode).toBeUndefined();
   });
 
-  it.each([
-    { aooUoAttributes: false, forcedPropagation: true },
-    { aooUoAttributes: true, forcedPropagation: false },
-    { aooUoAttributes: false, forcedPropagation: false },
-  ])(
-    "should not enable the subunit propagation when the feature flags are %o",
-    async (flags) => {
-      await runImporter(flags);
+  it("should not enable the subunit propagation when the feature flag is disabled", async () => {
+    await runImporter(false);
 
-      expect(enableSubunitPropagationMock).not.toHaveBeenCalled();
-    }
-  );
+    expect(
+      enableSubunitPropagationOnMainEntityAttributesMock
+    ).not.toHaveBeenCalled();
+  });
 
   it("should set the exit code to 1 when a propagation update fails", async () => {
-    enableSubunitPropagationMock.mockResolvedValue({
+    enableSubunitPropagationOnMainEntityAttributesMock.mockResolvedValue({
       attributes: [],
-      suspendedAttributeIds: new Set(["attribute-id"]),
+      attributeIdsExcludedFromAssignmentAndRevocation: new Set([
+        "attribute-id",
+      ]),
       failures: 1,
     });
 
-    await runImporter({ aooUoAttributes: true, forcedPropagation: true });
+    await runImporter(true);
 
     expect(infoMock).toHaveBeenCalledWith(
       expect.stringContaining("Failed propagation updates: 1")
+    );
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("should include failed parent updates in the summary", async () => {
+    updateTenantsParentMock.mockResolvedValueOnce(1);
+
+    await runImporter(true);
+
+    expect(infoMock).toHaveBeenCalledWith(
+      expect.stringContaining("failed parent updates: 1")
     );
     expect(process.exitCode).toBe(1);
   });
@@ -183,7 +190,7 @@ describe("Forced subunit propagation", () => {
     ];
     seedsAfterExclusion = [{ ...tenantSeedsForImporter[0], attributes: [] }];
 
-    await runImporter({ aooUoAttributes: true, forcedPropagation: true });
+    await runImporter(true);
 
     expect(excludeFailedAttributesFromSeedsMock).toHaveBeenCalledWith(
       tenantSeedsForImporter,

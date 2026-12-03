@@ -32,30 +32,6 @@ tags:
       description: Find out more
       url: "http://swagger.io"
 paths:
-  /attributes/subunitPropagation/update:
-    parameters:
-      - $ref: "#/components/parameters/CorrelationIdHeader"
-    post:
-      tags:
-        - attribute
-      operationId: updateAttributesSubunitPropagation
-      summary: Updates certified attributes propagation to subunits
-      description: Updates the selection of the certified attributes of the requester extended to its subunits (AOO/UO)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AttributeSubunitPropagationUpdateSeed"
-      responses:
-        "204":
-          description: Attributes propagation updated
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
   "/certifiedAttributes":
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -225,7 +201,7 @@ paths:
             schema:
               $ref: "#/components/schemas/InternalCertifiedAttributeSeed"
         description: Contains the attribute data to save.
-  "/internal/certifiedAttributes/{attributeId}/subunitPropagation/enable":
+  "/internal/certifiedAttributes/{attributeId}/subunitPropagation/update":
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
       - schema:
@@ -234,16 +210,24 @@ paths:
         name: attributeId
         in: path
         required: true
-        description: identifier of the certified attribute to enable subunit propagation for.
+        description: Attribute ID to update subunit propagation for
     post:
-      summary: Enables subunit propagation of a certified attribute for internal user
+      summary: Updates the subunit propagation flag of a certified attribute
       tags:
         - attribute
-      operationId: enableInternalAttributeSubunitPropagation
-      description: Sets the subunit propagation of the certified attribute to enabled. No event is produced if it is already enabled.
+      operationId: internalUpdateAttributeSubunitPropagationFlag
+      description: Updates the subunit propagation flag of the certified attribute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InternalAttributeSubunitPropagationUpdateSeed"
       responses:
         "204":
-          description: Subunit propagation enabled
+          description: Subunit propagation flag updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -593,28 +577,20 @@ components:
         creationTime:
           type: string
           format: date-time
-        subunitPropagationEnabled:
-          type: boolean
-          description: "whether the certified attribute is extended to the subunits (AOO/UO) of the holder; absent means disabled"
       required:
         - id
         - description
         - kind
         - name
         - creationTime
-    AttributeSubunitPropagationUpdateSeed:
+    InternalAttributeSubunitPropagationUpdateSeed:
       type: object
       additionalProperties: false
       properties:
-        attributeIds:
-          type: array
-          uniqueItems: true
-          maxItems: 1
-          items:
-            type: string
-            format: uuid
+        subunitPropagationEnabled:
+          type: boolean
       required:
-        - attributeIds
+        - subunitPropagationEnabled
     AttributeKind:
       type: string
       enum:

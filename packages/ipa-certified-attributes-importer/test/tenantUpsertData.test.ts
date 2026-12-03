@@ -626,7 +626,7 @@ describe("TenantUpsertData", async () => {
       config.featureFlagAooUoAttributes = false;
     });
 
-    it("should assign the entity attribute and the subunit attribute if the propagation is enabled", () => {
+    it("should include the entity and subunit attributes when the subunit propagation flag is enabled", () => {
       const [aooCodes, uoCodes] = getSubUnitSeedCodes([
         getEntityAttribute(true),
       ]);
@@ -640,7 +640,7 @@ describe("TenantUpsertData", async () => {
     });
 
     it.each([false, undefined])(
-      "should assign only the subunit attribute if the propagation is %s",
+      "should include only the subunit attribute when the subunit propagation flag is %s",
       (subunitPropagationEnabled) => {
         const [aooCodes, uoCodes] = getSubUnitSeedCodes([
           getEntityAttribute(subunitPropagationEnabled),
@@ -697,7 +697,7 @@ describe("TenantUpsertData", async () => {
       expect(aooCodes).toEqual([]);
     });
 
-    it("should not assign the entity attribute if it is suspended, even if the propagation is enabled", () => {
+    it("should not include the suspended entity attribute even if its subunit propagation flag is enabled", () => {
       const entityAttribute = getEntityAttribute(true);
 
       const platformTenants: Tenant[] = [
