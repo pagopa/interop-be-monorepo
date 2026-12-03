@@ -6,6 +6,7 @@ import {
   fromTenantV2,
   tenantUnitType,
   attributeKind,
+  PUBLIC_ADMINISTRATIONS_IDENTIFIER,
 } from "pagopa-interop-models";
 import {
   eventMailTemplateType,
@@ -17,10 +18,7 @@ import {
 } from "pagopa-interop-notification-commons";
 
 import { config } from "../../config/config.js";
-import {
-  certifierDatabaseOriginNames,
-  IPA_ORIGIN_NAME,
-} from "../../config/constants.js";
+import { certifierDatabaseOriginNames } from "../../config/constants.js";
 import { TenantHandlerParams } from "../../models/handlerParams.js";
 
 const notificationType: NotificationType =
@@ -67,7 +65,7 @@ export async function handleTenantCertifiedAttributeAssigned(
   const isPropagatedIPAAttribute =
     isSubUnit &&
     attribute.kind === attributeKind.certified &&
-    attribute.origin === IPA_ORIGIN_NAME &&
+    attribute.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER &&
     attribute.subunitPropagationEnabled === true;
 
   const targets = await getRecipientsForTenants({
