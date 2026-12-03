@@ -1443,8 +1443,8 @@ export function readModelServiceBuilderSQL({
         };
       }
 
-      // Window and summary values are absent when the requested page has no
-      // rows: compute the filtered count and the total independently
+      // The summary is embedded in the query results,
+      // so we need to evaluate it independently when the filtered result set is empty.
       const [emptyPageCounts] = await readModelDB
         .with(consumerEServices, consumerPurposes, scope)
         .select({
@@ -1665,8 +1665,8 @@ export function readModelServiceBuilderSQL({
         };
       }
 
-      // Window and summary values are absent when the requested page has no
-      // rows: compute the filtered count and the counters independently
+      // The summary is embedded in the query results,
+      // so we need to evaluate it independently when the filtered result set is empty.
       const [emptyPageCounts] = await readModelDB
         .with(consumerLoad, scope)
         .select({
