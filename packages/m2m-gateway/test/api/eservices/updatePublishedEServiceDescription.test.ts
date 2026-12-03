@@ -1,6 +1,12 @@
 import { AxiosError, AxiosHeaders } from "axios";
-import { catalogApi, m2mGatewayApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import { createServer } from "node:http";
+import { AddressInfo } from "node:net";
+import {
+  catalogApi,
+  m2mGatewayApi,
+  createZodiosClientEnhancedWithMetadata,
+} from "pagopa-interop-api-clients";
+import { AuthRole, authRole, FileManager } from "pagopa-interop-commons";
 import {
   generateToken,
   getMockedApiEservice,
@@ -10,15 +16,27 @@ import request from "supertest";
 import { describe, it, expect, vi, afterAll } from "vitest";
 
 import { toM2MGatewayApiEService } from "../../../src/api/eserviceApiConverter.js";
+import { PagoPAInteropBeClients } from "../../../src/clients/clientsProvider.js";
 import { appBasePath } from "../../../src/config/appBasePath.js";
 import { config } from "../../../src/config/config.js";
 import { missingMetadata } from "../../../src/model/errors.js";
+import { eserviceServiceBuilder } from "../../../src/services/eserviceService.js";
 import { api, mockEserviceService } from "../../vitest.api.setup.js";
 
 // Exercise the real Winston sinks, which are silent under NODE_ENV=test.
-const { logCapture, errorCapture } = vi.hoisted(() => {
+const { logCapture, errorCapture } = await vi.hoisted(async () => {
+  // The API setup caches a commons mock. Retain its auth boundary, but refresh
+  // the real exports after reset so client interceptors and routes share the
+  // enabled Winston instance instead of a stale NODE_ENV=test logger.
+  const { authenticationMiddleware } = await import("pagopa-interop-commons");
   vi.stubEnv("NODE_ENV", "development");
   vi.resetModules();
+  vi.doMock("pagopa-interop-commons", async () => ({
+    ...(await vi.importActual<typeof import("pagopa-interop-commons")>(
+      "pagopa-interop-commons"
+    )),
+    authenticationMiddleware,
+  }));
   return {
     logCapture: vi.spyOn(console, "log").mockImplementation(() => undefined),
     errorCapture: vi
@@ -58,7 +76,7 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
             : "Personal data prevention unavailable",
         detail,
         correlationId: "catalog-correlation",
-        errors: [{ code: status === 400 ? "001-0079" : "001-0079", detail }],
+        errors: [{ code: "001-0079", detail }],
       };
       const config = { headers: new AxiosHeaders() };
       const error = new AxiosError(
@@ -90,11 +108,11 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
   );
 
   it("projects structured PII rejection without mutating the Catalog error", async () => {
-    const detail = "The description contains personal data";
+    const detail = "RAW_PII_SENTINEL";
     const problem = {
       type: "about:blank",
       status: 400,
-      title: "Personal data rejected",
+      title: "RAW_PII_SENTINEL",
       detail,
       correlationId: "catalog-correlation",
       raw: "RAW_PII_SENTINEL",
@@ -103,7 +121,11 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
           code: "001-0079",
           detail,
           fieldId: "description",
-          detectedCategories: ["EMAIL_ADDRESS", "FUTURE_CATEGORY"],
+          detectedCategories: [
+            "IT_FISCAL_CODE",
+            "EMAIL_ADDRESS",
+            "EMAIL_ADDRESS",
+          ],
           raw: "RAW_PII_SENTINEL",
         },
       ],
@@ -127,10 +149,18 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
     expect(res.body).toEqual({
       type: problem.type,
       status: 400,
-      title: problem.title,
-      detail,
+      title: "Personal data rejected",
+      detail: "The description contains personal data",
       correlationId: problem.correlationId,
-      errors: [{ code: "001-0079", detail }],
+      errors: [
+        {
+          code: "001-0079",
+          detail:
+            'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.',
+          fieldId: "description",
+          detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
+        },
+      ],
     });
     expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
     expect(problem).toEqual(original);
@@ -202,18 +232,16 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
     { name: "empty category", item: { detectedCategories: [""] } },
     { name: "unexpected field", item: { fieldId: "name" } },
     {
-      name: "duplicate field",
+      name: "mixed legacy and enriched",
       extraItem: {
         code: "001-0079",
         detail: "The description contains personal data",
-        fieldId: "description",
-        detectedCategories: ["EMAIL_ADDRESS"],
       },
     },
     { name: "invalid envelope", body: { type: 123 } },
     { name: "invalid correlation", body: { correlationId: 123 } },
-    { name: "invalid title", body: { title: "RAW_PII_SENTINEL" } },
-    { name: "invalid detail", item: { detail: "RAW_PII_SENTINEL" } },
+    { name: "invalid title type", body: { title: 123 } },
+    { name: "invalid detail type", item: { detail: 123 } },
   ])(
     "sanitizes malformed PII candidate: $name",
     async ({ httpStatus, body, item, extraItem }) => {
@@ -372,6 +400,186 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
     expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
     expect(error.response?.data).toBe(problem);
   });
+
+  // Real generated Catalog client, metadata plugin, Axios interceptors and service.
+  // Auth/DPoP and audit retain the owning API fixture's mocks; no DB is involved.
+  async function withCatalogHttp(
+    status: number,
+    responseBody: unknown,
+    test: (calls: string[]) => Promise<void>
+  ): Promise<void> {
+    const calls: string[] = [];
+    const original = mockEserviceService.updatePublishedEServiceDescription;
+    const server = createServer((req, res) => {
+      calls.push(`${req.method} ${req.url}`);
+      req.resume();
+      res.writeHead(status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(responseBody));
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+      });
+      const port = (server.address() as AddressInfo).port;
+      const catalogProcessClient = createZodiosClientEnhancedWithMetadata(
+        catalogApi.createProcessApiClient,
+        `http://127.0.0.1:${port}`
+      );
+      const service = eserviceServiceBuilder(
+        { catalogProcessClient } as PagoPAInteropBeClients,
+        {} as FileManager
+      );
+      mockEserviceService.updatePublishedEServiceDescription =
+        service.updatePublishedEServiceDescription;
+      logCapture.mockClear();
+      errorCapture.mockClear();
+      await test(calls);
+    } finally {
+      mockEserviceService.updatePublishedEServiceDescription = original;
+      await new Promise<void>((resolve, reject) => {
+        if (!server.listening) {
+          resolve();
+          return;
+        }
+        server.close((error) => (error ? reject(error) : resolve()));
+        server.closeAllConnections();
+      });
+    }
+  }
+
+  it.each([
+    {
+      name: "enriched",
+      malformed: false,
+      legacy: false,
+      httpStatus: 400,
+      expectedStatus: 400,
+    },
+    {
+      name: "legacy",
+      malformed: false,
+      legacy: true,
+      httpStatus: 400,
+      expectedStatus: 400,
+    },
+    {
+      name: "partial pair",
+      malformed: true,
+      legacy: false,
+      httpStatus: 400,
+      expectedStatus: 500,
+    },
+    {
+      name: "inconsistent HTTP status",
+      malformed: false,
+      legacy: false,
+      httpStatus: 409,
+      expectedStatus: 500,
+    },
+  ])(
+    "real Catalog HTTP privacy and no-polling: $name",
+    async ({ malformed, legacy, httpStatus, expectedStatus }) => {
+      const metadata = legacy
+        ? {}
+        : {
+            fieldId: "description",
+            detectedCategories: malformed
+              ? undefined
+              : ["IT_FISCAL_CODE", "EMAIL_ADDRESS", "EMAIL_ADDRESS"],
+          };
+      const problem = {
+        type: "about:blank",
+        status: 400,
+        title: "RAW_PII_SENTINEL",
+        detail: "RAW_PII_SENTINEL",
+        correlationId: "catalog-correlation",
+        arbitraryExtra: "RAW_PII_SENTINEL",
+        errors: [
+          {
+            code: "001-0079",
+            detail: "RAW_PII_SENTINEL",
+            ...metadata,
+            snippet: "RAW_PII_SENTINEL",
+            offset: 7,
+            confidence: 0.9,
+          },
+        ],
+      };
+      await withCatalogHttp(httpStatus, problem, async (calls) => {
+        const res = await makeRequest(
+          generateToken(authRole.M2M_ADMIN_ROLE),
+          mockEService.id,
+          { description: "RAW_INPUT_SENTINEL" }
+        );
+        expect(res.status).toBe(expectedStatus);
+        expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
+        expect(calls).toEqual([
+          `POST /eservices/${mockEService.id}/description/update`,
+        ]);
+        if (expectedStatus === 400) {
+          expect(res.body).toEqual({
+            type: "about:blank",
+            status: 400,
+            title: "Personal data rejected",
+            detail: "The description contains personal data",
+            correlationId: "catalog-correlation",
+            errors: legacy
+              ? [
+                  {
+                    code: "001-0079",
+                    detail: "The description contains personal data",
+                  },
+                ]
+              : [
+                  {
+                    code: "001-0079",
+                    fieldId: "description",
+                    detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
+                    detail:
+                      'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.',
+                  },
+                ],
+          });
+        } else {
+          expect(res.body).toMatchObject({
+            title: "Unexpected error",
+            detail: "Unexpected error",
+            errors: [{ code: "012-9991", detail: "Unexpected error" }],
+          });
+          expect(res.body.correlationId).not.toBe("catalog-correlation");
+        }
+        const logs = JSON.stringify([
+          ...logCapture.mock.calls,
+          ...errorCapture.mock.calls,
+        ]);
+        expect(logs).toContain("[Error] POST http://127.0.0.1:");
+        expect(logs).toContain(`${httpStatus}:`);
+        expect(logs).toContain("Updating description for published E-Service");
+        if (expectedStatus === 500) {
+          expect(logs).toContain("Invalid Catalog personal data rejection");
+        }
+        for (const sentinel of [
+          "RAW_PII_SENTINEL",
+          "RAW_INPUT_SENTINEL",
+          "snippet",
+          "confidence",
+          "arbitraryExtra",
+        ]) {
+          expect(JSON.stringify(res.body)).not.toContain(sentinel);
+          expect(logs).not.toContain(sentinel);
+        }
+        for (const metadataName of [
+          "EMAIL_ADDRESS",
+          "IT_FISCAL_CODE",
+          "fieldId",
+          "detectedCategories",
+        ]) {
+          expect(logs).not.toContain(metadataName);
+        }
+      });
+    }
+  );
 
   const makeRequest = async (
     token: string,

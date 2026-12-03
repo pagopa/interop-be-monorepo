@@ -69,7 +69,11 @@ describe.each([
   });
 });
 
-describe("Catalog generated ProblemError metadata", () => {
+describe.each([
+  ["Catalog", catalogApi],
+  ["M2M v2", m2mGatewayApi],
+  ["M2M v3", m2mGatewayApiV3],
+])("%s generated ProblemError metadata", (_name, api) => {
   it.each([
     ...metadataCases,
     ["empty categories", { ...legacyError, detectedCategories: [] }],
@@ -86,7 +90,7 @@ describe("Catalog generated ProblemError metadata", () => {
     ],
     ["empty field identifier", { ...legacyError, fieldId: "" }],
   ])("preserves %s without adding defaults", (_case, payload) => {
-    expect(catalogApi.ProblemError.parse(payload)).toEqual(payload);
+    expect(api.ProblemError.parse(payload)).toEqual(payload);
   });
 
   it.each([
@@ -102,38 +106,38 @@ describe("Catalog generated ProblemError metadata", () => {
     ["object category", { ...problemError, detectedCategories: [{}] }],
     ["extra property", { ...problemError, text: "SYNTHETIC_PRIVATE_TEXT" }],
   ])("rejects %s", (_case, payload) => {
-    expect(catalogApi.ProblemError.safeParse(payload).success).toBe(false);
+    expect(api.ProblemError.safeParse(payload).success).toBe(false);
   });
 
   it.each(metadataCases)(
     "preserves %s through a serialized Problem roundtrip",
     (_case, error) => {
       const problem = toProblem(error);
-      const parsed = catalogApi.Problem.parse(
-        JSON.parse(JSON.stringify(problem))
-      );
+      const parsed = api.Problem.parse(JSON.parse(JSON.stringify(problem)));
       expect(parsed).toEqual(problem);
       expect(JSON.parse(JSON.stringify(parsed))).toEqual(problem);
     }
   );
 });
 
-describe.each([
-  ["BFF", bffApi],
-  ["M2M v2", m2mGatewayApi],
-  ["M2M v3", m2mGatewayApiV3],
-])("%s generated public ProblemError", (_name, api) => {
-  it.each(metadataCases)("rejects internal metadata: %s", (_case, payload) => {
-    expect(api.ProblemError.safeParse(payload).success).toBe(false);
-  });
+describe.each([["BFF", bffApi]])(
+  "%s generated public ProblemError",
+  (_name, api) => {
+    it.each(metadataCases)(
+      "rejects internal metadata: %s",
+      (_case, payload) => {
+        expect(api.ProblemError.safeParse(payload).success).toBe(false);
+      }
+    );
 
-  it.each(metadataCases)(
-    "rejects internal metadata in a serialized Problem: %s",
-    (_case, error) => {
-      const problem = toProblem(error);
-      expect(
-        api.Problem.safeParse(JSON.parse(JSON.stringify(problem))).success
-      ).toBe(false);
-    }
-  );
-});
+    it.each(metadataCases)(
+      "rejects internal metadata in a serialized Problem: %s",
+      (_case, error) => {
+        const problem = toProblem(error);
+        expect(
+          api.Problem.safeParse(JSON.parse(JSON.stringify(problem))).success
+        ).toBe(false);
+      }
+    );
+  }
+);
