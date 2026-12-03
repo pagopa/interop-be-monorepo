@@ -13,3 +13,5 @@ export type ApiDetectionRequest = ZodiosBodyByPath<
 >;
 
 export * from "./generated/piiValidatorApi.js";
+
+export { createPiiValidatorTransport } from "./piiValidatorTransport.js";
