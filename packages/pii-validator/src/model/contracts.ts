@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { piiCategories } from "./categories.js";
+import { PiiCategory } from "./categories.js";
 
 const DetectionField = z
   .object({
@@ -25,7 +25,7 @@ const DetectionResult = z
   .object({
     fieldId: z.string().min(1),
     detectedCategories: z
-      .array(z.enum(piiCategories))
+      .array(PiiCategory)
       .refine(
         (categories) => new Set(categories).size === categories.length,
         "Duplicate category"
