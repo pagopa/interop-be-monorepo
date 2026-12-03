@@ -81,6 +81,7 @@ import type { ReadModelServiceSQL } from "./readModelServiceTypes.js";
 
 import { config } from "../config/config.js";
 import {
+  agreementStateToApiAgreementState,
   agreementApprovalPolicyToApiAgreementApprovalPolicy,
   apiAgreementApprovalPolicyToAgreementApprovalPolicy,
   apiEServiceModeToEServiceMode,
@@ -137,6 +138,9 @@ import {
   ApiGetEServicesFilters,
   ArchivingRow,
   CatalogQueryResult,
+  DateNameSortBy,
+  defaultDateNameSortBy,
+  ProducerEServiceMonitoringArchivingAgreements,
   Consumer,
   ConsumerEServicesSortBy,
   defaultConsumerEServicesSortBy,
@@ -1165,6 +1169,82 @@ export function catalogServiceBuilder(
         { q: q || undefined, sortBy: sortBy ?? defaultConsumerEServicesSortBy },
         { offset, limit }
       );
+    },
+
+    async getProducerEServiceMonitoringArchivingAgreements(
+      eserviceId: EServiceId,
+      descriptorId: DescriptorId,
+      {
+        offset,
+        limit,
+        q,
+        sortBy = defaultDateNameSortBy,
+      }: {
+        offset: number;
+        limit: number;
+        q?: string;
+        sortBy?: DateNameSortBy;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<ProducerEServiceMonitoringArchivingAgreements> {
+      logger.info(
+        `Retrieving archiving agreements for e-service ${eserviceId}, descriptor ${descriptorId}, q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const eservice = await retrieveEService(eserviceId, readModelService);
+      await assertRequesterIsDelegateProducerOrProducer(
+        eservice.data.producerId,
+        eservice.data.id,
+        authData,
+        readModelService
+      );
+      const descriptor = retrieveDescriptor(descriptorId, eservice);
+
+      const now = new Date();
+      const isBeingArchived = (d: Descriptor): boolean =>
+        (d.state === descriptorState.archiving ||
+          d.state === descriptorState.archivingSuspended) &&
+        d.archivingSchedule !== undefined &&
+        d.archivingSchedule.archivableOn > now;
+
+      const archivingSchedule = isBeingArchived(descriptor)
+        ? descriptor.archivingSchedule
+        : undefined;
+      if (!archivingSchedule) {
+        throw notValidDescriptorState(descriptor.id, descriptor.state);
+      }
+
+      const { results, totalCount } =
+        await readModelService.getDescriptorArchivingAgreements(
+          descriptorId,
+          { q, sortBy },
+          { offset, limit }
+        );
+
+      return {
+        eservice: { id: eservice.data.id, name: eservice.data.name },
+        version: descriptor.version,
+        otherVersions: eservice.data.descriptors
+          .filter((d) => d.id !== descriptor.id && isBeingArchived(d))
+          .sort((a, b) => Number(a.version) - Number(b.version))
+          .map((d) => ({ descriptorId: d.id, version: d.version })),
+        archivableOn: archivingSchedule.archivableOn.toJSON(),
+        results: results.map((r) => ({
+          agreement: {
+            id: r.agreementId,
+            state: agreementStateToApiAgreementState(r.agreementState),
+          },
+          consumer: {
+            id: r.consumerId,
+            name: r.consumerName,
+            kind: r.consumerKind,
+          },
+          submittedAt: r.submittedAt.toJSON(),
+        })),
+        pagination: { offset, limit, totalCount },
+      };
     },
 
     async getEServiceConsumers(

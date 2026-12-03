@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { bffApi } from "pagopa-interop-api-clients";
 import { WithLogger } from "pagopa-interop-commons";
-import { EServiceId } from "pagopa-interop-models";
+import { DescriptorId, EServiceId } from "pagopa-interop-models";
 
 import {
   toBffMonitoringArchiving,
   toBffProducerDashboardConsumer,
+  toBffProducerEServiceMonitoringArchivingAgreements,
 } from "../api/catalogApiConverter.js";
 import {
   toBffProducerDashboardConsumers,
@@ -22,6 +23,32 @@ export function producerDashboardServiceBuilder({
   catalogProcessClient,
 }: PagoPAInteropBeClients) {
   return {
+    async getProducerEServiceMonitoringArchivingAgreements(
+      eserviceId: EServiceId,
+      descriptorId: DescriptorId,
+      queries: {
+        offset: number;
+        limit: number;
+        q?: string | undefined;
+        sortBy?: bffApi.DateNameSortBy | undefined;
+      },
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<bffApi.ProducerEServiceMonitoringArchivingAgreements> {
+      logger.info(
+        `Retrieving archiving agreements for e-service ${eserviceId}, descriptor ${descriptorId}, q ${queries.q}, sortBy ${queries.sortBy}, offset ${queries.offset}, limit ${queries.limit}`
+      );
+
+      const result =
+        await catalogProcessClient.getProducerEServiceMonitoringArchivingAgreements(
+          {
+            params: { eserviceId, descriptorId },
+            queries,
+            headers,
+          }
+        );
+
+      return toBffProducerEServiceMonitoringArchivingAgreements(result);
+    },
     async getProducerDashboardSaturation(
       queries: {
         offset: number;
