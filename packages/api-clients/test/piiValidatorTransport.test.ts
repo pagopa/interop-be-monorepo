@@ -11,6 +11,8 @@ import {
   InteropTokenGenerator,
   RefreshableInteropToken,
   genericLogger,
+  PiiCategory,
+  piiCategories,
   personalDataPreventionUnavailable,
 } from "pagopa-interop-commons";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -117,6 +119,10 @@ afterEach(async () => {
 });
 
 describe("PII validator real HTTP transport", () => {
+  it("keeps the complete shared and generated category vocabularies equal", () => {
+    expect(piiValidatorApi.PiiCategory.options).toEqual(piiCategories);
+    expect(PiiCategory.options).toEqual(piiCategories);
+  });
   it.each([
     {
       name: "HTTP 400",
@@ -238,6 +244,29 @@ describe("PII validator real HTTP transport", () => {
     }
   );
 
+  it("times out a delayed HTTP response after ten seconds with a sanitized error", async () => {
+    const received = vi.fn();
+    let responseTimer: ReturnType<typeof setTimeout> | undefined;
+    const baseUrl = await listen((req, res) => {
+      req.resume();
+      received();
+      responseTimer = setTimeout(() => sendJson(res, verdict), 12_000);
+    });
+    const started = performance.now();
+    try {
+      const error = await createPiiValidatorTransport({ baseUrl })(
+        request,
+        context
+      ).catch((caught: unknown) => caught);
+      expectUnavailable(error);
+      expect(performance.now() - started).toBeGreaterThanOrEqual(9_500);
+      expect(performance.now() - started).toBeLessThan(12_000);
+      expect(received).toHaveBeenCalledTimes(1);
+    } finally {
+      clearTimeout(responseTimer);
+    }
+  });
+
   it("accepts a response after the former two-second PII timeout", async () => {
     const received = vi.fn((req: IncomingMessage, res: ServerResponse) => {
       req.resume();
@@ -297,6 +326,39 @@ const accepted = {
 };
 
 describe("application capability over real HTTP", () => {
+  it("fails open after ten seconds when the HTTP server never responds", async () => {
+    const received = vi.fn();
+    const baseUrl = await listen((req) => {
+      req.resume();
+      received();
+    });
+    const warn = vi.spyOn(genericLogger, "warn");
+    const prevention = createPersonalDataPrevention({
+      transport: createPiiValidatorTransport({ baseUrl }),
+      interopToken: tokenManager(),
+    });
+    const started = performance.now();
+    const operation = prevention.assertAllowed(request, applicationContext);
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const result = await Promise.race([
+        operation.then(() => "allowed"),
+        new Promise<string>((resolve) => {
+          watchdog = setTimeout(() => resolve("still pending"), 12_000);
+        }),
+      ]);
+      expect(result).toBe("allowed");
+      expect(performance.now() - started).toBeGreaterThanOrEqual(9_500);
+      expect(performance.now() - started).toBeLessThan(12_000);
+      expect(received).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(warning);
+    } finally {
+      clearTimeout(watchdog);
+      servers[servers.length - 1].closeAllConnections();
+      await operation;
+    }
+  });
+
   it.each(["clean", "pii", "http", "json", "reset"] as const)(
     "preserves batch/authentication and privacy with non-silent logging: %s",
     async (outcome) => {
