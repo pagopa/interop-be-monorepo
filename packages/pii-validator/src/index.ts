@@ -8,8 +8,8 @@ import { createPiiSuspectsStore } from "./services/piiSuspectsStore.js";
 
 const service = detectionServiceBuilder();
 const piiSuspectsStore = createPiiSuspectsStore(
-  config.PII_DETECTIONS_S3_BUCKET,
-  config.PII_DETECTIONS_S3_PATH,
+  config.piiDetectionsS3Bucket,
+  config.piiDetectionsS3Path,
   initFileManager({ ...config, logLevel: "info" }),
   logger({ serviceName: serviceName.PII_VALIDATOR })
 );

@@ -68,40 +68,40 @@ describe("detection piiSuspects S3 store", () => {
   it("configures the S3 path with the existing prefix as default", async () => {
     const { PiiValidatorConfig } = await import("../../src/config/config.js");
     const env = { ...process.env, PII_DETECTIONS_S3_PATH: undefined };
-    expect(PiiValidatorConfig.parse(env).PII_DETECTIONS_S3_PATH).toBe(
+    expect(PiiValidatorConfig.parse(env).piiDetectionsS3Path).toBe(
       "detection-samples"
     );
     expect(
       PiiValidatorConfig.parse({
         ...env,
         PII_DETECTIONS_S3_PATH: "custom/nested",
-      }).PII_DETECTIONS_S3_PATH
+      }).piiDetectionsS3Path
     ).toBe("custom/nested");
-    for (const path of ["", "  "]) {
+    for (const path of ["", "  ", " custom/nested "]) {
       expect(
-        PiiValidatorConfig.safeParse({
+        PiiValidatorConfig.parse({
           ...env,
           PII_DETECTIONS_S3_PATH: path,
-        }).success
-      ).toBe(false);
+        }).piiDetectionsS3Path
+      ).toBe(path);
     }
   });
-  it("rejects missing, empty and whitespace-only buckets at startup configuration", async () => {
+  it("requires a bucket while preserving its configured string value", async () => {
     const { PiiValidatorConfig } = await import("../../src/config/config.js");
-    for (const bucket of [undefined, "", "  "]) {
-      expect(
-        PiiValidatorConfig.safeParse({
-          ...process.env,
-          PII_DETECTIONS_S3_BUCKET: bucket,
-        }).success
-      ).toBe(false);
-    }
     expect(
       PiiValidatorConfig.safeParse({
         ...process.env,
-        PII_DETECTIONS_S3_BUCKET: "synthetic-bucket",
+        PII_DETECTIONS_S3_BUCKET: undefined,
       }).success
-    ).toBe(true);
+    ).toBe(false);
+    for (const bucket of ["", "  ", "synthetic-bucket", " synthetic-bucket "]) {
+      expect(
+        PiiValidatorConfig.parse({
+          ...process.env,
+          PII_DETECTIONS_S3_BUCKET: bucket,
+        }).piiDetectionsS3Bucket
+      ).toBe(bucket);
+    }
   });
 
   it("uploads exact JSON with checksum under distinct opaque keys and logs only bucket and key", async () => {

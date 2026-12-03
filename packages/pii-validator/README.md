@@ -39,7 +39,9 @@ Detected fields are stored best-effort after the HTTP response finishes, using
 opaque UUID object names. Configure `PII_DETECTIONS_S3_BUCKET` for the bucket and
 `PII_DETECTIONS_S3_PATH` for the key prefix (without a trailing slash). The path
 is optional and defaults to `detection-samples`, preserving existing object keys:
-`<prefix>/<UUID>.json`. Explicit empty or whitespace-only prefixes fail startup.
+`<prefix>/<UUID>.json`. Bucket and path values are used as configured, without
+trimming or non-empty validation. The default applies only when the path variable
+is absent; an explicit empty path produces `/UUID.json`.
 For example, `PII_DETECTIONS_S3_PATH=pii/suspects` stores objects under
 `pii/suspects/<UUID>.json`. Bucket access, encryption and lifecycle policies remain
 environment-specific activation prerequisites.

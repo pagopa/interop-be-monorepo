@@ -10,14 +10,15 @@ export const PiiValidatorConfig = CommonHTTPServiceConfig.and(
 )
   .and(FileManagerConfig)
   .and(
-    z.object({
-      PII_DETECTIONS_S3_BUCKET: z.string().trim().min(1),
-      PII_DETECTIONS_S3_PATH: z
-        .string()
-        .trim()
-        .min(1)
-        .default("detection-samples"),
-    })
+    z
+      .object({
+        PII_DETECTIONS_S3_BUCKET: z.string(),
+        PII_DETECTIONS_S3_PATH: z.string().default("detection-samples"),
+      })
+      .transform((c) => ({
+        piiDetectionsS3Bucket: c.PII_DETECTIONS_S3_BUCKET,
+        piiDetectionsS3Path: c.PII_DETECTIONS_S3_PATH,
+      }))
   );
 
 type PiiValidatorConfig = z.infer<typeof PiiValidatorConfig>;
