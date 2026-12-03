@@ -62,16 +62,23 @@ afterAll(async () => {
   await jwksServer.close();
 });
 
+const save = vi.fn(async () => undefined);
 const postDetect = async (authorization?: string, path = "/detect") => {
-  const api = await createApp(fakeService, { save: async () => undefined });
+  const api = await createApp(fakeService, { save });
   const call = request(api)
     .post(path)
     .set("X-Correlation-Id", correlationId)
     .send({ fields: [{ fieldId: "title", text: "synthetic neutral text" }] });
 
-  return authorization == null
+  const response = await (authorization == null
     ? call
-    : call.set("Authorization", authorization);
+    : call.set("Authorization", authorization));
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  if (response.status !== constants.HTTP_STATUS_OK) {
+    expect(fakeService.detect).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  }
+  return response;
 };
 
 beforeEach(() => {
@@ -162,6 +169,66 @@ describe("POST /detect authentication boundary", () => {
     expect(response.headers["content-type"]).toMatch(
       /^application\/problem\+json\b/
     );
+  });
+
+  it("saves detected fields only after finish with a verified internal token", async () => {
+    const fields = [
+      { fieldId: "contact", text: "sample@example.com" },
+      { fieldId: "clean", text: "synthetic neutral text" },
+    ];
+    const results = [
+      { fieldId: "contact", detectedCategories: ["EMAIL_ADDRESS" as const] },
+      { fieldId: "clean", detectedCategories: [] },
+    ];
+    const events: string[] = [];
+    const detect = vi.fn<DetectionService["detect"]>(async () => ({ results }));
+    let release: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let completed = false;
+    const saveDetected = vi.fn(async () => {
+      events.push("save");
+      await pending;
+      completed = true;
+    });
+    const app = await createApp({ detect }, { save: saveDetected });
+    const originalEmit = app.response.emit;
+    const emit = vi.spyOn(app.response, "emit").mockImplementation(function (
+      this: typeof app.response,
+      event,
+      ...args
+    ) {
+      if (event === "finish") events.push("finish");
+      return originalEmit.call(this, event, ...args);
+    });
+    try {
+      const token = await sign({
+        ...createPayload(authRole.INTERNAL_ROLE),
+        aud: audience,
+      });
+      const response = await request(app)
+        .post("/detect")
+        .set("X-Correlation-Id", correlationId)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ fields });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(response.status).toBe(constants.HTTP_STATUS_OK);
+      expect(response.body).toEqual({ results });
+      expect(detect).toHaveBeenCalledExactlyOnceWith({ fields });
+      expect(events).toEqual(["finish", "save"]);
+      expect(completed).toBe(false);
+      expect(saveDetected).toHaveBeenCalledExactlyOnceWith({
+        correlationId,
+        fields: [
+          { text: "sample@example.com", detectedCategories: ["EMAIL_ADDRESS"] },
+        ],
+      });
+    } finally {
+      release();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      emit.mockRestore();
+    }
   });
 
   it("allows a verified internal token to invoke detection", async () => {

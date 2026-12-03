@@ -31,7 +31,7 @@ Email candidates are blocks of the characters an address can contain: Unicode le
 
 Alphanumeric candidates are whole Moo tokens of Unicode letters, marks, numbers and underscores, with at least nine UTF-16 code units and no linguistic segmentation. Dots and apostrophes end a token, so `C.F.RSSMRA80A01H501U`, `n.CA12345AA` and `dell'IT60 X054 2811 1010 0000 0123 456` yield the document. Mobile numbers are validated on the numeric candidate alone, so a number after a list marker, an address or a time (`1. 3494096457`, `Via Roma 10, 3494096457`) is recognized.
 
-`PERSON` is deliberately excluded. No NLP model, process integration or accuracy evaluation is included.
+No NLP model, process integration or accuracy evaluation is included.
 
 ## S3 storage configuration
 
