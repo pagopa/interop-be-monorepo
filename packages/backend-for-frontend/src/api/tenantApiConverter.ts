@@ -115,30 +115,9 @@ export type RegistryAttributesMap = Map<
   attributeRegistryApi.Attribute
 >;
 
-export function getSubunitPropagationFlags(
-  tenant: tenantApi.Tenant,
-  registryAttribute: attributeRegistryApi.Attribute
-): Pick<
-  bffApi.StandardCertifiedTenantAttribute,
-  | "subunitPropagationEnabled"
-  | "isPropagationEnabledToSubunits"
-  | "isPropagatedFromRootTenant"
-> {
-  const propagationEnabled =
-    registryAttribute.subunitPropagationEnabled === true;
-  const isSubunit = tenant.subUnitType !== undefined;
-
-  return {
-    subunitPropagationEnabled: registryAttribute.subunitPropagationEnabled,
-    isPropagationEnabledToSubunits: propagationEnabled && !isSubunit,
-    isPropagatedFromRootTenant: propagationEnabled && isSubunit,
-  };
-}
-
 const toBffApiCertifiedTenantAttribute = (
   tenantAttribute: tenantApi.CertifiedTenantAttribute,
-  registryAttributesMap: RegistryAttributesMap,
-  tenant: tenantApi.Tenant
+  registryAttributesMap: RegistryAttributesMap
 ): bffApi.CertifiedTenantAttribute | undefined => {
   const registryAttribute = registryAttributesMap.get(tenantAttribute.id);
 
@@ -150,15 +129,15 @@ const toBffApiCertifiedTenantAttribute = (
         description: registryAttribute.description,
         assignmentTimestamp: tenantAttribute.assignmentTimestamp,
         revocationTimestamp: tenantAttribute.revocationTimestamp,
-        ...getSubunitPropagationFlags(tenant, registryAttribute),
+        subunitPropagationEnabled:
+          registryAttribute.subunitPropagationEnabled ?? false,
       }
     : undefined;
 };
 
 export const toBffApiCertifiedDiscreteTenantAttribute = (
   tenantAttribute: tenantApi.CertifiedDiscreteTenantAttribute,
-  registryAttributesMap: RegistryAttributesMap,
-  tenant: tenantApi.Tenant
+  registryAttributesMap: RegistryAttributesMap
 ): bffApi.CertifiedDiscreteTenantAttribute | undefined => {
   const registryAttribute = registryAttributesMap.get(tenantAttribute.id);
 
@@ -171,7 +150,8 @@ export const toBffApiCertifiedDiscreteTenantAttribute = (
         assignmentTimestamp: tenantAttribute.assignmentTimestamp,
         revocationTimestamp: tenantAttribute.revocationTimestamp,
         discreteValue: tenantAttribute.discreteValue,
-        ...getSubunitPropagationFlags(tenant, registryAttribute),
+        subunitPropagationEnabled:
+          registryAttribute.subunitPropagationEnabled ?? false,
       }
     : undefined;
 };
@@ -220,21 +200,18 @@ export function toBffApiCertifiedTenantAttributes(
     | tenantApi.CertifiedTenantAttribute
     | tenantApi.CertifiedDiscreteTenantAttribute
   >,
-  registryAttributesMap: RegistryAttributesMap,
-  tenant: tenantApi.Tenant
+  registryAttributesMap: RegistryAttributesMap
 ): bffApi.CertifiedAttributesResponse["attributes"] {
   return certifiedAttributes
     .map((tenantAttribute) =>
       "discreteValue" in tenantAttribute
         ? toBffApiCertifiedDiscreteTenantAttribute(
             tenantAttribute,
-            registryAttributesMap,
-            tenant
+            registryAttributesMap
           )
         : toBffApiCertifiedTenantAttribute(
             tenantAttribute,
-            registryAttributesMap,
-            tenant
+            registryAttributesMap
           )
     )
     .filter(isDefined);
@@ -292,8 +269,7 @@ export function toBffApiTenant(
     attributes: {
       certified: toBffApiCertifiedTenantAttributes(
         [...certifiedAttributes, ...certifiedDiscreteAttributes],
-        registryAttributesMap,
-        tenant
+        registryAttributesMap
       ),
       declared: toBffApiDeclaredTenantAttributes(
         declaredAttributes,

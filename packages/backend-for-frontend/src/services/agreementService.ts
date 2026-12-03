@@ -886,8 +886,7 @@ export async function enrichAgreement(
   );
   const tenantAttributes = enhanceTenantAttributes(
     consumer.attributes,
-    attributes,
-    consumer
+    attributes
   );
 
   const delegationInfo = await match(delegation)

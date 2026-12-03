@@ -242,8 +242,6 @@ describe("enrichAgreement", () => {
         assignmentTimestamp: certifiedAssignmentTimestamp,
         revocationTimestamp: undefined,
         subunitPropagationEnabled: true,
-        isPropagationEnabledToSubunits: false,
-        isPropagatedFromRootTenant: true,
       },
       {
         kind: tenantAttributeKind.certifiedDiscrete,
@@ -252,9 +250,7 @@ describe("enrichAgreement", () => {
         description: tenantCertifiedDiscreteRegistryAttribute.description,
         assignmentTimestamp: certifiedDiscreteAssignmentTimestamp,
         revocationTimestamp: undefined,
-        subunitPropagationEnabled: undefined,
-        isPropagationEnabledToSubunits: false,
-        isPropagatedFromRootTenant: false,
+        subunitPropagationEnabled: false,
         discreteValue: 42,
       },
     ]);

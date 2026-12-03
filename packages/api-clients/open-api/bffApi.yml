@@ -18465,24 +18465,13 @@ components:
         subunitPropagationEnabled:
           type: boolean
           description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled.
-        isPropagationEnabledToSubunits:
-          type: boolean
-          description: >-
-            True when the tenant is a main entity (no subUnitType) and the
-            propagation of the certified attribute to its subunits (AOO/UO) is enabled.
-        isPropagatedFromRootTenant:
-          type: boolean
-          description: >-
-            True when the tenant is a subunit (AOO/UO) and the certified attribute
-            has been propagated from its main entity.
       required:
         - kind
         - id
         - name
         - description
         - assignmentTimestamp
-        - isPropagationEnabledToSubunits
-        - isPropagatedFromRootTenant
+        - subunitPropagationEnabled
     CertifiedDiscreteTenantAttribute:
       type: object
       additionalProperties: false
@@ -18511,16 +18500,6 @@ components:
         subunitPropagationEnabled:
           type: boolean
           description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled.
-        isPropagationEnabledToSubunits:
-          type: boolean
-          description: >-
-            True when the tenant is a main entity (no subUnitType) and the
-            propagation of the certified attribute to its subunits (AOO/UO) is enabled.
-        isPropagatedFromRootTenant:
-          type: boolean
-          description: >-
-            True when the tenant is a subunit (AOO/UO) and the certified attribute
-            has been propagated from its main entity.
       required:
         - kind
         - id
@@ -18528,8 +18507,7 @@ components:
         - description
         - assignmentTimestamp
         - discreteValue
-        - isPropagationEnabledToSubunits
-        - isPropagatedFromRootTenant
+        - subunitPropagationEnabled
     TenantRemoteId:
       type: object
       additionalProperties: false

@@ -29,7 +29,6 @@ import {
   toBffApiCertifiedDiscreteTenantAttribute,
   toBffApiDeclaredTenantAttributes,
   toBffApiVerifiedTenantAttributes,
-  getSubunitPropagationFlags,
 } from "../api/tenantApiConverter.js";
 import { TenantProcessClient } from "../clients/clientsProvider.js";
 import { config } from "../config/config.js";
@@ -286,8 +285,7 @@ export function tenantServiceBuilder(
 
       const attributes = toBffApiCertifiedTenantAttributes(
         [...certifiedAttributes, ...certifiedDiscreteAttributes],
-        registryAttributesMap,
-        tenant
+        registryAttributesMap
       );
 
       return { attributes };
@@ -559,8 +557,7 @@ export function tenantServiceBuilder(
 
 export function enhanceTenantAttributes(
   tenantAttributes: tenantApi.TenantAttribute[],
-  registryAttributes: attributeRegistryApi.Attribute[],
-  tenant: tenantApi.Tenant
+  registryAttributes: attributeRegistryApi.Attribute[]
 ): bffApi.TenantAttributes {
   const registryAttributesMap: Map<string, bffApi.Attribute> = new Map(
     registryAttributes.map((attribute) => [attribute.id, attribute])
@@ -571,13 +568,11 @@ export function enhanceTenantAttributes(
     .filter(isDefined);
 
   const certifiedAttributes = tenantAttributes
-    .map((attr) =>
-      getCertifiedTenantAttribute(attr, registryAttributesMap, tenant)
-    )
+    .map((attr) => getCertifiedTenantAttribute(attr, registryAttributesMap))
     .filter(isDefined);
   const certifiedDiscreteAttributes = tenantAttributes
     .map((attr) =>
-      getCertifiedDiscreteTenantAttribute(attr, registryAttributesMap, tenant)
+      getCertifiedDiscreteTenantAttribute(attr, registryAttributesMap)
     )
     .filter(isDefined);
 
@@ -617,8 +612,7 @@ function getDeclaredTenantAttribute(
 
 function getCertifiedTenantAttribute(
   attribute: tenantApi.TenantAttribute,
-  registryAttributeMap: Map<string, attributeRegistryApi.Attribute>,
-  tenant: tenantApi.Tenant
+  registryAttributeMap: Map<string, attributeRegistryApi.Attribute>
 ): bffApi.CertifiedTenantAttribute | undefined {
   if (!attribute.certified) {
     return undefined;
@@ -635,20 +629,19 @@ function getCertifiedTenantAttribute(
     description: registryAttribute.description,
     assignmentTimestamp: attribute.certified.assignmentTimestamp,
     revocationTimestamp: attribute.certified.revocationTimestamp,
-    ...getSubunitPropagationFlags(tenant, registryAttribute),
+    subunitPropagationEnabled:
+      registryAttribute.subunitPropagationEnabled ?? false,
   };
 }
 
 function getCertifiedDiscreteTenantAttribute(
   attribute: tenantApi.TenantAttribute,
-  registryAttributeMap: Map<string, attributeRegistryApi.Attribute>,
-  tenant: tenantApi.Tenant
+  registryAttributeMap: Map<string, attributeRegistryApi.Attribute>
 ): bffApi.CertifiedDiscreteTenantAttribute | undefined {
   return attribute.certifiedDiscrete
     ? toBffApiCertifiedDiscreteTenantAttribute(
         attribute.certifiedDiscrete,
-        registryAttributeMap,
-        tenant
+        registryAttributeMap
       )
     : undefined;
 }
