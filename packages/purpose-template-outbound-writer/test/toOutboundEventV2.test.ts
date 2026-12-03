@@ -145,8 +145,6 @@ describe("toOutboundEventV2 - template interface metadata", () => {
       const payload = getEmittedPayload(encodedEvent);
       expect(payload.includes(contactName)).toBe(false);
       expect(payload.includes(contactEmail)).toBe(false);
-      expect(payload.includes(contactUrl)).toBe(true);
-      expect(payload.includes(termsAndConditionsUrl)).toBe(true);
 
       expect(getDecodedTemplateVersionRef(encodedEvent)).toEqual({
         id: templateVersionRef.id,

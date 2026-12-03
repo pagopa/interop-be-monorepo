@@ -154,7 +154,7 @@ describe("post-response detection sample persistence", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({ fields: [{ fieldId: "large", text: "x".repeat(150_000) }] });
     await settledFinish();
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(413);
     expect(detect).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
   });
