@@ -744,6 +744,12 @@ export function readModelServiceBuilderSQL(
               desc(sql`${descriptor.version}::integer`)
             )
         );
+      const countedEServiceStates = [
+        descriptorState.published,
+        descriptorState.suspended,
+        descriptorState.archiving,
+        descriptorState.archivingSuspended,
+      ];
       const eservices = readmodelDB.$with("dashboard_eservice_counts").as(
         readmodelDB
           .select({
@@ -766,14 +772,7 @@ export function readModelServiceBuilderSQL(
                 .as("archiving_suspended"),
           })
           .from(latestDescriptors)
-          .where(
-            inArray(latestDescriptors.state, [
-              descriptorState.published,
-              descriptorState.suspended,
-              descriptorState.archiving,
-              descriptorState.archivingSuspended,
-            ])
-          )
+          .where(inArray(latestDescriptors.state, countedEServiceStates))
       );
       const purpose = purposeInReadmodelPurpose;
       const version = purposeVersionInReadmodelPurpose;
@@ -807,14 +806,21 @@ export function readModelServiceBuilderSQL(
       const purposes = readmodelDB.$with("dashboard_purpose_counts").as(
         readmodelDB
           .select({
-            active: sql`coalesce(sum(${purposesByFruition.active}), 0)`
-              .mapWith(Number)
-              .as("active_purposes"),
+            // Only purposes of counted e-services, so that the average has
+            // the same e-service set in numerator and denominator
+            activeOnCountedEServices:
+              sql`coalesce(sum(${purposesByFruition.active}) filter (where ${inArray(latestDescriptors.state, countedEServiceStates)}), 0)`
+                .mapWith(Number)
+                .as("active_purposes_on_counted_eservices"),
             waiting: sql`coalesce(sum(${purposesByFruition.waiting}), 0)`
               .mapWith(Number)
               .as("waiting_purposes"),
           })
           .from(purposesByFruition)
+          .leftJoin(
+            latestDescriptors,
+            eq(latestDescriptors.eserviceId, purposesByFruition.eserviceId)
+          )
       );
       const agreement = agreementInReadmodelAgreement;
       const agreements = readmodelDB.$with("dashboard_agreement_counts").as(
@@ -886,7 +892,7 @@ export function readModelServiceBuilderSQL(
             purposesWithoutAgreement: agreements.purposesWithoutAgreement,
           },
           averageActivePurposesPerEService:
-            sql`case when ${eservices.total} = 0 then 0 else round(${purposes.active}::numeric / ${eservices.total}, 1) end`.mapWith(
+            sql`case when ${eservices.total} = 0 then 0 else round(${purposes.activeOnCountedEServices}::numeric / ${eservices.total}, 1) end`.mapWith(
               Number
             ),
         })

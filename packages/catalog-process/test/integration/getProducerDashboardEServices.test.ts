@@ -289,6 +289,25 @@ describe("getProducerDashboardEServices", () => {
     expect(result.averageActivePurposesPerEService).toBe(0);
   });
 
+  it("should compute the average only on active purposes of counted e-services", async () => {
+    const counted = await addEService();
+    await addPurpose(counted, generateId(), [purposeVersionState.active]);
+    await addPurpose(counted, generateId(), [purposeVersionState.active]);
+    await addEService();
+    const archived = await addEService([descriptorState.archived]);
+    await addPurpose(archived, generateId(), [purposeVersionState.active]);
+    await addPurpose(archived, generateId(), [purposeVersionState.active]);
+    const draftOnly = await addEService([descriptorState.draft]);
+    await addPurpose(draftOnly, generateId(), [purposeVersionState.active]);
+    await addPurpose(archived, generateId(), [
+      purposeVersionState.waitingForApproval,
+    ]);
+    const result = await catalogService.getProducerDashboardEServices(context);
+    expect(result.eservices.total).toBe(2);
+    expect(result.averageActivePurposesPerEService).toBe(1);
+    expect(result.waitingForApprovalPurposes).toBe(1);
+  });
+
   it("should exclude owned e-services actively delegated to another producer", async () => {
     const owned = await addEService();
     await addOneDelegation({
