@@ -33,9 +33,9 @@ import { TenantProcessClient } from "../clients/clientsProvider.js";
 import { config } from "../config/config.js";
 import { BffAppContext } from "../utilities/context.js";
 import {
-  omitUnavailableTenantContact,
+  getOptionalTenantContact,
   tenantContactRequestError,
-} from "../utilities/tenantContactErrors.js";
+} from "../utilities/tenantContact.js";
 import { getAllBulkAttributes } from "./attributeService.js";
 
 async function getRegistryAttributesMap(
@@ -127,9 +127,11 @@ export function tenantServiceBuilder(
         headers
       );
 
-      const tenantContactMail = await tenantProcessClient.tenant
-        .getTenantContact({ params: { tenantId: tenant.id }, headers })
-        .catch(omitUnavailableTenantContact(logger));
+      const tenantContactMail = await getOptionalTenantContact(
+        tenantProcessClient,
+        tenant.id,
+        { headers, logger }
+      );
       return toBffApiTenant(
         tenant,
         certifiedAttributes,

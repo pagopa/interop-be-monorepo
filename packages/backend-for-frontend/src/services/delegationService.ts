@@ -31,7 +31,7 @@ import {
 } from "../model/errors.js";
 import { BffAppContext, Headers } from "../utilities/context.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
-import { omitUnavailableTenantContact } from "../utilities/tenantContactErrors.js";
+import { getOptionalTenantContact } from "../utilities/tenantContact.js";
 
 // eslint-disable-next-line max-params
 async function enhanceDelegation<
@@ -552,9 +552,11 @@ export function delegationServiceBuilder(
               headers,
             });
 
-            const producerContactMail = await tenantClient.tenant
-              .getTenantContact({ params: { tenantId: producer.id }, headers })
-              .catch(omitUnavailableTenantContact(logger));
+            const producerContactMail = await getOptionalTenantContact(
+              tenantClient,
+              producer.id,
+              { headers, logger }
+            );
             return {
               id: eservice.id,
               name: eservice.name,

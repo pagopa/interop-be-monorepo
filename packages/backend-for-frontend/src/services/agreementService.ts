@@ -41,7 +41,7 @@ import {
 import { getLatestActiveDescriptor } from "../model/modelMappingUtils.js";
 import { BffAppContext, Headers } from "../utilities/context.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
-import { omitUnavailableTenantContact } from "../utilities/tenantContactErrors.js";
+import { getOptionalTenantContact } from "../utilities/tenantContact.js";
 import { getAllBulkAttributes } from "./attributeService.js";
 import { getTenantById } from "./delegationService.js";
 import { enhanceTenantAttributes } from "./tenantService.js";
@@ -775,12 +775,11 @@ async function enrichAgreementListEntry(
     if (cached) {
       return cached;
     }
-    const contactMail = clients.tenantProcessClient.tenant
-      .getTenantContact({
-        params: { tenantId },
-        headers: ctx.headers,
-      })
-      .catch(omitUnavailableTenantContact(ctx.logger));
+    const contactMail = getOptionalTenantContact(
+      clients.tenantProcessClient,
+      tenantId,
+      ctx
+    );
     cachedContacts.set(tenantId, contactMail);
     return contactMail;
   };
@@ -916,12 +915,11 @@ export async function enrichAgreement(
         headers: ctx.headers,
       });
 
-      const tenantContactMail = await clients.tenantProcessClient.tenant
-        .getTenantContact({
-          params: { tenantId: tenant.id },
-          headers: ctx.headers,
-        })
-        .catch(omitUnavailableTenantContact(ctx.logger));
+      const tenantContactMail = await getOptionalTenantContact(
+        clients.tenantProcessClient,
+        tenant.id,
+        ctx
+      );
       return {
         id: delegation.id,
         delegate: {
@@ -935,9 +933,7 @@ export async function enrichAgreement(
 
   const [producerContactMail, consumerContactMail] = await Promise.all(
     [producer, consumer].map(({ id: tenantId }) =>
-      clients.tenantProcessClient.tenant
-        .getTenantContact({ params: { tenantId }, headers: ctx.headers })
-        .catch(omitUnavailableTenantContact(ctx.logger))
+      getOptionalTenantContact(clients.tenantProcessClient, tenantId, ctx)
     )
   );
   return {

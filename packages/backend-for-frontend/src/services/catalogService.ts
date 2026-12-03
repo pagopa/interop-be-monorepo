@@ -88,7 +88,7 @@ import {
   createDescriptorDocumentZipFile,
 } from "../utilities/fileUtils.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
-import { omitUnavailableTenantContact } from "../utilities/tenantContactErrors.js";
+import { getOptionalTenantContact } from "../utilities/tenantContact.js";
 import { getUseCases } from "../utilities/useCasesUtils.js";
 import {
   getAllAgreements,
@@ -282,9 +282,10 @@ const enhanceProducerEService = async (
     delegation && delegator && delegate
       ? await Promise.all(
           [delegator, delegate].map(({ id: tenantId }) =>
-            tenantProcessClient.tenant
-              .getTenantContact({ params: { tenantId }, headers })
-              .catch(omitUnavailableTenantContact(logger))
+            getOptionalTenantContact(tenantProcessClient, tenantId, {
+              headers,
+              logger,
+            })
           )
         )
       : [];
@@ -745,16 +746,15 @@ export function catalogServiceBuilder(
 
       const [producerTenantContactMail, delegateContactMail] =
         await Promise.all([
-          tenantProcessClient.tenant
-            .getTenantContact({
-              params: { tenantId: producerTenant.id },
-              headers,
-            })
-            .catch(omitUnavailableTenantContact(logger)),
+          getOptionalTenantContact(tenantProcessClient, producerTenant.id, {
+            headers,
+            logger,
+          }),
           delegate &&
-            tenantProcessClient.tenant
-              .getTenantContact({ params: { tenantId: delegate.id }, headers })
-              .catch(omitUnavailableTenantContact(logger)),
+            getOptionalTenantContact(tenantProcessClient, delegate.id, {
+              headers,
+              logger,
+            }),
         ]);
       const producerDescriptorEService =
         await enhanceEServiceToBffCatalogApiProducerDescriptorEService(
@@ -1322,9 +1322,11 @@ export function catalogServiceBuilder(
         headers
       );
 
-      const producerTenantContactMail = await tenantProcessClient.tenant
-        .getTenantContact({ params: { tenantId: producerTenant.id }, headers })
-        .catch(omitUnavailableTenantContact(logger));
+      const producerTenantContactMail = await getOptionalTenantContact(
+        tenantProcessClient,
+        producerTenant.id,
+        { headers, logger }
+      );
       return {
         id: descriptor.id,
         version: descriptor.version,
