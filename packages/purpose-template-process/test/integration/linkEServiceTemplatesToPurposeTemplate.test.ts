@@ -16,6 +16,7 @@ import {
   PurposeTemplateEServiceTemplateLinkedV2,
   PurposeTemplateId,
   Tenant,
+  eserviceMode,
   eserviceTemplateVersionState,
   generateId,
   purposeTemplateState,
@@ -275,6 +276,29 @@ describe("linkEServiceTemplatesToPurposeTemplate", () => {
         pt.id
       )
     );
+  });
+
+  it("should reject linking a RECEIVE e-service template", async () => {
+    const template: EServiceTemplate = {
+      ...makeTemplate(),
+      mode: eserviceMode.receive,
+    };
+    await addOneTenant(tenant);
+    await addOnePurposeTemplate(purposeTemplate);
+    await addOneEServiceTemplate(template);
+
+    await expect(
+      purposeTemplateService.linkEServiceTemplatesToPurposeTemplate(
+        purposeTemplate.id,
+        [template.id],
+        getMockContext({ authData: getMockAuthData(tenant.id) })
+      )
+    ).rejects.toMatchObject({
+      code: "associationEServiceTemplatesForPurposeTemplateFailed",
+      detail: expect.stringContaining(
+        `E-service template ${template.id} is in RECEIVE mode`
+      ),
+    });
   });
 
   it("should throw associationEServiceTemplatesForPurposeTemplateFailed on personalData mismatch", async () => {
