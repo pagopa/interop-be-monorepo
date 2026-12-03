@@ -44,9 +44,6 @@ export async function handleTenantCertifiedAttributeAssigned(
   }
 
   const tenant = fromTenantV2(tenantV2Msg);
-  const isSubUnit =
-    tenant.subUnitType === tenantUnitType.AOO ||
-    tenant.subUnitType === tenantUnitType.UO;
 
   const [htmlTemplate, attribute] = await Promise.all([
     retrieveHTMLTemplate(
@@ -62,10 +59,17 @@ export async function handleTenantCertifiedAttributeAssigned(
     return [];
   }
 
-  const isPropagatedIPAAttribute =
-    isSubUnit &&
+  const isSubUnit =
+    tenant.subUnitType === tenantUnitType.AOO ||
+    tenant.subUnitType === tenantUnitType.UO;
+
+  const isIPACertifiedAttribute =
     attribute.kind === attributeKind.certified &&
-    attribute.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER &&
+    attribute.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER;
+
+  const isIPAAttributePropagatedFromParentTenant =
+    isSubUnit &&
+    isIPACertifiedAttribute &&
     attribute.subunitPropagationEnabled === true;
 
   const targets = await getRecipientsForTenants({
@@ -99,7 +103,7 @@ export async function handleTenantCertifiedAttributeAssigned(
         ...(t.type === "Tenant" ? { recipientName: tenant.name } : {}),
         certifierName,
         attributeName: attribute.name,
-        isPropagatedIPAAttribute,
+        isIPAAttributePropagatedFromParentTenant,
         selfcareId: t.selfcareId,
         bffUrl: config.bffUrl,
       }),
