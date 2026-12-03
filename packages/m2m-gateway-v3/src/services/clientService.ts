@@ -399,7 +399,7 @@ export function clientServiceBuilder(clients: PagoPAInteropBeClients) {
 
     async updateClient(
       clientId: ClientId,
-      seed: m2mGatewayApiV3.ClientUpdateSeed,
+      seed: m2mGatewayApiV3.PatchUpdateClientSeed,
       { logger, headers }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApiV3.Client> {
       logger.info(`Updating client with id ${clientId}`);
