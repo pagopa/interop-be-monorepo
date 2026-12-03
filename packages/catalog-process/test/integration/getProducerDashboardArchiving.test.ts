@@ -376,6 +376,24 @@ describe("getProducerDashboardArchiving", () => {
     });
   });
 
+  it("should return an empty page with the total count when the offset exceeds the results", async () => {
+    await addEService([
+      scheduledDescriptor("1", archivingScope.descriptor, inDays(5)),
+      scheduledDescriptor("2", archivingScope.descriptor, inDays(6)),
+    ]);
+    await addEService([
+      scheduledDescriptor("1", archivingScope.eservice, inDays(7)),
+      scheduledDescriptor("2", archivingScope.eservice, inDays(7)),
+    ]);
+
+    expect(
+      await catalogService.getProducerDashboardArchiving(
+        { offset: 10, limit: 2 },
+        context
+      )
+    ).toEqual({ results: [], totalCount: 3 });
+  });
+
   it("should exclude own e-services delegated to another producer", async () => {
     const delegated = await addEService([
       scheduledDescriptor("1", archivingScope.descriptor, inDays(5)),
