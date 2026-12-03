@@ -31,55 +31,58 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
       .mockResolvedValue(mockEService);
   });
 
-  it.each([400, 500])(
-    "propagates Catalog prevention Problem %s",
-    async (status) => {
-      const detail =
+  it.each([
+    { status: 400, outcome: "preserves the legacy Catalog rejection" },
+    {
+      status: 500,
+      outcome: "sanitizes a malformed Catalog PII rejection on HTTP 500",
+    },
+  ])("$outcome", async ({ status }) => {
+    const detail =
+      status === 400
+        ? "The description contains personal data"
+        : "Personal data prevention is unavailable";
+    const problem = {
+      type: "about:blank",
+      status,
+      title:
         status === 400
-          ? "The description contains personal data"
-          : "Personal data prevention is unavailable";
-      const problem = {
+          ? "Personal data rejected"
+          : "Personal data prevention unavailable",
+      detail,
+      correlationId: "catalog-correlation",
+      errors: [{ code: "001-0079", detail }],
+    };
+    const config = { headers: new AxiosHeaders() };
+    const error = new AxiosError(
+      "Catalog request failed",
+      undefined,
+      config,
+      undefined,
+      { data: problem, status, statusText: "Failure", headers: {}, config }
+    );
+    clients.catalogProcessClient.updateEServiceDescription = vi
+      .fn()
+      .mockRejectedValue(error);
+    const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
+    expect(res.status).toBe(status);
+    if (status === 400) {
+      expect(res.body).toEqual({
+        ...problem,
+        userMessage:
+          "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
+      });
+    } else {
+      expect(res.body).toMatchObject({
         type: "about:blank",
-        status,
-        title:
-          status === 400
-            ? "Personal data rejected"
-            : "Personal data prevention unavailable",
-        detail,
-        correlationId: "catalog-correlation",
-        errors: [{ code: status === 400 ? "001-0079" : "001-0079", detail }],
-      };
-      const config = { headers: new AxiosHeaders() };
-      const error = new AxiosError(
-        "Catalog request failed",
-        undefined,
-        config,
-        undefined,
-        { data: problem, status, statusText: "Failure", headers: {}, config }
-      );
-      clients.catalogProcessClient.updateEServiceDescription = vi
-        .fn()
-        .mockRejectedValue(error);
-      const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
-      expect(res.status).toBe(status);
-      if (status === 400) {
-        expect(res.body).toEqual({
-          ...problem,
-          userMessage:
-            "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
-        });
-      } else {
-        expect(res.body).toMatchObject({
-          type: "about:blank",
-          status: 500,
-          title: "Unexpected error",
-          detail: "Unexpected error",
-          errors: [{ code: "008-9991", detail: "Unexpected error" }],
-        });
-        expect(JSON.stringify(res.body)).not.toContain("001-0079");
-      }
+        status: 500,
+        title: "Unexpected error",
+        detail: "Unexpected error",
+        errors: [{ code: "008-9991", detail: "Unexpected error" }],
+      });
+      expect(JSON.stringify(res.body)).not.toContain("001-0079");
     }
-  );
+  });
 
   it("localizes PII in English while preserving the Catalog problem", async () => {
     const detail =
@@ -133,6 +136,8 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
     expect(JSON.stringify(body)).toBe(before);
   });
 
+  // Representative route composition; exhaustive category/validation cases live
+  // in personalDataRejectionApiConverter.test.ts.
   it.each([
     [undefined, ["EMAIL_ADDRESS", "EMAIL_ADDRESS"], "un indirizzo email"],
     [
@@ -145,16 +150,6 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
       ["IT_CIE", "EMAIL_ADDRESS", "IT_FISCAL_CODE", "IT_CIE"],
       "an electronic identity card number, an email address or a tax code",
     ],
-    ["en", ["IT_VAT_CODE"], "a VAT number"],
-    ["en", ["IT_IBAN_CODE"], "an IBAN"],
-    ["en", ["CREDIT_CARD"], "a credit card number"],
-    ["en", ["IT_PHONE_NUMBER"], "a phone number"],
-    ["en", ["IT_DRIVER_LICENSE"], "a driving licence number"],
-    ["it", ["IT_CIE"], "un numero di carta d’identità elettronica"],
-    ["it", ["IT_IBAN_CODE"], "un codice IBAN"],
-    ["it", ["CREDIT_CARD"], "un numero di carta di credito"],
-    ["it", ["IT_PHONE_NUMBER"], "un numero di telefono"],
-    ["it", ["IT_DRIVER_LICENSE"], "un numero di patente di guida"],
     ["en", ["FUTURE_CATEGORY"], "personal data"],
     ["it", ["EMAIL_ADDRESS", "FUTURE_CATEGORY"], "dati personali"],
     ["en", undefined, "personal data"],

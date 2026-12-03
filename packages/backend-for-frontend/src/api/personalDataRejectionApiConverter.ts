@@ -34,6 +34,21 @@ const categoryLabels = {
   },
 } satisfies Record<"it" | "en", Record<piiValidatorApi.PiiCategory, string>>;
 
+function formatCategories(
+  categories: readonly piiValidatorApi.PiiCategory[],
+  labelsByCategory: Record<piiValidatorApi.PiiCategory, string>,
+  conjunction: string,
+  fallback: string
+): string {
+  const labels = categories.map((category) => labelsByCategory[category]);
+  if (labels.length === 0) {
+    return fallback;
+  }
+  return labels.length > 1
+    ? `${labels.slice(0, -1).join(", ")} ${conjunction} ${labels.at(-1)}`
+    : labels[0];
+}
+
 // Strip unrelated upstream properties instead of carrying arbitrary error data.
 const rejectionItem = catalogApi.ProblemError.strip().extend({
   code: z.literal("001-0079"),
@@ -122,28 +137,12 @@ export async function toPersonalDataRejectionProblem(
         () => (categories.success ? [...new Set(categories.data)] : []),
         (value, message) =>
           message
-            .replace("{personalDataCategoriesIt}", () => {
-              const labels = value.map(
-                (category) => categoryLabels.it[category]
-              );
-              if (labels.length === 0) {
-                return "dati personali";
-              }
-              return labels.length > 1
-                ? `${labels.slice(0, -1).join(", ")} o ${labels.at(-1)}`
-                : labels[0];
-            })
-            .replace("{personalDataCategoriesEn}", () => {
-              const labels = value.map(
-                (category) => categoryLabels.en[category]
-              );
-              if (labels.length === 0) {
-                return "personal data";
-              }
-              return labels.length > 1
-                ? `${labels.slice(0, -1).join(", ")} or ${labels.at(-1)}`
-                : labels[0];
-            }),
+            .replace("{personalDataCategoriesIt}", () =>
+              formatCategories(value, categoryLabels.it, "o", "dati personali")
+            )
+            .replace("{personalDataCategoriesEn}", () =>
+              formatCategories(value, categoryLabels.en, "or", "personal data")
+            ),
         () => undefined
       )
   );

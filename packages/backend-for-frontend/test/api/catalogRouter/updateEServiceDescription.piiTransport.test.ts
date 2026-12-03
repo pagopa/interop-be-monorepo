@@ -86,39 +86,69 @@ const postDescription = () =>
     .set("Authorization", `Bearer ${generateToken(authRole.ADMIN_ROLE)}`)
     .send({ description: "RAW_INPUT_SENTINEL" });
 
+const withCatalogClient = async (
+  update: typeof clients.catalogProcessClient.updateEServiceDescription,
+  run: (messages: string[]) => Promise<void>
+) => {
+  const original = clients.catalogProcessClient.updateEServiceDescription;
+  const logs = captureLogs();
+  try {
+    clients.catalogProcessClient.updateEServiceDescription = update;
+    await run(logs.messages);
+  } finally {
+    clients.catalogProcessClient.updateEServiceDescription = original;
+    logs.restore();
+  }
+};
+
+const withCatalogHttp = async (
+  status: number,
+  body: unknown,
+  run: (fixture: { received: string[]; messages: string[] }) => Promise<void>
+) => {
+  const received: string[] = [];
+  const server = createServer((req, res) => {
+    received.push(`${req.method} ${req.url}`);
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(typeof body === "string" ? body : JSON.stringify(body));
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", () => {
+        server.removeListener("error", reject);
+        resolve();
+      });
+    });
+    const client = catalogApi.createProcessApiClient(
+      `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    );
+    await withCatalogClient(
+      client.updateEServiceDescription.bind(client),
+      (messages) => run({ received, messages })
+    );
+  } finally {
+    if (server.listening) {
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+        server.closeAllConnections();
+      });
+    }
+  }
+};
+
 describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF service/router", () => {
+  // Retain transport/body status disagreement, schema-invalid data and
+  // schema-valid but inconsistent metadata/codes through the real interceptors.
+  // Exhaustive metadata validation belongs to the converter unit suite.
   it.each([
     ["body status", () => ({ ...piiProblem(), status: 409 }), 400],
     ["HTTP status", piiProblem, 409],
-    [
-      "empty categories",
-      () => ({
-        ...piiProblem(),
-        errors: [{ ...piiProblem().errors[0], detectedCategories: [] }],
-      }),
-      400,
-    ],
     [
       "nonstring categories",
       () => ({
         ...piiProblem(),
         errors: [{ ...piiProblem().errors[0], detectedCategories: [42] }],
-      }),
-      400,
-    ],
-    [
-      "empty category",
-      () => ({
-        ...piiProblem(),
-        errors: [{ ...piiProblem().errors[0], detectedCategories: [""] }],
-      }),
-      400,
-    ],
-    [
-      "duplicate metadata",
-      () => ({
-        ...piiProblem(),
-        errors: [...piiProblem().errors, ...piiProblem().errors],
       }),
       400,
     ],
@@ -150,39 +180,17 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
       }),
       400,
     ],
-    [
-      "unexpected field",
-      () => ({
-        ...piiProblem(),
-        errors: [{ ...piiProblem().errors[0], fieldId: "name" }],
-      }),
-      400,
-    ],
   ] as const)(
     "sanitizes %s at the real HTTP boundary",
     async (_name, makeBody, status) => {
-      const server = createServer((_req, res) => {
-        res.writeHead(status, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(makeBody()));
-      });
-      await new Promise<void>((resolve) =>
-        server.listen(0, "127.0.0.1", resolve)
-      );
-      const original = clients.catalogProcessClient.updateEServiceDescription;
-      const logs = captureLogs();
-      try {
-        const client = catalogApi.createProcessApiClient(
-          `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-        );
-        clients.catalogProcessClient.updateEServiceDescription =
-          client.updateEServiceDescription.bind(client);
+      await withCatalogHttp(status, makeBody(), async ({ messages }) => {
         const res = await postDescription();
         expect(res.status).toBe(500);
         expect(bffApi.Problem.parse(res.body)).toMatchObject({
           correlationId: res.headers["x-correlation-id"],
           errors: [{ code: "008-9991", detail: "Unexpected error" }],
         });
-        const captured = JSON.stringify(logs.messages);
+        const captured = JSON.stringify(messages);
         expect(JSON.stringify(res.body) + captured).not.toMatch(
           /RAW_|EMAIL_ADDRESS|IT_FISCAL_CODE|detectedCategories|fieldId/
         );
@@ -192,13 +200,7 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
           );
           expect(captured).toContain("[Error] POST http://127.0.0.1:");
         }
-      } finally {
-        logs.restore();
-        clients.catalogProcessClient.updateEServiceDescription = original;
-        await new Promise<void>((resolve, reject) =>
-          server.close((error) => (error ? reject(error) : resolve()))
-        );
-      }
+      });
     }
   );
   it.each([
@@ -254,85 +256,63 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
                   { code: "001-9991", detail: "Synthetic upstream failure" },
                 ],
               };
-      const received: string[] = [];
-      const server = createServer((req, res) => {
-        received.push(`${req.method} ${req.url}`);
-        res.writeHead(
-          scenario === "ordinary error"
-            ? 500
-            : scenario === "technical error"
-              ? 502
-              : 400,
-          { "Content-Type": "application/json" }
-        );
-        res.end(
-          scenario === "technical error"
-            ? "RAW_TECHNICAL_BODY_SENTINEL"
-            : JSON.stringify(body)
-        );
-      });
-      await new Promise<void>((resolve) =>
-        server.listen(0, "127.0.0.1", resolve)
-      );
-      const original = clients.catalogProcessClient.updateEServiceDescription;
-      const logs = captureLogs();
-      try {
-        const client = catalogApi.createProcessApiClient(
-          `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-        );
-        clients.catalogProcessClient.updateEServiceDescription =
-          client.updateEServiceDescription.bind(client);
-        const res = await postDescription();
-        expect(received).toHaveLength(1);
-        expect(received[0]).toMatch(
-          /^POST \/eservices\/[^/]+\/description\/update$/
-        );
-        expect(bffApi.Problem.safeParse(res.body).success).toBe(true);
-        const problem = bffApi.Problem.parse(res.body);
-        if (scenario === "legacy") {
-          expect(res.status).toBe(400);
-          expect(res.body).toEqual({ ...legacy, userMessage: genericCopy });
-        } else if (scenario === "unknown category") {
-          expect(res.status).toBe(400);
-          expect(problem).toEqual({
-            type: "about:blank",
-            status: 400,
-            title: "Personal data rejected",
-            detail,
-            correlationId: "upstream-correlation",
-            errors: [{ code: "001-0079", detail }],
-            userMessage: genericCopy,
-          });
-        } else {
-          expect(res.status).toBe(500);
-          expect(problem).toEqual({
-            type: "about:blank",
-            status: 500,
-            title: "Unexpected error",
-            detail: "Unexpected error",
-            correlationId: res.headers["x-correlation-id"],
-            errors: [{ code: "008-9991", detail: "Unexpected error" }],
-          });
-        }
-        const captured = JSON.stringify(logs.messages);
-        expect(JSON.stringify(res.body) + captured).not.toMatch(
-          /RAW_|FUTURE_CATEGORY_SENTINEL|detectedCategories|fieldId/
-        );
-        if (process.env.NODE_ENV !== "test") {
-          expect(captured).toContain("[Error] POST http://127.0.0.1:");
-          if (scenario === "ordinary error" || scenario === "technical error") {
-            expect(captured).toContain(
-              "Error updating description of eservice"
-            );
+      await withCatalogHttp(
+        scenario === "ordinary error"
+          ? 500
+          : scenario === "technical error"
+            ? 502
+            : 400,
+        scenario === "technical error" ? "RAW_TECHNICAL_BODY_SENTINEL" : body,
+        async ({ received, messages }) => {
+          const res = await postDescription();
+          expect(received).toHaveLength(1);
+          expect(received[0]).toMatch(
+            /^POST \/eservices\/[^/]+\/description\/update$/
+          );
+          expect(bffApi.Problem.safeParse(res.body).success).toBe(true);
+          const problem = bffApi.Problem.parse(res.body);
+          if (scenario === "legacy") {
+            expect(res.status).toBe(400);
+            expect(res.body).toEqual({ ...legacy, userMessage: genericCopy });
+          } else if (scenario === "unknown category") {
+            expect(res.status).toBe(400);
+            expect(problem).toEqual({
+              type: "about:blank",
+              status: 400,
+              title: "Personal data rejected",
+              detail,
+              correlationId: "upstream-correlation",
+              errors: [{ code: "001-0079", detail }],
+              userMessage: genericCopy,
+            });
+          } else {
+            expect(res.status).toBe(500);
+            expect(problem).toEqual({
+              type: "about:blank",
+              status: 500,
+              title: "Unexpected error",
+              detail: "Unexpected error",
+              correlationId: res.headers["x-correlation-id"],
+              errors: [{ code: "008-9991", detail: "Unexpected error" }],
+            });
+          }
+          const captured = JSON.stringify(messages);
+          expect(JSON.stringify(res.body) + captured).not.toMatch(
+            /RAW_|FUTURE_CATEGORY_SENTINEL|detectedCategories|fieldId/
+          );
+          if (process.env.NODE_ENV !== "test") {
+            expect(captured).toContain("[Error] POST http://127.0.0.1:");
+            if (
+              scenario === "ordinary error" ||
+              scenario === "technical error"
+            ) {
+              expect(captured).toContain(
+                "Error updating description of eservice"
+              );
+            }
           }
         }
-      } finally {
-        logs.restore();
-        clients.catalogProcessClient.updateEServiceDescription = original;
-        await new Promise<void>((resolve, reject) =>
-          server.close((error) => (error ? reject(error) : resolve()))
-        );
-      }
+      );
     }
   );
   it("sanitizes throwing inspection without forwarding the original error to logging", async () => {
@@ -343,22 +323,17 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
         throw new Error("RAW_GETTER_SENTINEL");
       },
     });
-    const original = clients.catalogProcessClient.updateEServiceDescription;
-    const logs = captureLogs();
-    try {
-      clients.catalogProcessClient.updateEServiceDescription = vi
-        .fn()
-        .mockRejectedValue(error);
-      const res = await postDescription();
-      expect(res.status).toBe(500);
-      expect(bffApi.Problem.parse(res.body).errors).toEqual([
-        { code: "008-9991", detail: "Unexpected error" },
-      ]);
-      expect(JSON.stringify([res.body, logs.messages])).not.toContain("RAW_");
-    } finally {
-      logs.restore();
-      clients.catalogProcessClient.updateEServiceDescription = original;
-    }
+    await withCatalogClient(
+      vi.fn().mockRejectedValue(error),
+      async (messages) => {
+        const res = await postDescription();
+        expect(res.status).toBe(500);
+        expect(bffApi.Problem.parse(res.body).errors).toEqual([
+          { code: "008-9991", detail: "Unexpected error" },
+        ]);
+        expect(JSON.stringify([res.body, messages])).not.toContain("RAW_");
+      }
+    );
   });
   it("composes two categories without exposing internal metadata", async () => {
     const problem = {
@@ -377,69 +352,44 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
       ],
     };
     expect(catalogApi.Problem.parse(problem)).toEqual(problem);
-    const received: string[] = [];
-    const logs = captureLogs();
-    const server = createServer((req, res) => {
-      received.push(`${req.method} ${req.url}`);
-      res.writeHead(400, { "Content-Type": "application/json" });
-      res.end(
-        JSON.stringify({
-          ...problem,
-          detail: "The description contains personal data",
-          rawInput: "RAW_INPUT_SENTINEL",
-          token: "RAW_TOKEN_SENTINEL",
-          cause: "RAW_CAUSE_SENTINEL",
-          errors: problem.errors.map((item) => ({
-            ...item,
-            detail: "The description contains personal data",
-          })),
-        })
-      );
-    });
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
-    const original = clients.catalogProcessClient.updateEServiceDescription;
-    try {
-      const client = catalogApi.createProcessApiClient(
-        `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-      );
-      clients.catalogProcessClient.updateEServiceDescription =
-        client.updateEServiceDescription.bind(client);
-      const id = generateId();
-      const correlationId = generateId();
-      const res = await request(api)
-        .post(`${appBasePath}/eservices/${id}/description/update`)
-        .set("Authorization", `Bearer ${generateToken(authRole.ADMIN_ROLE)}`)
-        .set("X-Correlation-Id", correlationId)
-        .send({ description: "Synthetic description" });
-      const detail =
-        "Non puoi inserire un indirizzo email o un codice fiscale nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.";
-      expect(res.status).toBe(400);
-      expect(bffApi.Problem.parse(res.body)).toEqual({
-        type: "about:blank",
-        status: 400,
-        title: "Personal data rejected",
-        detail: problem.detail,
-        correlationId: "upstream-correlation",
-        errors: [{ code: "001-0079", detail: problem.detail }],
-        userMessage: detail,
-      });
-      expect(received).toEqual([`POST /eservices/${id}/description/update`]);
-      const captured = JSON.stringify(logs.messages);
-      expect(captured).not.toMatch(
-        /RAW_|EMAIL_ADDRESS|IT_FISCAL_CODE|Non puoi|detectedCategories|fieldId/
-      );
-      if (process.env.NODE_ENV !== "test") {
-        expect(captured).toContain("001-0079");
-        expect(captured).toContain("[Error] POST http://127.0.0.1:");
+    await withCatalogHttp(
+      400,
+      {
+        ...problem,
+        rawInput: "RAW_INPUT_SENTINEL",
+        token: "RAW_TOKEN_SENTINEL",
+        cause: "RAW_CAUSE_SENTINEL",
+      },
+      async ({ received, messages }) => {
+        const id = generateId();
+        const correlationId = generateId();
+        const res = await request(api)
+          .post(`${appBasePath}/eservices/${id}/description/update`)
+          .set("Authorization", `Bearer ${generateToken(authRole.ADMIN_ROLE)}`)
+          .set("X-Correlation-Id", correlationId)
+          .send({ description: "Synthetic description" });
+        const detail =
+          "Non puoi inserire un indirizzo email o un codice fiscale nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.";
+        expect(res.status).toBe(400);
+        expect(bffApi.Problem.parse(res.body)).toEqual({
+          type: "about:blank",
+          status: 400,
+          title: "Personal data rejected",
+          detail: problem.detail,
+          correlationId: "upstream-correlation",
+          errors: [{ code: "001-0079", detail: problem.detail }],
+          userMessage: detail,
+        });
+        expect(received).toEqual([`POST /eservices/${id}/description/update`]);
+        const captured = JSON.stringify(messages);
+        expect(captured).not.toMatch(
+          /RAW_|EMAIL_ADDRESS|IT_FISCAL_CODE|Non puoi|detectedCategories|fieldId/
+        );
+        if (process.env.NODE_ENV !== "test") {
+          expect(captured).toContain("001-0079");
+          expect(captured).toContain("[Error] POST http://127.0.0.1:");
+        }
       }
-    } finally {
-      logs.restore();
-      clients.catalogProcessClient.updateEServiceDescription = original;
-      await new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve()))
-      );
-    }
+    );
   });
 });

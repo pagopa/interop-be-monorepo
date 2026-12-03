@@ -3932,7 +3932,9 @@ paths:
       tags:
         - eservices
       summary: Update an e-service description
-      description: Update an e-service description
+      description: >-
+        Update an e-service description. Descriptions containing personal data are
+        rejected with a 400 Bad Request response.
       operationId: updateEServiceDescription
       parameters:
         - name: eServiceId
@@ -3977,7 +3979,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "400":
-          $ref: "#/components/responses/EServiceDescriptionBadRequest"
+          $ref: "#/components/responses/BadRequest"
         "500":
           $ref: "#/components/responses/InternalServerError"
   /eservices/{eServiceId}/delegationFlags/update:
@@ -14287,19 +14289,6 @@ components:
           $ref: "#/components/headers/RateLimitIntervalHeader"
     BadRequest:
       description: Bad Request
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
-      headers:
-        "X-Rate-Limit-Limit":
-          $ref: "#/components/headers/RateLimitLimitHeader"
-        "X-Rate-Limit-Remaining":
-          $ref: "#/components/headers/RateLimitRemainingHeader"
-        "X-Rate-Limit-Interval":
-          $ref: "#/components/headers/RateLimitIntervalHeader"
-    EServiceDescriptionBadRequest:
-      description: Bad Request, including a description containing personal data
       content:
         application/problem+json:
           schema:

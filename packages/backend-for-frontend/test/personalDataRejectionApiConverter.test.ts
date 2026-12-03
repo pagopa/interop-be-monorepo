@@ -68,18 +68,31 @@ describe("personal data rejection adapter", () => {
       /FUTURE_CATEGORY|EMAIL_ADDRESS|Non puoi/
     );
   });
-  it.each([
-    ["EMAIL_ADDRESS", "un indirizzo email"],
-    ["IT_FISCAL_CODE", "un codice fiscale"],
-    ["IT_VAT_CODE", "una partita IVA"],
-    ["IT_IBAN_CODE", "un codice IBAN"],
-    ["CREDIT_CARD", "un numero di carta di credito"],
-    ["IT_PHONE_NUMBER", "un numero di telefono"],
-    ["IT_CIE", "un numero di carta d’identità elettronica"],
-    ["IT_DRIVER_LICENSE", "un numero di patente di guida"],
-  ])(
-    "localizes %s with singular copy and stable presentation dedup",
-    async (category, label) => {
+  it.each(
+    [
+      ["EMAIL_ADDRESS", "un indirizzo email", "an email address"],
+      ["IT_FISCAL_CODE", "un codice fiscale", "a tax code"],
+      ["IT_VAT_CODE", "una partita IVA", "a VAT number"],
+      ["IT_IBAN_CODE", "un codice IBAN", "an IBAN"],
+      ["CREDIT_CARD", "un numero di carta di credito", "a credit card number"],
+      ["IT_PHONE_NUMBER", "un numero di telefono", "a phone number"],
+      [
+        "IT_CIE",
+        "un numero di carta d’identità elettronica",
+        "an electronic identity card number",
+      ],
+      [
+        "IT_DRIVER_LICENSE",
+        "un numero di patente di guida",
+        "a driving licence number",
+      ],
+    ].flatMap(([category, it, en]) => [
+      { category, locale: "it" as const, label: it },
+      { category, locale: "en" as const, label: en },
+    ])
+  )(
+    "localizes $category in $locale with singular copy and stable presentation dedup",
+    async ({ category, locale, label }) => {
       const body = {
         ...structured(),
         errors: [
@@ -91,11 +104,14 @@ describe("personal data rejection adapter", () => {
       };
       const ctx = context();
       const before = JSON.stringify(body);
-      const result = await toPersonalDataRejectionProblem(
-        axiosError(body),
-        ctx
-      );
-      const detail = `Non puoi inserire ${label} nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.`;
+      const result = await toPersonalDataRejectionProblem(axiosError(body), {
+        ...ctx,
+        locale,
+      });
+      const detail =
+        locale === "en"
+          ? `You can't enter ${label} in the “E-service description” field. Remove this information and try again.`
+          : `Non puoi inserire ${label} nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.`;
       expect(bffApi.Problem.parse(result)).toMatchObject({
         status: 400,
         correlationId: "upstream-correlation",
@@ -112,34 +128,44 @@ describe("personal data rejection adapter", () => {
       expect(JSON.stringify(body)).toBe(before);
     }
   );
-  it("joins three categories in stable order without mutating upstream", async () => {
-    const body = {
-      ...structured(),
-      errors: [
-        {
-          ...structured().errors[0],
-          detectedCategories: [
-            "IT_CIE",
-            "EMAIL_ADDRESS",
-            "IT_CIE",
-            "IT_FISCAL_CODE",
-          ],
-        },
-      ],
-    };
-    const before = JSON.stringify(body);
-    expect(
-      (
-        await toPersonalDataRejectionProblem(axiosError(body), {
-          ...context(),
-          endpoint: "POST /eservices/:eServiceId/description/update",
-        })
-      )?.userMessage
-    ).toBe(
-      "Non puoi inserire un numero di carta d’identità elettronica, un indirizzo email o un codice fiscale nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova."
-    );
-    expect(JSON.stringify(body)).toBe(before);
-  });
+  it.each([
+    [
+      "it",
+      "Non puoi inserire un numero di carta d’identità elettronica, un indirizzo email o un codice fiscale nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
+    ],
+    [
+      "en",
+      "You can't enter an electronic identity card number, an email address or a tax code in the “E-service description” field. Remove this information and try again.",
+    ],
+  ] as const)(
+    "joins three categories in %s in stable order without mutating upstream",
+    async (locale, expected) => {
+      const body = {
+        ...structured(),
+        errors: [
+          {
+            ...structured().errors[0],
+            detectedCategories: [
+              "IT_CIE",
+              "EMAIL_ADDRESS",
+              "IT_CIE",
+              "IT_FISCAL_CODE",
+            ],
+          },
+        ],
+      };
+      const before = JSON.stringify(body);
+      expect(
+        (
+          await toPersonalDataRejectionProblem(axiosError(body), {
+            ...context(),
+            locale,
+          })
+        )?.userMessage
+      ).toBe(expected);
+      expect(JSON.stringify(body)).toBe(before);
+    }
+  );
   it.each([
     new Error("ordinary"),
     axiosError({
