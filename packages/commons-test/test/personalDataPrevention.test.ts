@@ -1,17 +1,16 @@
 import {
-  CorrelationId,
-  InternalError,
-  unsafeBrandId,
-} from "pagopa-interop-models";
-import { afterEach, describe, expect, it, MockInstance, vi } from "vitest";
-
-import {
   createPersonalDataPrevention,
   genericLogger,
   InteropInternalToken,
   InteropTokenGenerator,
   RefreshableInteropToken,
-} from "../src/index.js";
+} from "pagopa-interop-commons";
+import {
+  CorrelationId,
+  InternalError,
+  unsafeBrandId,
+} from "pagopa-interop-models";
+import { afterEach, describe, expect, it, MockInstance, vi } from "vitest";
 
 const request = { fields: [{ fieldId: "title", text: "Synthetic title" }] };
 const warning =

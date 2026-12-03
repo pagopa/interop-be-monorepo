@@ -13,8 +13,7 @@
     "lint": "eslint .",
     "lint:autofix": "eslint . --fix",
     "build": "tsc && pnpm run copy-sql-files",
-    "copy-sql-files": "cp ./src/repositories/sql/*.sql dist/repositories/sql",
-    "test": "vitest run --config vitest.config.ts"
+    "copy-sql-files": "cp ./src/repositories/sql/*.sql dist/repositories/sql"
   },
   "dependencies": {
     "@apidevtools/swagger-parser": "catalog:",
@@ -61,7 +60,6 @@
     "@types/nodemailer": "catalog:",
     "eslint": "catalog:",
     "pagopa-interop-eslint-config": "workspace:*",
-    "typescript": "catalog:",
-    "vitest": "catalog:"
+    "typescript": "catalog:"
   }
 }
