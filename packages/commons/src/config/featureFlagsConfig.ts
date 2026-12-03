@@ -248,7 +248,22 @@ export type FeatureFlagTenantEventsV3Config = z.infer<
   typeof FeatureFlagTenantEventsV3Config
 >;
 
-type FeatureFlags = FeatureFlagAgreementApprovalPolicyUpdateConfig &
+export const FeatureFlagPersonalDataPreventionConfig = z
+  .object({
+    FEATURE_FLAG_PERSONAL_DATA_PREVENTION: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+  })
+  .transform((c) => ({
+    featureFlagPersonalDataPrevention: c.FEATURE_FLAG_PERSONAL_DATA_PREVENTION,
+  }));
+export type FeatureFlagPersonalDataPreventionConfig = z.infer<
+  typeof FeatureFlagPersonalDataPreventionConfig
+>;
+
+type FeatureFlags = FeatureFlagPersonalDataPreventionConfig &
+  FeatureFlagAgreementApprovalPolicyUpdateConfig &
   FeatureFlagApplicationAuditStrictConfig &
   FeatureFlagImprovedProducerVerificationClaimsConfig &
   FeatureFlagClientAssertionStrictClaimsValidationConfig &
