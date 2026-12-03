@@ -2191,6 +2191,16 @@ export const errorMessages = [
       "it": "Questa notifica non è più disponibile. Aggiorna la pagina.",
       "en": "This notification is no longer available. Refresh the page."
     }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/description/update",
+    "copy": {
+      "it": "Non puoi inserire {personalDataCategoriesIt} nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
+      "en": "You can't enter {personalDataCategoriesEn} in the “E-service description” field. Remove this information and try again."
+    }
   }
 ] as const satisfies readonly ErrorMessage[];
 

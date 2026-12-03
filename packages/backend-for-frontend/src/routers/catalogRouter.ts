@@ -26,11 +26,11 @@ import {
   toCompactCatalogEServicesQueryParams,
   toEserviceCatalogProcessQueryParams,
 } from "../api/catalogApiConverter.js";
+import { toPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import {
   placeholderMapperGenerator,
   applyPlaceholderToError,
 } from "../model/applyError.js";
-import { toPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { CatalogService } from "../services/catalogService.js";
 import { BffAppContext, fromBffAppContext } from "../utilities/context.js";
@@ -1054,7 +1054,7 @@ const catalogRouter = (
         return res.status(200).send(bffApi.CreatedResource.parse(id));
       } catch (error) {
         const errorRes =
-          toPersonalDataRejectionProblem(error, ctx) ??
+          (await toPersonalDataRejectionProblem(error, ctx)) ??
           makeApiProblem(
             error,
             emptyErrorMapper,

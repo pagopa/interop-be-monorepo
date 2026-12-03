@@ -29,6 +29,7 @@ const axiosError = (body: unknown, status = 400) => {
 const context = () => ({
   correlationId: generateId<CorrelationId>(),
   serviceName: "backend-for-frontend",
+  endpoint: "POST /eservices/:eServiceId/description/update",
   logger: { warn: vi.fn(), error: vi.fn() },
 });
 
@@ -48,19 +49,20 @@ describe("personal data rejection adapter", () => {
     ["FUTURE_CATEGORY"],
     ["EMAIL_ADDRESS", "FUTURE_CATEGORY"],
     ["toString"],
-  ])("uses generic copy for unknown categories: %j", (...categories) => {
+  ])("uses generic copy for unknown categories: %j", async (...categories) => {
     const body = {
       ...structured(),
       errors: [{ ...structured().errors[0], detectedCategories: categories }],
     };
     const ctx = context();
-    const result = toPersonalDataRejectionProblem(axiosError(body), ctx);
+    const result = await toPersonalDataRejectionProblem(axiosError(body), ctx);
     const detail =
       "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.";
     expect(result).toMatchObject({
       status: 400,
-      detail,
-      errors: [{ code: "008-0052", detail }],
+      detail: legacy().detail,
+      userMessage: detail,
+      errors: legacy().errors,
     });
     expect(JSON.stringify(ctx.logger.warn.mock.calls)).not.toMatch(
       /FUTURE_CATEGORY|EMAIL_ADDRESS|Non puoi/
@@ -77,7 +79,7 @@ describe("personal data rejection adapter", () => {
     ["IT_DRIVER_LICENSE", "un numero di patente di guida"],
   ])(
     "localizes %s with singular copy and stable presentation dedup",
-    (category, label) => {
+    async (category, label) => {
       const body = {
         ...structured(),
         errors: [
@@ -89,13 +91,17 @@ describe("personal data rejection adapter", () => {
       };
       const ctx = context();
       const before = JSON.stringify(body);
-      const result = toPersonalDataRejectionProblem(axiosError(body), ctx);
-      const detail = `Non puoi inserire ${label} nel campo “Descrizione dell’e-service”. Rimuovi questa informazione e riprova.`;
+      const result = await toPersonalDataRejectionProblem(
+        axiosError(body),
+        ctx
+      );
+      const detail = `Non puoi inserire ${label} nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.`;
       expect(bffApi.Problem.parse(result)).toMatchObject({
         status: 400,
-        correlationId: ctx.correlationId,
-        detail,
-        errors: [{ code: "008-0052", detail }],
+        correlationId: "upstream-correlation",
+        detail: legacy().detail,
+        userMessage: detail,
+        errors: legacy().errors,
       });
       expect(JSON.stringify(ctx.logger.warn.mock.calls)).not.toContain(
         category
@@ -106,7 +112,7 @@ describe("personal data rejection adapter", () => {
       expect(JSON.stringify(body)).toBe(before);
     }
   );
-  it("joins three categories in stable order without mutating upstream", () => {
+  it("joins three categories in stable order without mutating upstream", async () => {
     const body = {
       ...structured(),
       errors: [
@@ -123,7 +129,12 @@ describe("personal data rejection adapter", () => {
     };
     const before = JSON.stringify(body);
     expect(
-      toPersonalDataRejectionProblem(axiosError(body), context())?.detail
+      (
+        await toPersonalDataRejectionProblem(axiosError(body), {
+          ...context(),
+          endpoint: "POST /eservices/:eServiceId/description/update",
+        })
+      )?.userMessage
     ).toBe(
       "Non puoi inserire un numero di carta d’identità elettronica, un indirizzo email o un codice fiscale nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova."
     );
@@ -136,9 +147,9 @@ describe("personal data rejection adapter", () => {
       errors: [{ code: "001-0001", detail: "ordinary" }],
     }),
     axiosError(undefined),
-  ])("leaves non-candidates to the existing mapper", (error) => {
+  ])("leaves non-candidates to the existing mapper", async (error) => {
     const ctx = context();
-    expect(toPersonalDataRejectionProblem(error, ctx)).toBeUndefined();
+    expect(await toPersonalDataRejectionProblem(error, ctx)).toBeUndefined();
     expect(ctx.logger.warn).not.toHaveBeenCalled();
     expect(ctx.logger.error).not.toHaveBeenCalled();
   });
@@ -295,9 +306,9 @@ describe("personal data rejection adapter", () => {
           ],
         }),
     ],
-  ] as const)("sanitizes invalid candidate: %s", (_name, makeError) => {
+  ] as const)("sanitizes invalid candidate: %s", async (_name, makeError) => {
     const ctx = context();
-    const result = toPersonalDataRejectionProblem(makeError(), ctx);
+    const result = await toPersonalDataRejectionProblem(makeError(), ctx);
     expect(result?.status).toBe(500);
     expect(bffApi.Problem.parse(result)).toMatchObject({
       correlationId: ctx.correlationId,
@@ -311,7 +322,7 @@ describe("personal data rejection adapter", () => {
       ])
     ).not.toMatch(/RAW_|EMAIL_ADDRESS|detectedCategories|fieldId/);
   });
-  it("projects legacy envelopes without leaking extras or logging upstream details", () => {
+  it("projects legacy envelopes without leaking extras or logging upstream details", async () => {
     const body = {
       ...legacy(),
       rawInput: "RAW_INPUT_SENTINEL",
@@ -320,8 +331,12 @@ describe("personal data rejection adapter", () => {
     const error = axiosError(body);
     const before = JSON.stringify(error);
     const ctx = context();
-    const result = toPersonalDataRejectionProblem(error, ctx);
-    expect(bffApi.Problem.parse(result)).toEqual(legacy());
+    const result = await toPersonalDataRejectionProblem(error, ctx);
+    expect(bffApi.Problem.parse(result)).toEqual({
+      ...legacy(),
+      userMessage:
+        "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
+    });
     expect(JSON.stringify(ctx.logger.warn.mock.calls)).not.toContain("RAW_");
     expect(JSON.stringify(error)).toBe(before);
   });

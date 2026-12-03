@@ -66,7 +66,7 @@ const piiProblem = () => ({
   type: "about:blank",
   status: 400,
   title: "Personal data rejected",
-  detail: "RAW_DETAIL_SENTINEL",
+  detail: "The description contains personal data",
   correlationId: "upstream-correlation",
   rawInput: "RAW_INPUT_SENTINEL",
   token: "RAW_TOKEN_SENTINEL",
@@ -74,7 +74,7 @@ const piiProblem = () => ({
   errors: [
     {
       code: "001-0079",
-      detail: "RAW_DETAIL_SENTINEL",
+      detail: "The description contains personal data",
       fieldId: "description",
       detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
     },
@@ -91,12 +91,47 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
     ["body status", () => ({ ...piiProblem(), status: 409 }), 400],
     ["HTTP status", piiProblem, 409],
     [
+      "empty categories",
+      () => ({
+        ...piiProblem(),
+        errors: [{ ...piiProblem().errors[0], detectedCategories: [] }],
+      }),
+      400,
+    ],
+    [
+      "nonstring categories",
+      () => ({
+        ...piiProblem(),
+        errors: [{ ...piiProblem().errors[0], detectedCategories: [42] }],
+      }),
+      400,
+    ],
+    [
+      "empty category",
+      () => ({
+        ...piiProblem(),
+        errors: [{ ...piiProblem().errors[0], detectedCategories: [""] }],
+      }),
+      400,
+    ],
+    [
+      "duplicate metadata",
+      () => ({
+        ...piiProblem(),
+        errors: [...piiProblem().errors, ...piiProblem().errors],
+      }),
+      400,
+    ],
+    [
       "mixed codes",
       () => ({
         ...piiProblem(),
         errors: [
           ...piiProblem().errors,
-          { code: "001-0001", detail: "RAW_DETAIL_SENTINEL" },
+          {
+            code: "001-0001",
+            detail: "The description contains personal data",
+          },
         ],
       }),
       400,
@@ -108,7 +143,7 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
         errors: [
           {
             code: "001-0079",
-            detail: "RAW_DETAIL_SENTINEL",
+            detail: "The description contains personal data",
             fieldId: "description",
           },
         ],
@@ -256,16 +291,17 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
         const problem = bffApi.Problem.parse(res.body);
         if (scenario === "legacy") {
           expect(res.status).toBe(400);
-          expect(res.body).toEqual(legacy);
+          expect(res.body).toEqual({ ...legacy, userMessage: genericCopy });
         } else if (scenario === "unknown category") {
           expect(res.status).toBe(400);
           expect(problem).toEqual({
             type: "about:blank",
             status: 400,
             title: "Personal data rejected",
-            detail: genericCopy,
-            correlationId: res.headers["x-correlation-id"],
-            errors: [{ code: "008-0052", detail: genericCopy }],
+            detail,
+            correlationId: "upstream-correlation",
+            errors: [{ code: "001-0079", detail }],
+            userMessage: genericCopy,
           });
         } else {
           expect(res.status).toBe(500);
@@ -349,13 +385,13 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
       res.end(
         JSON.stringify({
           ...problem,
-          detail: "RAW_DETAIL_SENTINEL",
+          detail: "The description contains personal data",
           rawInput: "RAW_INPUT_SENTINEL",
           token: "RAW_TOKEN_SENTINEL",
           cause: "RAW_CAUSE_SENTINEL",
           errors: problem.errors.map((item) => ({
             ...item,
-            detail: "RAW_DETAIL_SENTINEL",
+            detail: "The description contains personal data",
           })),
         })
       );
@@ -384,9 +420,10 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
         type: "about:blank",
         status: 400,
         title: "Personal data rejected",
-        detail,
-        correlationId: res.headers["x-correlation-id"],
-        errors: [{ code: "008-0052", detail }],
+        detail: problem.detail,
+        correlationId: "upstream-correlation",
+        errors: [{ code: "001-0079", detail: problem.detail }],
+        userMessage: detail,
       });
       expect(received).toEqual([`POST /eservices/${id}/description/update`]);
       const captured = JSON.stringify(logs.messages);
@@ -394,7 +431,7 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
         /RAW_|EMAIL_ADDRESS|IT_FISCAL_CODE|Non puoi|detectedCategories|fieldId/
       );
       if (process.env.NODE_ENV !== "test") {
-        expect(captured).toContain("008-0052");
+        expect(captured).toContain("001-0079");
         expect(captured).toContain("[Error] POST http://127.0.0.1:");
       }
     } finally {
