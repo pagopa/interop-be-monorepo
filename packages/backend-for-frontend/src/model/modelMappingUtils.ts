@@ -248,6 +248,7 @@ export const digestNotificationTypeToUiSection: Record<
   agreementToConsumer: "/fruizione/richieste",
   purposeToProducer: "/erogazione/finalita",
   purposeToConsumer: "/fruizione/finalita",
+  riskAnalysisToReviewer: "/analisi-del-rischio",
   delegation: "/aderente/deleghe",
   attribute: "/aderente/anagrafica",
   notificationSettings: "/notifiche/configurazione",
