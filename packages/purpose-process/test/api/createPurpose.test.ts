@@ -7,7 +7,12 @@ import {
   getMockPurpose,
   getMockWithMetadata,
 } from "pagopa-interop-commons-test";
-import { DelegationId, Purpose, generateId } from "pagopa-interop-models";
+import {
+  DelegationId,
+  Purpose,
+  eserviceMode,
+  generateId,
+} from "pagopa-interop-models";
 import request from "supertest";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -15,6 +20,7 @@ import { purposeToApiPurpose } from "../../src/model/domain/apiConverter.js";
 import {
   agreementNotFound,
   duplicatedPurposeTitle,
+  eServiceModeNotAllowed,
   eserviceNotFound,
   missingFreeOfChargeReason,
   tenantIsNotTheConsumer,
@@ -77,6 +83,10 @@ describe("API POST /purposes test", () => {
 
   it.each([
     { error: eserviceNotFound(mockEService.id), expectedStatus: 404 },
+    {
+      error: eServiceModeNotAllowed(mockEService.id, eserviceMode.deliver),
+      expectedStatus: 400,
+    },
     { error: tenantIsNotTheConsumer(generateId()), expectedStatus: 403 },
     {
       error: tenantIsNotTheDelegatedConsumer(

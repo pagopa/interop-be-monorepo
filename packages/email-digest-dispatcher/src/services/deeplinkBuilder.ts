@@ -114,6 +114,36 @@ export function buildPurposeLink(
 }
 
 /**
+ * Reviewer risk analysis pages, as routed by the frontend from the
+ * reviewer workflow signing state:
+ * - infoCompile: ASSIGNED (risk analysis to fill)
+ * - approval: SUBMITTED (risk analysis to approve)
+ * - details: SIGNED/REJECTED
+ */
+export type ReviewerRiskAnalysisPage = "infoCompile" | "approval" | "details";
+
+const reviewerRiskAnalysisPageSuffix: Record<ReviewerRiskAnalysisPage, string> =
+  {
+    infoCompile: "",
+    approval: "/approvazione",
+    details: "/dettaglio",
+  };
+
+/**
+ * Builds a link to the reviewer risk analysis page of a purpose.
+ */
+export function buildReviewerRiskAnalysisLink(
+  purposeId: string,
+  page: ReviewerRiskAnalysisPage,
+  selfcareId: string | null
+): string {
+  return buildDeeplinkUrl("riskAnalysisToReviewer", {
+    entityId: `${purposeId}${reviewerRiskAnalysisPageSuffix[page]}`,
+    selfcareId,
+  });
+}
+
+/**
  * Builds a link for a delegation item.
  */
 export function buildDelegationLink(selfcareId: string | null): string {
@@ -142,6 +172,16 @@ export function viewAllRiskAnalysisPurposesLink(
     selfcareId,
     states: "DRAFT",
   });
+}
+
+/**
+ * "View all" link for the reviewer digest: the risk analysis section
+ * (default "Da fare" tab) where the reviewer finds the assigned risk analyses.
+ */
+export function viewAllReviewerRiskAnalysesLink(
+  selfcareId: string | null
+): string {
+  return buildDeeplinkUrl("riskAnalysisToReviewer", { selfcareId });
 }
 
 export function viewAllReceivedAgreementsLink(
