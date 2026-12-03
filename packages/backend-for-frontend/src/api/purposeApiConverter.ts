@@ -106,7 +106,6 @@ export function toBffProducerEServiceMonitoringSaturation(
     pagination: saturation.pagination,
   };
 }
-
 export function toBffProducerEServiceMonitoringConsumerPurposes(
   consumerPurposes: purposeApi.ProducerEServiceMonitoringConsumerPurposes
 ): bffApi.ProducerEServiceMonitoringConsumerPurposes {

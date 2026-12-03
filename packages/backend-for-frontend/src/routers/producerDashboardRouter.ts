@@ -29,6 +29,7 @@ const producerDashboardRouter = (
   });
 
   producerDashboardRouter.get(
+  producerDashboardRouter.get(
     "/producers/dashboard/archiving",
     async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);
@@ -84,7 +85,7 @@ const producerDashboardRouter = (
     }
   );
 
-  producerDashboardRouter.get(
+
     "/producers/dashboard/saturation",
     async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);
@@ -111,6 +112,7 @@ const producerDashboardRouter = (
     }
   );
 
+  producerDashboardRouter.get(
   producerDashboardRouter.get(
     "/producers/eservices/:eserviceId/monitoring/archiving",
     async (req, res) => {
@@ -164,7 +166,7 @@ const producerDashboardRouter = (
     }
   );
 
-  producerDashboardRouter.get(
+
     "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/saturation",
     async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);

@@ -199,6 +199,7 @@ const getSatisfiedCustomizedQuota = (
   return { dailyCallsPerConsumer, attributeIds };
 };
 
+
 // Highest customized quota among the satisfied rules, undefined when none is satisfied
 export const getCustomizedDailyCallsPerConsumer = (
   rules: CustomizedQuotaRule[],
@@ -234,6 +235,7 @@ export const getEffectiveQuota = (
         customizedByAttributeIds: [],
       };
 };
+
 
 export const getEffectiveDailyCallsPerConsumer = (
   descriptor: Descriptor,
