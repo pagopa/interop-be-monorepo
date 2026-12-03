@@ -459,7 +459,11 @@ export const updateEServiceDescriptionErrorMapper = (
 ): number =>
   match(error.code)
     .with("eServiceNotFound", () => HTTP_STATUS_NOT_FOUND)
-    .with("templateInstanceNotAllowed", () => HTTP_STATUS_BAD_REQUEST)
+    .with(
+      "templateInstanceNotAllowed",
+      "personalDataRejected",
+      () => HTTP_STATUS_BAD_REQUEST
+    )
     .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
     .with(
       "eserviceWithoutValidDescriptors",

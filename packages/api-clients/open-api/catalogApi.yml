@@ -2292,7 +2292,9 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/EServiceDescriptionBadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   /eservices/{eServiceId}/delegationFlags/update:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -3111,6 +3113,18 @@ components:
   responses:
     BadRequest:
       description: Bad Request
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    EServiceDescriptionBadRequest:
+      description: Bad Request, including a description containing personal data
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InternalServerError:
+      description: Internal Server Error
       content:
         application/problem+json:
           schema:

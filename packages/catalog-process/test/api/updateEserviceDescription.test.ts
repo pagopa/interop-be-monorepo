@@ -24,6 +24,7 @@ import {
   eServiceNotFound,
   eserviceWithoutValidDescriptors,
   templateInstanceNotAllowed,
+  personalDataRejected,
 } from "../../src/model/domain/errors.js";
 import { api, catalogService } from "../vitest.api.setup.js";
 
@@ -62,6 +63,78 @@ describe("API /eservices/{eServiceId}/description/update authorization test", ()
       .set("Authorization", `Bearer ${token}`)
       .set("X-Correlation-Id", generateId())
       .send(body);
+
+  it.each([{ error: personalDataRejected(), status: 400, code: "0079" }])(
+    "returns sanitized prevention Problem $status",
+    async ({ error, status, code }) => {
+      vi.mocked(catalogService.updateEServiceDescription).mockRejectedValueOnce(
+        error
+      );
+      const res = await makeRequest(
+        generateToken(authRole.ADMIN_ROLE),
+        mockEService.id
+      );
+      expect(res.status).toBe(status);
+      expect(res.body).toEqual({
+        type: "about:blank",
+        status,
+        title: error.title,
+        detail: error.detail,
+        correlationId: res.headers["x-correlation-id"],
+        errors: [{ code: `001-${code}`, detail: error.detail }],
+      });
+      expect(JSON.stringify(res.body)).not.toContain(
+        mockEServiceDescriptionUpdateSeed.description
+      );
+    }
+  );
+
+  it("returns generic 500 for an ordinary service failure", async () => {
+    vi.mocked(catalogService.updateEServiceDescription).mockRejectedValueOnce(
+      new Error("ordinary failure")
+    );
+    const res = await makeRequest(
+      generateToken(authRole.ADMIN_ROLE),
+      mockEService.id
+    );
+    expect(res.status).toBe(500);
+    expect(catalogApi.Problem.parse(res.body)).toMatchObject({
+      status: 500,
+      errors: [{ code: "001-9991", detail: "Unexpected error" }],
+    });
+    expect(JSON.stringify(res.body)).not.toContain("ordinary failure");
+  });
+
+  it("copies every rejection violation without retaining private properties", () => {
+    const rejection = {
+      violations: [
+        {
+          fieldId: "description",
+          detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
+          text: "private-sentinel",
+        },
+        { fieldId: "anotherField", detectedCategories: ["IT_VAT_CODE"] },
+      ],
+    };
+    const error = personalDataRejected(rejection);
+    expect(error.errors).toEqual(
+      rejection.violations.map(({ fieldId, detectedCategories }) => ({
+        code: "personalDataRejected",
+        detail: "The description contains personal data",
+        fieldId,
+        detectedCategories,
+      }))
+    );
+    rejection.violations[0].detectedCategories.push("CREDIT_CARD");
+    rejection.violations[0].fieldId = "mutated";
+    expect(error.errors[0]).toEqual({
+      code: "personalDataRejected",
+      detail: "The description contains personal data",
+      fieldId: "description",
+      detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
+    });
+    expect(JSON.stringify(error)).not.toContain("private-sentinel");
+  });
 
   const authorizedRoles: AuthRole[] = [
     authRole.ADMIN_ROLE,

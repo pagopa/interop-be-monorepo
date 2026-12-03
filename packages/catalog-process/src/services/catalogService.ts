@@ -27,6 +27,8 @@ import {
   RiskAnalysisFormToValidate,
   MaintenanceAuthData,
   explicitPropertiesChecker,
+  PersonalDataPrevention,
+  readPersonalDataRejection,
 } from "pagopa-interop-commons";
 import {
   agreementApprovalPolicy,
@@ -74,6 +76,7 @@ import {
   AsyncExchangeProperties,
   Technology,
   GracePeriodDays,
+  InternalError,
 } from "pagopa-interop-models";
 import { match, P } from "ts-pattern";
 
@@ -93,6 +96,7 @@ import {
   DEFAULT_DAILY_CALLS_TOTAL,
 } from "../model/domain/constants.js";
 import {
+  personalDataRejected,
   attributeNotFound,
   audienceCannotBeEmpty,
   descriptorAttributeGroupSupersetMissingInAttributesSeed,
@@ -991,7 +995,8 @@ async function cloneDocumentWithNewId(
 export function catalogServiceBuilder(
   dbInstance: DB,
   readModelService: ReadModelServiceSQL,
-  fileManager: FileManager
+  fileManager: FileManager,
+  personalDataPrevention: PersonalDataPrevention
 ) {
   const repository = eventRepository(dbInstance, catalogEventToBinaryData);
   return {
@@ -3429,6 +3434,21 @@ export function catalogServiceBuilder(
       };
 
       assertUpdatedDescriptionDiffersFromCurrent(description, eservice.data);
+
+      try {
+        await personalDataPrevention.assertAllowed(
+          { fields: [{ fieldId: "description", text: description }] },
+          { correlationId, logger }
+        );
+      } catch (error) {
+        if (
+          error instanceof InternalError &&
+          error.code === "PERSONAL_DATA_REJECTED"
+        ) {
+          throw personalDataRejected(readPersonalDataRejection(error));
+        }
+        throw error;
+      }
 
       const event = await repository.createEvent(
         toCreateEventEServiceDescriptionUpdated(
