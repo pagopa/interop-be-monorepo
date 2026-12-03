@@ -489,6 +489,35 @@ describe("ReadModelService - getCertifiedAssignedAttributes", () => {
       ]);
     });
 
+    test("should order certified assigned attributes by date desc", async () => {
+      const tenantId = generateId<TenantId>();
+
+      const { tenant: olderTenant } =
+        await createCertifiedAssignedAttributeScenario({
+          tenantId,
+          attributeName: "Old Certified Assigned",
+          assignmentDaysAgo: 3,
+        });
+      const { tenant: newerTenant } =
+        await createCertifiedDiscreteAttributeScenario({
+          tenantId,
+          attributeName: "New Certified Assigned",
+          assignmentDaysAgo: 1,
+        });
+      await addOneTenant({
+        ...olderTenant,
+        attributes: [...olderTenant.attributes, ...newerTenant.attributes],
+      });
+
+      const result =
+        await readModelService.getCertifiedAssignedAttributes(tenantId);
+
+      expect(result.map(({ attributeName }) => attributeName)).toEqual([
+        "New Certified Assigned",
+        "Old Certified Assigned",
+      ]);
+    });
+
     test("should not return certified attributes assigned more than 7 days ago", async () => {
       const tenantId = generateId<TenantId>();
 
@@ -601,6 +630,37 @@ describe("ReadModelService - getCertifiedRevokedAttributes", () => {
           state: "revoked",
           totalCount: 1,
         },
+      ]);
+    });
+
+    test("should order certified revoked attributes by date desc", async () => {
+      const tenantId = generateId<TenantId>();
+
+      const { tenant: olderTenant } =
+        await createCertifiedRevokedAttributeScenario({
+          tenantId,
+          attributeName: "Old Certified Revoked",
+          assignmentDaysAgo: TEST_TIME_WINDOWS.OUTSIDE_RANGE,
+          revocationDaysAgo: 3,
+        });
+      const { tenant: newerTenant } =
+        await createCertifiedDiscreteAttributeScenario({
+          tenantId,
+          attributeName: "New Certified Revoked",
+          assignmentDaysAgo: TEST_TIME_WINDOWS.OUTSIDE_RANGE,
+          revocationDaysAgo: 1,
+        });
+      await addOneTenant({
+        ...olderTenant,
+        attributes: [...olderTenant.attributes, ...newerTenant.attributes],
+      });
+
+      const result =
+        await readModelService.getCertifiedRevokedAttributes(tenantId);
+
+      expect(result.map(({ attributeName }) => attributeName)).toEqual([
+        "New Certified Revoked",
+        "Old Certified Revoked",
       ]);
     });
 

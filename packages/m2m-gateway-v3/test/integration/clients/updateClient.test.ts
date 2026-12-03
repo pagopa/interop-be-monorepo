@@ -34,7 +34,7 @@ describe("updateClient", () => {
   const seed = {
     name: "Updated client name",
     description: "Updated client description",
-  } satisfies m2mGatewayApiV3.ClientUpdateSeed;
+  } satisfies m2mGatewayApiV3.PatchUpdateClientSeed;
   const updatedClient = { ...originalClient, ...seed };
   const finalResponse = getMockWithMetadata(updatedClient, 4);
   const mockUpdateClient = vi.fn().mockResolvedValue(finalResponse);
