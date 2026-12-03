@@ -403,7 +403,7 @@ export function tenantLegacyMailsNotMigrated(
   tenantId: TenantId
 ): ApiError<ErrorCodes> {
   return new ApiError({
-    detail: `Tenant ${tenantId} still has legacy mails, which V3 events cannot carry: the tenant must be migrated to a contact first`,
+    detail: `Tenant ${tenantId} still has legacy mails, which V3 events cannot carry: its legacy mails must be migrated to a contact before the tenant can be modified`,
     code: "tenantLegacyMailsNotMigrated",
     title: "Tenant legacy mails not migrated",
   });

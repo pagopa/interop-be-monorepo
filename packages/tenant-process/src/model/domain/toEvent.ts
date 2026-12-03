@@ -32,7 +32,7 @@ const isTenantEventsV3Enabled = (): boolean =>
 
 /**
  * V3 events carry no mails: a tenant read from V1/V2 events that still has
- * legacy mails cannot be written as V3 until it is migrated to a contact.
+ * legacy mails cannot be written as V3 until its mails are migrated to a contact.
  * Raised as a domain error, so the caller gets a conflict instead of the
  * generic error of the toTenantV3 check.
  */
