@@ -18,6 +18,7 @@ import type {
 
 import { config } from "../src/config/config.js";
 import { catalogServiceBuilder } from "../src/services/catalogService.js";
+import { mockTenantContacts } from "./mockTenantContacts.js";
 import {
   getMockCatalogApiEService,
   getMockCatalogApiEServiceDescriptor,
@@ -95,6 +96,7 @@ describe("getCompactCatalogEServices", () => {
   } as unknown as inAppNotificationApi.InAppNotificationManagerClient;
 
   const catalogService = catalogServiceBuilder(
+    mockTenantContacts,
     mockCatalogProcessClient,
     mockTenantProcessClient,
     {} as unknown as agreementApi.AgreementProcessClient,

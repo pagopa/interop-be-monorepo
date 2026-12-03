@@ -36,7 +36,7 @@ export const tenantErrorCodes = {
   tenantNotAllowedForDelegation: "0035",
   tenantUpdateVersionMismatch: "0036",
   tenantContactAlreadyAssigned: "0037",
-  tenantContactNotFound: "0038",
   tenantMailsNotAllowed: "0039",
   tenantContactRequiresEventsV3: "0040",
+  tenantLegacyMailsNotMigrated: "0041",
 };
