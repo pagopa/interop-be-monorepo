@@ -5710,7 +5710,7 @@ paths:
       tags:
         - purposes
       operationId: createPurpose
-      description: Creates the Purpose
+      description: Creates a purpose for an e-service in DELIVER mode
       responses:
         "200":
           description: Purpose created
@@ -7010,6 +7010,7 @@ paths:
       summary: Link a resource to a purpose template
       description: |
         Link a single resource (concrete e-service or e-service template) to a purpose template.
+        E-service templates in RECEIVE mode cannot be linked.
         The kind of resource is specified by the `resourceKind` discriminator in the request body.
         Symmetric to the unified retrieval endpoint `/linkableResources`.
         Returns the created link with its `resourceKind` discriminator (raw link, no enrichment).
@@ -17122,6 +17123,7 @@ components:
           $ref: "#/components/schemas/KeyUse"
         alg:
           type: string
+          maxLength: 20
           description: "The algorithm type of the key."
         name:
           type: string
@@ -18869,6 +18871,7 @@ components:
       properties:
         rejectionReason:
           type: string
+          minLength: 1
           pattern: "\\S"
       required:
         - rejectionReason
