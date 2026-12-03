@@ -1608,6 +1608,43 @@ describe("get eservices", () => {
     }
   );
 
+  it.each([descriptorState.archiving, descriptorState.archivingSuspended])(
+    "should include eservices whose only descriptor is %s (requester is not the producer, parameters: states)",
+    async (state) => {
+      const descriptor8: Descriptor = {
+        ...mockDescriptor,
+        id: generateId(),
+        state,
+      };
+      const eservice8: EService = {
+        ...mockEService,
+        id: generateId(),
+        name: "eservice 008",
+        producerId: organizationId1,
+        descriptors: [descriptor8],
+      };
+      await addOneEService(eservice8);
+      const result = await catalogService.getEServices(
+        {
+          eservicesIds: [],
+          producersIds: [],
+          states: [state],
+          consumersIds: [],
+          agreementStates: [],
+          attributesIds: [],
+          templatesIds: [],
+        },
+        0,
+        50,
+        getMockContext({ authData: getMockAuthData(organizationId2) })
+      );
+      expect(result).toEqual({
+        totalCount: 1,
+        results: [eservice8],
+      });
+    }
+  );
+
   it.each([descriptorState.draft, descriptorState.waitingForApproval])(
     "should not include eservices whose only descriptor is %s (requester is the producer, but user role is 'security')",
     async (state) => {
