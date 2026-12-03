@@ -44,10 +44,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalServerError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
   /status:
     get:
       security: []
@@ -89,14 +89,14 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
-    InternalServerError:
-      description: Internal Server Error
+    Forbidden:
+      description: Forbidden
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
-    NotImplemented:
-      description: Detection is not implemented
+    InternalServerError:
+      description: Internal Server Error
       content:
         application/problem+json:
           schema:

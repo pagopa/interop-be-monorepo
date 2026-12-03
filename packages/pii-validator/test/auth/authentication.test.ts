@@ -1,6 +1,7 @@
 /* eslint-disable functional/immutable-data */
 import { constants } from "http2";
 import { exportJWK, generateKeyPair, KeyLike, SignJWT } from "jose";
+import { piiValidatorApi } from "pagopa-interop-api-clients";
 import { APIEndpoint, authRole } from "pagopa-interop-commons";
 import {
   createPayload,
@@ -10,7 +11,15 @@ import {
 } from "pagopa-interop-commons-test";
 import { CorrelationId, generateId } from "pagopa-interop-models";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { createApp } from "../../src/app.js";
 import { config } from "../../src/config/config.js";
@@ -20,9 +29,9 @@ import { logCapture } from "../logCapture.js";
 const correlationId = generateId<CorrelationId>();
 const audience = "dev.interop.pagopa.it/ui";
 const fakeService: DetectionService = {
-  detect: async ({ fields }) => ({
+  detect: vi.fn<DetectionService["detect"]>(async ({ fields }) => ({
     results: fields.map(({ fieldId }) => ({ fieldId, detectedCategories: [] })),
-  }),
+  })),
 };
 
 let privateKey: KeyLike;
@@ -65,7 +74,33 @@ const postDetect = async (authorization?: string, path = "/detect") => {
     : call.set("Authorization", authorization);
 };
 
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
 describe("POST /detect authentication boundary", () => {
+  it("declares the forbidden response in the generated API contract", () => {
+    expect(piiValidatorApi.detectionApi.api[0].errors).toContainEqual({
+      status: constants.HTTP_STATUS_FORBIDDEN,
+      description: "Forbidden",
+      schema: piiValidatorApi.Problem,
+    });
+  });
+
+  it.each(
+    Object.values(authRole).filter((role) => role !== authRole.INTERNAL_ROLE)
+  )("returns 403 without detection for a verified %s token", async (role) => {
+    const token = await sign({ ...createPayload(role), aud: audience });
+    const response = await postDetect(`Bearer ${token}`);
+
+    expect(response.status).toBe(constants.HTTP_STATUS_FORBIDDEN);
+    expect(response.headers["content-type"]).toMatch(
+      /^application\/problem\+json\b/
+    );
+    expect(response.body).toMatchObject({ status: 403, correlationId });
+    expect(fakeService.detect).not.toHaveBeenCalled();
+  });
+
   it("redacts query-string values when the bearer header is malformed", async () => {
     const sentinel = "QUERY_LOG_TEST_001";
     logCapture.entries.splice(0);
@@ -129,7 +164,7 @@ describe("POST /detect authentication boundary", () => {
     );
   });
 
-  it("allows a verified token with valid Interop claims", async () => {
+  it("allows a verified internal token to invoke detection", async () => {
     const token = await sign(
       createPayload(authRole.INTERNAL_ROLE) as unknown as Record<
         string,
@@ -139,5 +174,11 @@ describe("POST /detect authentication boundary", () => {
     const response = await postDetect(`Bearer ${token}`);
 
     expect(response.status).toBe(constants.HTTP_STATUS_OK);
+    expect(response.body).toEqual({
+      results: [{ fieldId: "title", detectedCategories: [] }],
+    });
+    expect(fakeService.detect).toHaveBeenCalledExactlyOnceWith({
+      fields: [{ fieldId: "title", text: "synthetic neutral text" }],
+    });
   });
 });

@@ -1,6 +1,7 @@
 import { InternalError } from "pagopa-interop-models";
 import { describe, expect, it } from "vitest";
 
+import { parseDetectionResponse } from "../../src/model/contracts.js";
 import * as errors from "../../src/model/errors.js";
 import { detectCategories } from "../../src/services/recognizers.js";
 
@@ -39,6 +40,25 @@ describe("sanitized internal detection errors", () => {
     );
   });
 
+  it.each([
+    { results: [{ fieldId: "field", detectedCategories: [sentinel] }] },
+    { results: [] },
+    { results: [{ fieldId: "wrong", detectedCategories: [] }] },
+    { results: [{ fieldId: "field", detectedCategories: ["EMAIL_ADDRESS"] }] },
+  ])(
+    "rejects malformed or inconsistent output with a typed error %#",
+    (output) => {
+      expectSanitizedError(
+        () =>
+          parseDetectionResponse(
+            { fields: [{ fieldId: "field", text: "" }] },
+            output
+          ),
+        "invalidDetectionResponse",
+        "Invalid detection response"
+      );
+    }
+  );
   it.each(["invocation", "iteration", "checker"] as const)(
     "replaces a raw %s failure with a typed recognition error",
     (stage) => {

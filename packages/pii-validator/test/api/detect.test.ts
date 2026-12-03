@@ -8,7 +8,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../src/app.js";
 import { DetectionResponse } from "../../src/model/contracts.js";
-import { DetectionService } from "../../src/services/detectionService.js";
+import {
+  DetectionService,
+  detectionServiceBuilder,
+} from "../../src/services/detectionService.js";
 
 const correlationId = generateId<CorrelationId>();
 const token = generateToken(authRole.INTERNAL_ROLE);
@@ -36,10 +39,66 @@ const fakeService = (returned: unknown = { results }): DetectionService => ({
 });
 
 describe("API POST /detect batch contract", () => {
-  it("returns categories per field in input order, including an empty field", async () => {
-    const response = await postDetect(await createApp(fakeService()), {
-      fields,
+  it("recognizes numeric categories inside surrounding text through the real service", async () => {
+    const response = await postDetect(
+      await createApp(detectionServiceBuilder()),
+      {
+        fields: [
+          { fieldId: "phone", text: "abc3494096457xyz" },
+          { fieldId: "card", text: "漢4111111111111111𐐀" },
+          { fieldId: "vat", text: "éIT12345678901Ω" },
+        ],
+      }
+    );
+    expect(response.status).toBe(constants.HTTP_STATUS_OK);
+    expect(response.body).toEqual({
+      results: [
+        { fieldId: "phone", detectedCategories: ["IT_PHONE_NUMBER"] },
+        { fieldId: "card", detectedCategories: ["CREDIT_CARD"] },
+        { fieldId: "vat", detectedCategories: ["IT_VAT_CODE"] },
+      ],
     });
+  });
+
+  it("exposes all eight active categories including fiscal code", async () => {
+    const response = await postDetect(
+      await createApp(detectionServiceBuilder()),
+      {
+        fields: [
+          {
+            fieldId: "active",
+            text: "qa@example.com; IT12345678901; IT60X0542811101000000123456; 4111111111111111; +39 3494096457; CA12345AA; U1B123456C",
+          },
+          {
+            fieldId: "fiscal",
+            text: "RSSMRA80A01H501U",
+          },
+        ],
+      }
+    );
+    expect(response.status).toBe(constants.HTTP_STATUS_OK);
+    expect(response.body).toEqual({
+      results: [
+        {
+          fieldId: "active",
+          detectedCategories: [
+            "EMAIL_ADDRESS",
+            "IT_VAT_CODE",
+            "IT_IBAN_CODE",
+            "CREDIT_CARD",
+            "IT_PHONE_NUMBER",
+            "IT_CIE",
+            "IT_DRIVER_LICENSE",
+          ],
+        },
+        { fieldId: "fiscal", detectedCategories: ["IT_FISCAL_CODE"] },
+      ],
+    });
+  });
+  it("returns categories per field in input order, including an empty field", async () => {
+    const detect = vi.fn(fakeService().detect);
+    const response = await postDetect(await createApp({ detect }), { fields });
+    expect(detect).toHaveBeenCalledExactlyOnceWith({ fields });
     expect(response.status).toBe(constants.HTTP_STATUS_OK);
     expect(response.headers["content-type"]).toMatch(/^application\/json\b/);
     expect(response.body).toEqual({ results });
@@ -166,19 +225,21 @@ describe("API POST /detect batch contract", () => {
     expect(response.body).not.toHaveProperty("results");
   });
 
-  it("keeps the production scaffold at a redacted 501", async () => {
-    const response = await postDetect(await createApp(), { fields });
-    expect(response.status).toBe(constants.HTTP_STATUS_NOT_IMPLEMENTED);
-    expect(response.headers["content-type"]).toMatch(
-      /^application\/problem\+json\b/
+  it("detects independent categories across fields through the production route", async () => {
+    const response = await postDetect(
+      await createApp(detectionServiceBuilder()),
+      { fields }
     );
-    expect(response.body).toMatchObject({
-      type: "about:blank",
-      status: constants.HTTP_STATUS_NOT_IMPLEMENTED,
-      title: "Detection not implemented",
-      correlationId,
+    expect(response.status).toBe(constants.HTTP_STATUS_OK);
+    expect(response.headers["content-type"]).toMatch(/^application\/json\b/);
+    expect(response.body).toEqual({
+      results: [
+        { fieldId: "title", detectedCategories: ["EMAIL_ADDRESS"] },
+        { fieldId: "description", detectedCategories: ["CREDIT_CARD"] },
+        { fieldId: "empty", detectedCategories: [] },
+      ],
     });
-    expect(response.body).not.toHaveProperty("results");
     expect(JSON.stringify(response.body)).not.toContain("qa@example.com");
+    expect(JSON.stringify(response.body)).not.toContain("4111111111111111");
   });
 });

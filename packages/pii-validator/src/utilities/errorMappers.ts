@@ -1,20 +1,10 @@
 import { constants } from "http2";
-import { ApiError, CommonErrorCodes } from "pagopa-interop-models";
-import { match } from "ts-pattern";
+import { ApiError } from "pagopa-interop-models";
 
-import { ErrorCodes } from "../model/errors.js";
-
-type PiiValidatorErrorCodes = ErrorCodes | CommonErrorCodes;
-
-export const detectionErrorMapper = (
-  error: ApiError<PiiValidatorErrorCodes>
-): number =>
-  match(error.code)
-    .with(
-      "detectionNotImplemented",
-      () => constants.HTTP_STATUS_NOT_IMPLEMENTED
-    )
-    .otherwise(() => constants.HTTP_STATUS_INTERNAL_SERVER_ERROR);
+export const detectionErrorMapper = (error: ApiError<string>): number =>
+  error.code === "unauthorizedError"
+    ? constants.HTTP_STATUS_FORBIDDEN
+    : constants.HTTP_STATUS_INTERNAL_SERVER_ERROR;
 
 export const invalidRequestBodyErrorMapper = (): number =>
   constants.HTTP_STATUS_BAD_REQUEST;

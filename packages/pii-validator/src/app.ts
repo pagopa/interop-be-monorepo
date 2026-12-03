@@ -24,7 +24,7 @@ import { DetectionService } from "./services/detectionService.js";
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 export async function createApp(
-  service?: DetectionService,
+  service: DetectionService,
   options: {
     requestLogSink?: PrivacySafeRequestLogSink;
     auditBeginMiddleware?: RequestHandler;

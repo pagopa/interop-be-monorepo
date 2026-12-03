@@ -1,13 +1,16 @@
 # PII validator
 
-Deterministic PII recognition engine with an HTTP service scaffold. The engine is directly tested but is not yet connected to the production detection endpoint.
+Interop HTTP service for deterministic recognition of selected PII categories in text.
 
 ## Current behavior
 
 - `GET /status` exposes the standard service health endpoint.
 - Authenticated `POST /detect` accepts only `{ "fields": [{ "fieldId": "title", "text": "..." }] }`: 1–10 fields, unique nonempty caller-provided `fieldId`, and `text` may be empty. Duplicate IDs or the retired single-text request receive a redacted `400`.
-- A future successful response has `{ "results": [{ "fieldId": "title", "detectedCategories": ["EMAIL_ADDRESS"] }] }`: exactly one ordered result per field, with only detected categories from the closed vocabulary; empty text or no findings yields `[]`. Technical failures return no partial results. Text and candidates are never returned.
-- The production service remains a scaffold and returns a redacted `501 Not Implemented` for valid batches. Tests inject a fake `DetectionService` only to verify the future `200` response schema; the production service never fabricates detections.
+- A successful response has `{ "results": [{ "fieldId": "title", "detectedCategories": ["EMAIL_ADDRESS"] }] }`: exactly one ordered result per field, with only detected categories from the closed vocabulary; empty text or no findings yields `[]`. Technical failures return no partial results. Text and candidates are never returned.
+- Eight categories have active recognizers: `EMAIL_ADDRESS`, `IT_FISCAL_CODE`, `IT_VAT_CODE`, `IT_IBAN_CODE`, `CREDIT_CARD`, `IT_PHONE_NUMBER` (Italian mobile numbers only), `IT_CIE` and `IT_DRIVER_LICENSE`. Moo extracts original UTF-16 candidates by family in `candidateExtractors.ts`; named functions in `categoryValidators.ts` validate them with `validator.js` or dedicated licence format rules. The declarative family configuration and small orchestrator in `recognizers.ts` scan each family once per field and return unique categories in catalog order. Whole Unicode tokens delimit alphanumeric document candidates; numeric candidates can be extracted next to letters and symbols in any script. A matching form is a syntactic finding; existence, ownership and authenticity require separate verification.
+- VAT, cards and mobile numbers share maximal numeric candidates: ASCII digits, optional `IT` or `+` prefix, and groups separated by one or more ASCII spaces. Each category validates the whole candidate independently. VAT and mobile checkers receive a copy with ASCII spaces removed; the card checker handles spaces itself. Original text and offsets are preserved. Adjacent numeric groups separated only by spaces form one candidate, so two separate identifiers in that form may remain undetected. Tabs, newlines, NBSP and hyphens stay outside the numeric token; a following digit group across a numeric separator invalidates the preceding candidate.
+- CIE delegates directly to `validator.isIdentityCard(text, "IT")`. Licence validation checks the two compact uppercase U1 serial formats from MIT circular 30039/2011; the final letter is checked syntactically.
+- `IT_FISCAL_CODE` delegates directly to `validator.isTaxID(text, "it-IT")` for individuals' 16-character fiscal codes, including lowercase and omocodia variants supported by the library and its check-character validation. Candidates retain their original form; internal separators are not normalized. Numeric 11-digit tax identifiers are outside this fiscal-code checker. Detection returns category names only; input text and candidates stay in memory and are excluded from service responses, application logs and application audit payloads. Proxy and APM sinks are outside the service tests.
 
 The closed API vocabulary contains:
 
@@ -30,11 +33,11 @@ Alphanumeric candidates are whole Moo tokens of Unicode letters, marks, numbers 
 
 ## Deferred work
 
-The HTTP service remains disconnected from the engine and still returns a redacted `501` for valid batches. HTTP activation, privacy integration, persistence, process integration and accuracy evaluation are deferred. No NLP model is included.
+Persistence, process integration and accuracy evaluation are deferred. No NLP model is included.
 
 ## Local development
 
-From the repository root:
+From the repository root, with Node `20.19.4` (the Docker runtime) and pnpm `10.29.3`:
 
 ```sh
 pnpm --filter pagopa-interop-pii-validator build
