@@ -1,4 +1,5 @@
-import { PiiCategory, piiCategories } from "../model/categories.js";
+import { PiiCategory, piiCategories } from "pagopa-interop-commons";
+
 import { piiRecognitionFailed } from "../model/errors.js";
 import {
   Candidate,

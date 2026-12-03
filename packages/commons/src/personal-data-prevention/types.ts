@@ -1,13 +1,14 @@
 import { CorrelationId } from "pagopa-interop-models";
 
 import { AppContext, WithLogger } from "../context/context.js";
+import { PiiCategory } from "./categories.js";
 
 export type DetectionRequest = {
   fields: Array<{ fieldId: string; text: string }>;
 };
 export type DetectionContext = { correlationId: CorrelationId; token: string };
 export type DetectionResponse = {
-  results: Array<{ fieldId: string; detectedCategories: string[] }>;
+  results: Array<{ fieldId: string; detectedCategories: PiiCategory[] }>;
 };
 
 // Internal trusted boundary: implementations return a validated, complete batch.

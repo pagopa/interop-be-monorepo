@@ -17,6 +17,7 @@ export function createPiiValidatorTransport({
   const client = new Zodios(baseUrl, piiValidatorApi.detectionEndpoints, {
     validate: false,
     axiosConfig: {
+      timeout: 10_000,
       maxRedirects: 0,
       validateStatus: (status) => status === 200,
       responseType: "json",
