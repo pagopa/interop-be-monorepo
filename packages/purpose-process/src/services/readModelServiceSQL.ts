@@ -25,6 +25,9 @@ import {
   withTotalCount,
 } from "pagopa-interop-commons";
 import {
+  Attribute,
+  AttributeId,
+  attributeKind,
   EService,
   WithMetadata,
   EServiceId,
@@ -49,12 +52,14 @@ import {
   Client,
   UserId,
   RiskAnalysisSigningState,
+  riskAnalysisSigningState,
   TenantKind,
   unsafeBrandId,
   descriptorState,
   DescriptorState,
 } from "pagopa-interop-models";
 import {
+  aggregateAttributeArray,
   aggregatePurposeArray,
   AgreementReadModelService,
   CatalogReadModelService,
@@ -67,6 +72,7 @@ import {
 } from "pagopa-interop-readmodel";
 import {
   agreementInReadmodelAgreement,
+  attributeInReadmodelAttribute,
   delegationInReadmodelDelegation,
   DrizzleReturnType,
   eserviceInReadmodelCatalog,
@@ -101,6 +107,7 @@ export type GetPurposesFilters = {
   excludeDraft: boolean | undefined;
   reviewerId?: UserId;
   signingStates?: RiskAnalysisSigningState[];
+  sortByRiskAnalysisAssignmentDateDescending?: boolean;
 };
 
 const activeProducerDelegations = alias(
@@ -120,6 +127,7 @@ const activeConsumerDelegations = alias(
 const approvedLoadVersionState = purposeVersionState.active;
 const waitingForApprovalLoadVersionState =
   purposeVersionState.waitingForApproval;
+const loadAgreementStates = [agreementState.active, agreementState.suspended];
 
 const purposeAgreementLoadCondition = (): SQL | undefined =>
   and(
@@ -131,10 +139,7 @@ const purposeAgreementLoadCondition = (): SQL | undefined =>
       agreementInReadmodelAgreement.consumerId,
       purposeInReadmodelPurpose.consumerId
     ),
-    inArray(agreementInReadmodelAgreement.state, [
-      agreementState.active,
-      agreementState.suspended,
-    ])
+    inArray(agreementInReadmodelAgreement.state, loadAgreementStates)
   );
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
@@ -159,6 +164,75 @@ const addActiveVersionsDailyCallsJoinsAndFilters = <T extends PgSelect>(
         eq(purposeVersionInReadmodelPurpose.state, approvedLoadVersionState)
       )
     );
+
+// Version rules of the purposes waiting for approval, shared by the D2/D3
+// counters and the producer dashboard consumer detail: a purpose is waiting
+// for approval if it has a WaitingForApproval version; it is a quota change
+// if it also has an Active or Suspended version, a new purpose otherwise.
+const quotaChangeApprovedVersionStates: PurposeVersionState[] = [
+  purposeVersionState.active,
+  purposeVersionState.suspended,
+];
+
+const purposeHasVersionInStates = (
+  readModelDB: DrizzleReturnType,
+  states: PurposeVersionState[],
+  aliasName: string
+): SQL => {
+  const version = alias(purposeVersionInReadmodelPurpose, aliasName);
+  return exists(
+    readModelDB
+      .select({ one: sql`1` })
+      .from(version)
+      .where(
+        and(
+          eq(version.purposeId, purposeInReadmodelPurpose.id),
+          inArray(version.state, states)
+        )
+      )
+  );
+};
+
+const purposeHasWaitingForApprovalVersion = (
+  readModelDB: DrizzleReturnType
+): SQL =>
+  purposeHasVersionInStates(
+    readModelDB,
+    [waitingForApprovalLoadVersionState],
+    "waiting_version"
+  );
+
+const purposeHasApprovedVersion = (readModelDB: DrizzleReturnType): SQL =>
+  purposeHasVersionInStates(
+    readModelDB,
+    quotaChangeApprovedVersionStates,
+    "approved_version"
+  );
+
+// Rule of the purposes waiting for approval on a descriptor, shared by the
+// D2/D3 counters and the consumer detail: purposes with a WaitingForApproval
+// version whose consumer has an Active or Suspended agreement on the descriptor
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+const addWaitingForApprovalPurposesJoinsAndFilters = <T extends PgSelect>(
+  readModelDB: DrizzleReturnType,
+  query: T,
+  eserviceId: EServiceId,
+  descriptorId: DescriptorId,
+  consumerId?: TenantId
+) =>
+  query
+    .innerJoin(agreementInReadmodelAgreement, purposeAgreementLoadCondition())
+    .where(
+      and(
+        eq(purposeInReadmodelPurpose.eserviceId, eserviceId),
+        eq(agreementInReadmodelAgreement.descriptorId, descriptorId),
+        consumerId
+          ? eq(purposeInReadmodelPurpose.consumerId, consumerId)
+          : undefined,
+        purposeHasWaitingForApprovalVersion(readModelDB)
+      )
+    );
+
 
 export const producerDashboardDescriptorStates: DescriptorState[] = [
   descriptorState.published,
@@ -209,6 +283,51 @@ type ProducerEServiceMonitoringSaturationResult = {
   customizedQuotaConsumers: number;
 };
 
+type ProducerConsumersSortBy =
+  | "NAME_ASC"
+  | "NAME_DESC"
+  | "ESERVICES_COUNT_DESC"
+  | "ESERVICES_COUNT_ASC";
+
+type ProducerDashboardConsumerRow = {
+  consumerId: TenantId;
+  consumerName: string;
+  consumerKind: TenantKind | undefined;
+  eservicesCount: number;
+  activePurposesCount: number;
+};
+
+type ProducerDashboardConsumersResult = {
+  results: ProducerDashboardConsumerRow[];
+  totalCount: number;
+  totalConsumers: number;
+};
+
+type DateNameSortBy = "DATE_DESC" | "DATE_ASC" | "NAME_ASC" | "NAME_DESC";
+
+type ProducerEServiceMonitoringConsumerPurpose = {
+  purposeId: PurposeId;
+  title: string;
+  dailyCalls: number;
+  state: PurposeVersionState;
+  suspendedByConsumer: boolean | undefined;
+  suspendedByProducer: boolean | undefined;
+  updatedAt: Date;
+  hasPendingQuotaChange: boolean;
+};
+
+// Version displayed for each purpose in the producer dashboard consumer detail:
+// the latest Active, Suspended or Archived version, otherwise the
+// WaitingForApproval version (new purpose), otherwise the latest Rejected one.
+// Draft versions are never displayed, so draft purposes are not listed.
+// The states of the quota change rule must be included: hasPendingQuotaChange
+// is computed on the versions selected with these states.
+const consumerPurposeDisplayableVersionStates: PurposeVersionState[] = [
+  ...quotaChangeApprovedVersionStates,
+  purposeVersionState.archived,
+  waitingForApprovalLoadVersionState,
+  purposeVersionState.rejected,
+];
 const discreteValueWithinRule = (
   discreteValue: Column,
   {
@@ -272,7 +391,7 @@ const customizedDailyCallsPerConsumer = (
   const certified = tenantCertifiedAttributeInReadmodelTenant;
   const discrete = tenantCertifiedDiscreteAttributeInReadmodelTenant;
 
-  const perTable = [
+  const customizedDailyCallsSubqueries = [
     {
       table: certified,
       rules: rules
@@ -294,13 +413,13 @@ const customizedDailyCallsPerConsumer = (
       customizedDailyCallsInTable(db, table, rules, consumerId)
     );
 
-  if (perTable.length === 0) {
+  if (customizedDailyCallsSubqueries.length === 0) {
     return sql`NULL::integer`;
   }
   // GREATEST ignores NULLs: NULL only when no table has a satisfied rule
-  return perTable.length === 1
-    ? perTable[0]
-    : sql`GREATEST(${sql.join(perTable, sql`, `)})`;
+  return customizedDailyCallsSubqueries.length === 1
+    ? customizedDailyCallsSubqueries[0]
+    : sql`GREATEST(${sql.join(customizedDailyCallsSubqueries, sql`, `)})`;
 };
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
@@ -576,6 +695,138 @@ const buildProducerDashboardSaturationQuery = (
   return { scope, load, approved, percentage, isOver, isNear };
 };
 
+// Active producer delegation of the e-service, optionally restricted to the
+// given delegate
+const activeProducerDelegationSubquery = (
+  db: DrizzleReturnType,
+  delegateId?: TenantId
+) =>
+  db
+    .select({ one: sql`1` })
+    .from(activeProducerDelegations)
+    .where(
+      and(
+        eq(activeProducerDelegations.eserviceId, eserviceInReadmodelCatalog.id),
+        eq(activeProducerDelegations.state, delegationState.active),
+        eq(activeProducerDelegations.kind, delegationKind.delegatedProducer),
+        eq(
+          activeProducerDelegations.delegatorId,
+          eserviceInReadmodelCatalog.producerId
+        ),
+        delegateId
+          ? eq(activeProducerDelegations.delegateId, delegateId)
+          : undefined
+      )
+    );
+
+// E-services the requester acts on as producer, with the same rule of the
+// saturation scope: own e-services without an active producer delegation, or
+// e-services with an active producer delegation to the requester.
+const producerDashboardEServiceCondition = (
+  db: DrizzleReturnType,
+  producerId: TenantId
+): SQL | undefined =>
+  or(
+    and(
+      eq(eserviceInReadmodelCatalog.producerId, producerId),
+      notExists(activeProducerDelegationSubquery(db))
+    ),
+    exists(activeProducerDelegationSubquery(db, producerId))
+  );
+
+const buildProducerDashboardConsumersQuery = (
+  db: DrizzleReturnType,
+  producerId: TenantId
+) => {
+  const eservices = eserviceInReadmodelCatalog;
+  const agreements = agreementInReadmodelAgreement;
+  const purposes = purposeInReadmodelPurpose;
+  const purposeVersions = purposeVersionInReadmodelPurpose;
+
+  // Consumers with an Active or Suspended agreement on the e-services in
+  // scope, with the number of distinct e-services they use
+  const consumerEServices = db.$with("consumers_eservices").as(
+    db
+      .select({
+        consumerId: sql<string>`${agreements.consumerId}`.as(
+          "consumers_eservices_consumer_id"
+        ),
+        eservicesCount:
+          sql<number>`COUNT(DISTINCT ${agreements.eserviceId})`.as(
+            "consumers_eservices_count"
+          ),
+      })
+      .from(agreements)
+      .innerJoin(eservices, eq(eservices.id, agreements.eserviceId))
+      .where(
+        and(
+          inArray(agreements.state, loadAgreementStates),
+          producerDashboardEServiceCondition(db, producerId)
+        )
+      )
+      .groupBy(agreements.consumerId)
+  );
+
+  // Active purposes (with an Active version) of each consumer on the
+  // e-services in scope
+  const consumerPurposes = db.$with("consumers_purposes").as(
+    db
+      .select({
+        consumerId: sql<string>`${purposes.consumerId}`.as(
+          "consumers_purposes_consumer_id"
+        ),
+        activePurposesCount: sql<number>`COUNT(DISTINCT ${purposes.id})`.as(
+          "consumers_purposes_active_count"
+        ),
+      })
+      .from(purposes)
+      .innerJoin(purposeVersions, eq(purposeVersions.purposeId, purposes.id))
+      .innerJoin(eservices, eq(eservices.id, purposes.eserviceId))
+      .where(
+        and(
+          eq(purposeVersions.state, approvedLoadVersionState),
+          producerDashboardEServiceCondition(db, producerId)
+        )
+      )
+      .groupBy(purposes.consumerId)
+  );
+
+  // One row per consumer in scope
+  const scope = db.$with("consumers_scope").as(
+    db
+      .select({
+        consumerId: sql<string>`${consumerEServices.consumerId}`.as(
+          "consumers_scope_consumer_id"
+        ),
+        consumerName: sql<string>`${tenantInReadmodelTenant.name}`.as(
+          "consumers_scope_consumer_name"
+        ),
+        consumerKind: sql<string | null>`${tenantInReadmodelTenant.kind}`.as(
+          "consumers_scope_consumer_kind"
+        ),
+        eservicesCount: sql<number>`${consumerEServices.eservicesCount}`.as(
+          "consumers_scope_eservices_count"
+        ),
+        activePurposesCount:
+          sql<number>`COALESCE(${consumerPurposes.activePurposesCount}, 0)`.as(
+            "consumers_scope_active_purposes_count"
+          ),
+      })
+      .from(consumerEServices)
+      .innerJoin(
+        tenantInReadmodelTenant,
+        eq(tenantInReadmodelTenant.id, consumerEServices.consumerId)
+      )
+      .leftJoin(
+        consumerPurposes,
+        eq(consumerPurposes.consumerId, consumerEServices.consumerId)
+      )
+  );
+
+  return { consumerEServices, consumerPurposes, scope };
+};
+
+
 export function readModelServiceBuilderSQL({
   readModelDB,
   purposeReadModelServiceSQL,
@@ -657,6 +908,60 @@ export function readModelServiceBuilderSQL({
     ): Promise<ListResult<Purpose>> {
       const { producersIds, consumersIds, purposesIds, ...otherFilters } =
         filters;
+      const {
+        reviewerId,
+        signingStates,
+        sortByRiskAnalysisAssignmentDateDescending,
+      } = otherFilters;
+      const orderBy = [
+        ascLower(purposeInReadmodelPurpose.title),
+        asc(purposeInReadmodelPurpose.id),
+      ];
+
+      if (
+        sortByRiskAnalysisAssignmentDateDescending === true &&
+        reviewerId &&
+        signingStates &&
+        signingStates.length > 0
+      ) {
+        if (
+          signingStates.every(
+            (state) =>
+              state === riskAnalysisSigningState.assigned ||
+              state === riskAnalysisSigningState.submitted
+          )
+        ) {
+          const assignmentDate = readModelDB
+            .select({
+              sentToReviewerAt:
+                riskAnalysisReviewerInReadmodelPurpose.sentToReviewerAt,
+            })
+            .from(riskAnalysisReviewerInReadmodelPurpose)
+            .where(
+              and(
+                eq(
+                  riskAnalysisReviewerInReadmodelPurpose.purposeId,
+                  purposeInReadmodelPurpose.id
+                ),
+                eq(
+                  riskAnalysisReviewerInReadmodelPurpose.reviewerId,
+                  reviewerId
+                )
+              )
+            );
+          orderBy.unshift(sql`(${assignmentDate}) desc nulls last`);
+        } else if (
+          signingStates.every(
+            (state) =>
+              state === riskAnalysisSigningState.signed ||
+              state === riskAnalysisSigningState.rejected
+          )
+        ) {
+          orderBy.unshift(
+            sql`coalesce(${purposeInReadmodelPurpose.reviewerWorkflowSignedAt}, ${purposeInReadmodelPurpose.reviewerWorkflowRejectedAt}) desc nulls last`
+          );
+        }
+      }
 
       const subquery = addDelegationJoins(
         readModelDB
@@ -690,10 +995,7 @@ export function readModelServiceBuilderSQL({
             )
           )
           .groupBy(purposeInReadmodelPurpose.id)
-          .orderBy(
-            ascLower(purposeInReadmodelPurpose.title),
-            asc(purposeInReadmodelPurpose.id)
-          )
+          .orderBy(...orderBy)
           .limit(limit)
           .offset(offset)
           .$dynamic()
@@ -787,10 +1089,7 @@ export function readModelServiceBuilderSQL({
             eserviceInReadmodelCatalog.id
           )
         )
-        .orderBy(
-          ascLower(purposeInReadmodelPurpose.title),
-          asc(purposeInReadmodelPurpose.id)
-        );
+        .orderBy(...orderBy);
 
       const purposes = aggregatePurposeArray(
         toPurposeAggregatorArray(queryResult)
@@ -1037,8 +1336,8 @@ export function readModelServiceBuilderSQL({
         };
       }
 
-      // Window counts are absent when the requested page has no rows. Compute
-      // the unfiltered summary and filtered result count independently.
+      // The summary is embedded in the query results,
+      // so we need to evaluate it independently when the filtered result set is empty.
       const [emptyPageSummary] = await readModelDB
         .with(scope, load)
         .select({
@@ -1066,6 +1365,102 @@ export function readModelServiceBuilderSQL({
           nearThreshold: emptyPageSummary?.nearThreshold ?? 0,
           total: emptyPageSummary?.total ?? 0,
         },
+      };
+    },
+    async getProducerDashboardConsumers(
+      producerId: TenantId,
+      { q, sortBy }: { q: string | undefined; sortBy: ProducerConsumersSortBy },
+      { offset, limit }: { offset: number; limit: number }
+    ): Promise<ProducerDashboardConsumersResult> {
+      const { consumerEServices, consumerPurposes, scope } =
+        buildProducerDashboardConsumersQuery(readModelDB, producerId);
+
+      // Unfiltered counter, independent from q and pagination
+      const summary = readModelDB.$with("consumers_summary").as(
+        readModelDB
+          .select({
+            totalConsumers: sql<number>`COUNT(*)`.as(
+              "consumers_summary_total_consumers"
+            ),
+          })
+          .from(scope)
+      );
+
+      const consumerNameLower = sql`lower(${scope.consumerName})`;
+      const nameFilter = q
+        ? ilikeEscaped(scope.consumerName, `%${escapeSqlLike(q)}%`)
+        : undefined;
+      // The consumer id is always the last tie-breaker, ascending
+      const orderBy = match(sortBy)
+        .with("NAME_ASC", () => [asc(consumerNameLower)])
+        .with("NAME_DESC", () => [desc(consumerNameLower)])
+        .with("ESERVICES_COUNT_DESC", () => [
+          desc(scope.eservicesCount),
+          asc(consumerNameLower),
+        ])
+        .with("ESERVICES_COUNT_ASC", () => [
+          asc(scope.eservicesCount),
+          asc(consumerNameLower),
+        ])
+        .exhaustive();
+
+      const rows = await readModelDB
+        .with(consumerEServices, consumerPurposes, scope, summary)
+        .select({
+          consumerId: scope.consumerId,
+          consumerName: scope.consumerName,
+          consumerKind: scope.consumerKind,
+          eservicesCount: sql<number>`${scope.eservicesCount}`.mapWith(Number),
+          activePurposesCount:
+            sql<number>`${scope.activePurposesCount}`.mapWith(Number),
+          totalCount: sql<number>`COUNT(*) OVER ()`.mapWith(Number),
+          totalConsumers: sql<number>`${summary.totalConsumers}`.mapWith(
+            Number
+          ),
+        })
+        .from(scope)
+        .innerJoin(summary, sql`true`)
+        .where(nameFilter)
+        .orderBy(...orderBy, asc(scope.consumerId))
+        .limit(limit)
+        .offset(offset);
+
+      const results = rows.map((row) => ({
+        consumerId: unsafeBrandId<TenantId>(row.consumerId),
+        consumerName: row.consumerName,
+        consumerKind: row.consumerKind
+          ? (row.consumerKind as TenantKind)
+          : undefined,
+        eservicesCount: row.eservicesCount,
+        activePurposesCount: row.activePurposesCount,
+      }));
+
+      const [firstRow] = rows;
+      if (firstRow) {
+        return {
+          results,
+          totalCount: firstRow.totalCount,
+          totalConsumers: firstRow.totalConsumers,
+        };
+      }
+
+      // The summary is embedded in the query results,
+      // so we need to evaluate it independently when the filtered result set is empty.
+      const [emptyPageCounts] = await readModelDB
+        .with(consumerEServices, consumerPurposes, scope)
+        .select({
+          totalCount:
+            sql<number>`COUNT(*) FILTER (WHERE ${nameFilter ?? sql`true`})`.mapWith(
+              Number
+            ),
+          totalConsumers: sql<number>`COUNT(*)`.mapWith(Number),
+        })
+        .from(scope);
+
+      return {
+        results,
+        totalCount: emptyPageCounts?.totalCount ?? 0,
+        totalConsumers: emptyPageCounts?.totalConsumers ?? 0,
       };
     },
     async getProducerEServiceMonitoringSaturation(
@@ -1271,8 +1666,8 @@ export function readModelServiceBuilderSQL({
         };
       }
 
-      // Window and summary values are absent when the requested page has no
-      // rows: compute the filtered count and the counters independently
+      // The summary is embedded in the query results,
+      // so we need to evaluate it independently when the filtered result set is empty.
       const [emptyPageCounts] = await readModelDB
         .with(consumerLoad, scope)
         .select({
@@ -1302,83 +1697,266 @@ export function readModelServiceBuilderSQL({
     ): Promise<{ newPurposes: number; quotaChanges: number }> {
       // A purpose waiting for approval is "new" if it has no Active/Suspended version,
       // a "quota change" otherwise. Each purpose is counted once.
-      const waitingVersion = alias(
-        purposeVersionInReadmodelPurpose,
-        "waiting_version"
-      );
-      const approvedVersion = alias(
-        purposeVersionInReadmodelPurpose,
-        "approved_version"
-      );
-      const hasApprovedVersion = exists(
-        readModelDB
-          .select({ one: sql`1` })
-          .from(approvedVersion)
-          .where(
-            and(
-              eq(approvedVersion.purposeId, purposeInReadmodelPurpose.id),
-              inArray(approvedVersion.state, [
-                purposeVersionState.active,
-                purposeVersionState.suspended,
-              ])
-            )
-          )
-      );
+      const hasApprovedVersion = purposeHasApprovedVersion(readModelDB);
 
-      const [result] = await readModelDB
-        .select({
-          newPurposes:
-            sql`COUNT(DISTINCT ${purposeInReadmodelPurpose.id}) FILTER (WHERE NOT ${hasApprovedVersion})`.mapWith(
-              Number
-            ),
-          quotaChanges:
-            sql`COUNT(DISTINCT ${purposeInReadmodelPurpose.id}) FILTER (WHERE ${hasApprovedVersion})`.mapWith(
-              Number
-            ),
-        })
-        .from(purposeInReadmodelPurpose)
-        .innerJoin(
-          agreementInReadmodelAgreement,
-          and(
-            eq(
-              agreementInReadmodelAgreement.eserviceId,
-              purposeInReadmodelPurpose.eserviceId
-            ),
-            eq(
-              agreementInReadmodelAgreement.consumerId,
-              purposeInReadmodelPurpose.consumerId
-            ),
-            inArray(agreementInReadmodelAgreement.state, [
-              agreementState.active,
-              agreementState.suspended,
-            ])
-          )
-        )
-        .where(
-          and(
-            eq(purposeInReadmodelPurpose.eserviceId, eserviceId),
-            eq(agreementInReadmodelAgreement.descriptorId, descriptorId),
-            exists(
-              readModelDB
-                .select({ one: sql`1` })
-                .from(waitingVersion)
-                .where(
-                  and(
-                    eq(waitingVersion.purposeId, purposeInReadmodelPurpose.id),
-                    eq(
-                      waitingVersion.state,
-                      purposeVersionState.waitingForApproval
-                    )
-                  )
-                )
-            )
-          )
-        );
+      const [result] = await addWaitingForApprovalPurposesJoinsAndFilters(
+        readModelDB,
+        readModelDB
+          .select({
+            newPurposes:
+              sql`COUNT(DISTINCT ${purposeInReadmodelPurpose.id}) FILTER (WHERE NOT ${hasApprovedVersion})`.mapWith(
+                Number
+              ),
+            quotaChanges:
+              sql`COUNT(DISTINCT ${purposeInReadmodelPurpose.id}) FILTER (WHERE ${hasApprovedVersion})`.mapWith(
+                Number
+              ),
+          })
+          .from(purposeInReadmodelPurpose)
+          .$dynamic(),
+        eserviceId,
+        descriptorId
+      );
 
       return {
         newPurposes: result?.newPurposes ?? 0,
         quotaChanges: result?.quotaChanges ?? 0,
       };
+    },
+    async getConsumerWaitingForApprovalPurposesCount(
+      eserviceId: EServiceId,
+      descriptorId: DescriptorId,
+      consumerId: TenantId
+    ): Promise<number> {
+      // Same rule of getWaitingForApprovalPurposesCounts restricted to a consumer:
+      // new purposes and quota changes are disjoint, so their sum is the number
+      // of distinct purposes waiting for approval
+      const [result] = await addWaitingForApprovalPurposesJoinsAndFilters(
+        readModelDB,
+        readModelDB
+          .select({
+            waitingForApprovalPurposes:
+              sql`COUNT(DISTINCT ${purposeInReadmodelPurpose.id})`.mapWith(
+                Number
+              ),
+          })
+          .from(purposeInReadmodelPurpose)
+          .$dynamic(),
+        eserviceId,
+        descriptorId,
+        consumerId
+      );
+
+      return result?.waitingForApprovalPurposes ?? 0;
+    },
+    async hasLoadAgreementOnDescriptor(
+      eserviceId: EServiceId,
+      descriptorId: DescriptorId,
+      consumerId: TenantId
+    ): Promise<boolean> {
+      // Same agreement states of the descriptor load (purposeAgreementLoadCondition):
+      // the consumer has an Active or Suspended agreement on the descriptor
+      const [result] = await readModelDB
+        .select({ id: agreementInReadmodelAgreement.id })
+        .from(agreementInReadmodelAgreement)
+        .where(
+          and(
+            eq(agreementInReadmodelAgreement.eserviceId, eserviceId),
+            eq(agreementInReadmodelAgreement.descriptorId, descriptorId),
+            eq(agreementInReadmodelAgreement.consumerId, consumerId),
+            inArray(agreementInReadmodelAgreement.state, loadAgreementStates)
+          )
+        )
+        .limit(1);
+      return result !== undefined;
+    },
+    async getProducerEServiceMonitoringConsumerPurposes(
+      eserviceId: EServiceId,
+      consumerId: TenantId,
+      {
+        q,
+        sortBy,
+        states,
+        includeArchived,
+      }: {
+        q: string | undefined;
+        sortBy: DateNameSortBy;
+        states: PurposeVersionState[];
+        includeArchived: boolean;
+      },
+      { offset, limit }: { offset: number; limit: number }
+    ): Promise<ListResult<ProducerEServiceMonitoringConsumerPurpose>> {
+      const displayedVersionPriority = sql`CASE
+        WHEN ${inArray(purposeVersionInReadmodelPurpose.state, [
+          purposeVersionState.active,
+          purposeVersionState.suspended,
+          purposeVersionState.archived,
+        ])} THEN 0
+        WHEN ${eq(
+          purposeVersionInReadmodelPurpose.state,
+          purposeVersionState.waitingForApproval
+        )} THEN 1
+        ELSE 2
+      END`;
+
+      const displayedVersion = readModelDB
+        .$with("consumer_purposes_displayed_version")
+        .as(
+          readModelDB
+            .selectDistinctOn([purposeVersionInReadmodelPurpose.purposeId], {
+              purposeId:
+                sql<string>`${purposeVersionInReadmodelPurpose.purposeId}`.as(
+                  "consumer_purposes_displayed_version_purpose_id"
+                ),
+              state: sql<string>`${purposeVersionInReadmodelPurpose.state}`.as(
+                "consumer_purposes_displayed_version_state"
+              ),
+              dailyCalls:
+                sql<number>`${purposeVersionInReadmodelPurpose.dailyCalls}`.as(
+                  "consumer_purposes_displayed_version_daily_calls"
+                ),
+              // Same quota change rule of the D3 counter, evaluated on all the
+              // versions of the purpose: window functions are computed before
+              // DISTINCT ON discards the versions not displayed
+              hasPendingQuotaChange: sql<boolean>`(bool_or(${eq(
+                purposeVersionInReadmodelPurpose.state,
+                waitingForApprovalLoadVersionState
+              )}) OVER (PARTITION BY ${purposeVersionInReadmodelPurpose.purposeId}) AND bool_or(${inArray(
+                purposeVersionInReadmodelPurpose.state,
+                quotaChangeApprovedVersionStates
+              )}) OVER (PARTITION BY ${purposeVersionInReadmodelPurpose.purposeId}))`.as(
+                "consumer_purposes_displayed_version_has_pending_quota_change"
+              ),
+            })
+            .from(purposeVersionInReadmodelPurpose)
+            .innerJoin(
+              purposeInReadmodelPurpose,
+              eq(
+                purposeInReadmodelPurpose.id,
+                purposeVersionInReadmodelPurpose.purposeId
+              )
+            )
+            .where(
+              and(
+                eq(purposeInReadmodelPurpose.eserviceId, eserviceId),
+                eq(purposeInReadmodelPurpose.consumerId, consumerId),
+                inArray(
+                  purposeVersionInReadmodelPurpose.state,
+                  consumerPurposeDisplayableVersionStates
+                )
+              )
+            )
+            .orderBy(
+              purposeVersionInReadmodelPurpose.purposeId,
+              displayedVersionPriority,
+              desc(purposeVersionInReadmodelPurpose.createdAt)
+            )
+        );
+
+      // states and includeArchived are applied in AND to the displayed version
+      const filters = and(
+        q
+          ? ilikeEscaped(
+              purposeInReadmodelPurpose.title,
+              `%${escapeSqlLike(q)}%`
+            )
+          : undefined,
+        states.length > 0 ? inArray(displayedVersion.state, states) : undefined,
+        includeArchived
+          ? undefined
+          : ne(displayedVersion.state, purposeVersionState.archived)
+      );
+
+      const updatedAt = sql`COALESCE(${purposeInReadmodelPurpose.updatedAt}, ${purposeInReadmodelPurpose.createdAt})`;
+      const titleLower = sql`lower(${purposeInReadmodelPurpose.title})`;
+      // The purpose id is always the last tie-breaker, ascending
+      const orderBy = match(sortBy)
+        .with("DATE_DESC", () => desc(updatedAt))
+        .with("DATE_ASC", () => asc(updatedAt))
+        .with("NAME_ASC", () => asc(titleLower))
+        .with("NAME_DESC", () => desc(titleLower))
+        .exhaustive();
+
+      const rows = await readModelDB
+        .with(displayedVersion)
+        .select({
+          purposeId: purposeInReadmodelPurpose.id,
+          title: purposeInReadmodelPurpose.title,
+          suspendedByConsumer: purposeInReadmodelPurpose.suspendedByConsumer,
+          suspendedByProducer: purposeInReadmodelPurpose.suspendedByProducer,
+          createdAt: purposeInReadmodelPurpose.createdAt,
+          updatedAt: purposeInReadmodelPurpose.updatedAt,
+          state: displayedVersion.state,
+          dailyCalls: sql<number>`${displayedVersion.dailyCalls}`.mapWith(
+            Number
+          ),
+          hasPendingQuotaChange: displayedVersion.hasPendingQuotaChange,
+          totalCount: sql<number>`COUNT(*) OVER ()`.mapWith(Number),
+        })
+        .from(purposeInReadmodelPurpose)
+        .innerJoin(
+          displayedVersion,
+          eq(displayedVersion.purposeId, purposeInReadmodelPurpose.id)
+        )
+        .where(filters)
+        .orderBy(orderBy, asc(purposeInReadmodelPurpose.id))
+        .limit(limit)
+        .offset(offset);
+
+      const results = rows.map((row) => ({
+        purposeId: unsafeBrandId<PurposeId>(row.purposeId),
+        title: row.title,
+        dailyCalls: row.dailyCalls,
+        state: row.state as PurposeVersionState,
+        suspendedByConsumer: row.suspendedByConsumer ?? undefined,
+        suspendedByProducer: row.suspendedByProducer ?? undefined,
+        updatedAt: new Date(row.updatedAt ?? row.createdAt),
+        hasPendingQuotaChange: row.hasPendingQuotaChange,
+      }));
+
+      const [firstRow] = rows;
+      if (firstRow) {
+        return createListResult(results, firstRow.totalCount);
+      }
+
+      // The window value is absent when the requested page has no rows:
+      // compute the filtered count independently
+      const [emptyPageCount] = await readModelDB
+        .with(displayedVersion)
+        .select({ totalCount: sql<number>`COUNT(*)`.mapWith(Number) })
+        .from(purposeInReadmodelPurpose)
+        .innerJoin(
+          displayedVersion,
+          eq(displayedVersion.purposeId, purposeInReadmodelPurpose.id)
+        )
+        .where(filters);
+
+      return createListResult(results, emptyPageCount?.totalCount);
+    },
+    async getCertifiedAttributesByIds(
+      attributeIds: AttributeId[]
+    ): Promise<Attribute[]> {
+      if (attributeIds.length === 0) {
+        return [];
+      }
+      const res = await readModelDB
+        .select()
+        .from(attributeInReadmodelAttribute)
+        .where(
+          and(
+            inArray(attributeInReadmodelAttribute.id, attributeIds),
+            inArray(attributeInReadmodelAttribute.kind, [
+              attributeKind.certified,
+              attributeKind.certifiedDiscrete,
+            ])
+          )
+        )
+        .orderBy(
+          attributeInReadmodelAttribute.name,
+          attributeInReadmodelAttribute.id
+        );
+
+      return aggregateAttributeArray(res).map((attribute) => attribute.data);
     },
   };
 }
