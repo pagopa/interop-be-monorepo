@@ -312,7 +312,7 @@ describe("update eService description", () => {
     expect(tokenGet.mock.calls.length).toBeLessThanOrEqual(1);
   });
   it("blocks detected personal data with sanitized diagnostics", async () => {
-    const results = [
+    const results: DetectionResponse["results"] = [
       { fieldId: "description", detectedCategories: ["EMAIL_ADDRESS"] },
     ];
     const eservice = {

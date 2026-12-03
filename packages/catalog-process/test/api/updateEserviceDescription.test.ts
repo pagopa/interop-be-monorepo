@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { catalogApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  PersonalDataRejection,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockDescriptor,
@@ -106,7 +110,11 @@ describe("API /eservices/{eServiceId}/description/update authorization test", ()
   });
 
   it("copies every rejection violation without retaining private properties", () => {
-    const rejection = {
+    const rejection: {
+      violations: Array<
+        PersonalDataRejection["violations"][number] & { text?: string }
+      >;
+    } = {
       violations: [
         {
           fieldId: "description",

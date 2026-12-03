@@ -1,6 +1,6 @@
 import "../middlewareMocks.js";
 import { catalogApi } from "pagopa-interop-api-clients";
-import { authRole } from "pagopa-interop-commons";
+import { authRole, PiiCategory } from "pagopa-interop-commons";
 import {
   createUserPayload,
   signPayload,
@@ -237,7 +237,7 @@ describe("PII rejection through real Catalog HTTP, service and event store", () 
       "IT_CIE",
       "IT_DRIVER_LICENSE",
     ],
-  ])(
+  ] satisfies PiiCategory[][])(
     "preserves detected categories %j in the generated Problem without appending",
     async (...detectedCategories) => {
       const eservice = {
