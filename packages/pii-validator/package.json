@@ -42,7 +42,6 @@
     "pagopa-interop-application-audit": "workspace:*",
     "pagopa-interop-commons": "workspace:*",
     "pagopa-interop-models": "workspace:*",
-    "ts-pattern": "catalog:",
     "validator": "catalog:",
     "zod": "catalog:"
   }

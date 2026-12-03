@@ -1,11 +1,18 @@
 /* eslint-disable functional/immutable-data */
 import { Application } from "express";
 import { constants } from "http2";
+import moo from "moo";
 import { authRole } from "pagopa-interop-commons";
 import { generateToken } from "pagopa-interop-commons-test";
-import { CorrelationId, generateId, serviceName } from "pagopa-interop-models";
+import {
+  CorrelationId,
+  InternalError,
+  generateId,
+  serviceName,
+} from "pagopa-interop-models";
 import request from "supertest";
-import { beforeEach, describe, expect, it } from "vitest";
+import validator from "validator";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   applicationAuditBeginMiddleware,
@@ -13,10 +20,20 @@ import {
 } from "../../../application-audit/src/middlewares.js";
 import { createApp } from "../../src/app.js";
 import { config } from "../../src/config/config.js";
-import { DetectionService } from "../../src/services/detectionService.js";
+import {
+  invalidDetectionResponse,
+  piiRecognitionFailed,
+  piiTokenizationFailed,
+} from "../../src/model/errors.js";
+import {
+  DetectionService,
+  detectionServiceBuilder,
+} from "../../src/services/detectionService.js";
+import { italianDriverLicensePatterns } from "../../src/services/regexRules.js";
 import { auditCapture } from "../auditCapture.js";
 import { logCapture } from "../logCapture.js";
 
+const detectionService = detectionServiceBuilder();
 const correlationId = generateId<CorrelationId>();
 const token = generateToken(authRole.INTERNAL_ROLE);
 const sentinel = "SENSITIVE_SENTINEL_9f7b";
@@ -33,13 +50,13 @@ const authenticatedRequest = (api: Application, path = "/detect") =>
     .set("X-Correlation-Id", correlationId)
     .set("Authorization", `Bearer ${token}`);
 
-const createPrivacyApp = async (detectionService?: DetectionService) => {
+const createPrivacyApp = async (service = detectionServiceBuilder()) => {
   const [auditBeginMiddleware, auditEndMiddleware] = await Promise.all([
     applicationAuditBeginMiddleware(serviceName.PII_VALIDATOR, config),
     applicationAuditEndMiddleware(serviceName.PII_VALIDATOR, config),
   ]);
 
-  return createApp(detectionService, {
+  return createApp(service, {
     auditBeginMiddleware,
     auditEndMiddleware,
   });
@@ -73,6 +90,204 @@ beforeEach(() => {
 });
 
 describe("privacy-safe HTTP boundary", () => {
+  it.each([
+    piiRecognitionFailed,
+    piiTokenizationFailed,
+    invalidDetectionResponse,
+  ])(
+    "logs only the safe code from %s with a generic public response",
+    async (makeError) => {
+      const error = makeError();
+      // Even recognized errors must never expose other properties.
+      error.message = sentinel;
+      error.detail = sentinel;
+      error.cause = new Error(sentinel);
+      const response = await authenticatedRequest(
+        await createPrivacyApp({
+          detect: async () => {
+            throw error;
+          },
+        })
+      ).send({ fields: [{ fieldId: "title", text: sentinel }] });
+
+      expect(response.status).toBe(constants.HTTP_STATUS_INTERNAL_SERVER_ERROR);
+      expect(logCapture.entries.join("\n")).toContain(
+        `PII detection failed: ${error.code}`
+      );
+      expect(JSON.stringify(response.body)).not.toContain(error.code);
+      await assertPrivacyBoundary(response);
+    }
+  );
+
+  it.each([
+    [
+      "unknown InternalError code",
+      new InternalError({ code: sentinel, detail: sentinel }),
+    ],
+    [
+      "plain object with a known code",
+      { code: "piiRecognitionFailed", message: sentinel },
+    ],
+  ])("redacts %s without emitting a diagnostic code", async (_name, error) => {
+    const response = await authenticatedRequest(
+      await createPrivacyApp({
+        detect: async () => {
+          throw error;
+        },
+      })
+    ).send({ fields: [{ fieldId: "title", text: sentinel }] });
+    expect(response.status).toBe(constants.HTTP_STATUS_INTERNAL_SERVER_ERROR);
+    expect(logCapture.entries.join("\n")).not.toContain(
+      "PII detection failed:"
+    );
+    await assertPrivacyBoundary(response);
+  });
+
+  it("logs the response-validation code for an inconsistent service result", async () => {
+    const response = await authenticatedRequest(
+      await createPrivacyApp({ detect: async () => ({ results: [] }) })
+    ).send({ fields: [{ fieldId: "title", text: sentinel }] });
+    expect(response.status).toBe(constants.HTTP_STATUS_INTERNAL_SERVER_ERROR);
+    expect(logCapture.entries.join("\n")).toContain(
+      "PII detection failed: invalidDetectionResponse"
+    );
+    expect(JSON.stringify(response.body)).not.toContain(
+      "invalidDetectionResponse"
+    );
+    await assertPrivacyBoundary(response);
+  });
+
+  it("sanitizes fiscal checker failures after a successful field", async () => {
+    const fiscalCode = "RSSMRA80A01H501U";
+    const original = validator.isTaxID;
+    const checker = vi
+      .spyOn(validator, "isTaxID")
+      .mockImplementation((value, locale) => {
+        if (value === fiscalCode) {
+          throw new Error(sentinel, { cause: new Error(sentinel) });
+        }
+        return original(value, locale);
+      });
+    const body = {
+      fields: [
+        { fieldId: "first", text: "qa@example.com" },
+        { fieldId: "fiscal", text: fiscalCode },
+      ],
+    };
+    try {
+      const error = await detectionService
+        .detect(body)
+        .catch((failure: unknown) => failure);
+      expect(error).toBeInstanceOf(Error);
+      if (!(error instanceof Error))
+        throw new Error("Expected sanitized failure");
+      expect(error.message).toBe("PII recognition failed");
+      expect(error.cause).toBeUndefined();
+      expect(error.stack).not.toContain(sentinel);
+      const response = await authenticatedRequest(
+        await createPrivacyApp()
+      ).send(body);
+      expect(response.status).toBe(constants.HTTP_STATUS_INTERNAL_SERVER_ERROR);
+      expect(response.body).not.toHaveProperty("results");
+      expect(checker).toHaveBeenCalledWith(fiscalCode, "it-IT");
+      await assertPrivacyBoundary(response);
+      expect(
+        JSON.stringify([
+          response.body,
+          logCapture.entries,
+          auditCapture.entries,
+        ])
+      ).not.toContain(fiscalCode);
+    } finally {
+      checker.mockRestore();
+    }
+  });
+
+  it.each([
+    ["isCieCandidate", "CA12345AA"],
+    ["isItalianDriverLicenseCandidate", "U1B123456C"],
+  ] as const)(
+    "sanitizes %s failures and discards prior batch results",
+    async (name, text) => {
+      const identityCheck = validator.isIdentityCard;
+      const licencePattern = italianDriverLicensePatterns.letterPrefixedSerial;
+      const licenceCheck = licencePattern.test.bind(licencePattern);
+      const original =
+        name === "isCieCandidate"
+          ? (value: string) => identityCheck(value, "IT")
+          : licenceCheck;
+      const failOnDocument = (value: string) => {
+        if (value === text) {
+          throw new Error(`document failed: ${sentinel}`, {
+            cause: new Error(sentinel),
+          });
+        }
+        return original(value);
+      };
+      const checker =
+        name === "isCieCandidate"
+          ? vi
+              .spyOn(validator, "isIdentityCard")
+              .mockImplementation(failOnDocument)
+          : vi.spyOn(licencePattern, "test").mockImplementation(failOnDocument);
+      const body = {
+        fields: [
+          { fieldId: "first", text: "qa@example.com" },
+          { fieldId: "document", text },
+        ],
+      };
+      try {
+        const error = await detectionService
+          .detect(body)
+          .catch((failure: unknown) => failure);
+        expect(error).toBeInstanceOf(Error);
+        if (!(error instanceof Error))
+          throw new Error("Expected sanitized failure");
+        expect(error.message).toBe("PII recognition failed");
+        expect(error.cause).toBeUndefined();
+        expect(error.stack).not.toContain(sentinel);
+        const response = await authenticatedRequest(
+          await createPrivacyApp()
+        ).send(body);
+        expect(response.status).toBe(
+          constants.HTTP_STATUS_INTERNAL_SERVER_ERROR
+        );
+        expect(response.body).not.toHaveProperty("results");
+        expect(checker.mock.calls.map(([value]) => value)).toContain(text);
+        await assertPrivacyBoundary(response);
+      } finally {
+        checker.mockRestore();
+      }
+    }
+  );
+
+  it("returns document categories per field without exposing their values", async () => {
+    const response = await authenticatedRequest(await createPrivacyApp()).send({
+      fields: [
+        { fieldId: "identity", text: "CA12345AA" },
+        { fieldId: "licence", text: "U1B123456C" },
+        { fieldId: "fiscal", text: "RSSMRA80A01H501U" },
+      ],
+    });
+    expect(response.status).toBe(constants.HTTP_STATUS_OK);
+    expect(response.body).toEqual({
+      results: [
+        { fieldId: "identity", detectedCategories: ["IT_CIE"] },
+        { fieldId: "licence", detectedCategories: ["IT_DRIVER_LICENSE"] },
+        { fieldId: "fiscal", detectedCategories: ["IT_FISCAL_CODE"] },
+      ],
+    });
+    await assertPrivacyBoundary(response);
+    const exposed = JSON.stringify([
+      response.body,
+      logCapture.entries,
+      auditCapture.entries,
+    ]);
+    expect(exposed).not.toContain("CA12345AA");
+    expect(exposed).not.toContain("U1B123456C");
+    expect(exposed).not.toContain("RSSMRA80A01H501U");
+  });
+
   it("redacts malformed JSON from the response, complete logs and real audit payloads", async () => {
     const api = await createPrivacyApp(successfulService);
     const response = await authenticatedRequest(api)
@@ -117,13 +332,163 @@ describe("privacy-safe HTTP boundary", () => {
     await assertPrivacyBoundary(response);
   });
 
-  it("redacts the request text from default 501 logs and real audit payloads", async () => {
+  it("redacts a second-field checker failure without returning the first result", async () => {
+    const isEmail = validator.isEmail;
+    const checker = vi.spyOn(validator, "isEmail");
+    checker.mockImplementation((candidate) => {
+      if (candidate.includes(sentinel)) {
+        throw new Error(`checker failed: ${sentinel}`, {
+          cause: new Error(`checker cause: ${sentinel}`),
+        });
+      }
+      return isEmail(candidate);
+    });
+    try {
+      const error = await detectionService
+        .detect({
+          fields: [
+            { fieldId: "first", text: "qa@example.com" },
+            { fieldId: "title", text: `Contatto: ${sentinel}@example.com` },
+          ],
+        })
+        .catch((failure: unknown) => failure);
+      expect(error).toBeInstanceOf(Error);
+      if (!(error instanceof Error))
+        throw new Error("Expected a sanitized error");
+      expect(
+        JSON.stringify({
+          message: error.message,
+          cause: error.cause,
+          stack: error.stack,
+        })
+      ).not.toContain(sentinel);
+      expect(error.message).toBe("PII recognition failed");
+      expect(error.cause).toBeUndefined();
+      const api = await createPrivacyApp();
+      const response = await authenticatedRequest(api).send({
+        fields: [
+          { fieldId: "first", text: "qa@example.com" },
+          { fieldId: "title", text: `Contatto: ${sentinel}@example.com` },
+        ],
+      });
+      expect(checker).toHaveBeenNthCalledWith(1, "qa@example.com");
+      expect(checker).toHaveBeenNthCalledWith(2, `${sentinel}@example.com`);
+      expect(response.status).toBe(constants.HTTP_STATUS_INTERNAL_SERVER_ERROR);
+      expect(response.body).not.toHaveProperty("results");
+      await assertPrivacyBoundary(response);
+    } finally {
+      checker.mockRestore();
+    }
+  });
+
+  it.each([
+    ["compile", "cold"],
+    ["clone", "cold"],
+    ["clone", "warm"],
+    ["reset", "cold"],
+    ["reset", "warm"],
+    ["next", "cold"],
+    ["next", "warm"],
+  ] as const)(
+    "sanitizes %s failures with a %s cache at the actual HTTP boundary",
+    async (stage, cache) => {
+      // Preserve the objects used by the console writers and Kafka producer.
+      vi.doMock("../logCapture.js", () => ({ logCapture }));
+      vi.doMock("../auditCapture.js", () => ({ auditCapture }));
+      vi.resetModules();
+      const { default: currentMoo } = await import("moo");
+      const { detectionServiceBuilder: currentBuilder } =
+        await import("../../src/services/detectionService.js");
+      const { createApp: currentCreateApp } = await import("../../src/app.js");
+      const service = currentBuilder();
+      if (cache === "warm") {
+        await service.detect({
+          fields: [{ fieldId: "warm", text: "qa@example.com" }],
+        });
+      }
+      const prototype: moo.Lexer = Object.getPrototypeOf(
+        currentMoo.compile({ fallback: currentMoo.fallback })
+      );
+      const fail = (): never => {
+        throw new Error(`Moo failed: ${sentinel}`, {
+          cause: new Error(`raw source: ${sentinel}`),
+        });
+      };
+      // Constructor resets have no input; inject only the real scan reset.
+      const reset = prototype.reset;
+      const fault =
+        stage === "compile"
+          ? vi.spyOn(currentMoo, "compile").mockImplementation(fail)
+          : stage === "reset"
+            ? vi.spyOn(prototype, "reset").mockImplementation(function (
+                this: moo.Lexer,
+                ...args: Parameters<moo.Lexer["reset"]>
+              ) {
+                if (args[0] !== undefined) return fail();
+                return reset.apply(this, args);
+              })
+            : vi.spyOn(prototype, stage).mockImplementation(fail);
+      try {
+        const body = {
+          fields: [{ fieldId: "title", text: `qa@${sentinel}.com` }],
+        };
+        const error: unknown = await service
+          .detect(body)
+          .catch((e: unknown) => e);
+        expect(fault).toHaveBeenCalled();
+        expect(error).toBeInstanceOf(Error);
+        if (!(error instanceof Error))
+          throw new Error("Expected sanitized failure");
+        expect(error.message).toBe("PII recognition failed");
+        expect(error.cause).toBeUndefined();
+        expect(JSON.stringify({ ...error, stack: error.stack })).not.toContain(
+          sentinel
+        );
+        const [auditBeginMiddleware, auditEndMiddleware] = await Promise.all([
+          applicationAuditBeginMiddleware(serviceName.PII_VALIDATOR, config),
+          applicationAuditEndMiddleware(serviceName.PII_VALIDATOR, config),
+        ]);
+        const api = await currentCreateApp(service, {
+          auditBeginMiddleware,
+          auditEndMiddleware,
+        });
+        const previousCalls = fault.mock.calls.length;
+        const response = await authenticatedRequest(api).send(body);
+        expect(fault.mock.calls.length).toBeGreaterThan(previousCalls);
+        expect(response.status).toBe(
+          constants.HTTP_STATUS_INTERNAL_SERVER_ERROR
+        );
+        expect(response.body).not.toHaveProperty("results");
+        await assertPrivacyBoundary(response);
+      } finally {
+        fault.mockRestore();
+        vi.doUnmock("../logCapture.js");
+        vi.doUnmock("../auditCapture.js");
+        vi.resetModules();
+      }
+    }
+  );
+
+  it("redacts an email candidate from production response, logs and audit", async () => {
+    const api = await createPrivacyApp();
+    const response = await authenticatedRequest(api).send({
+      fields: [{ fieldId: "title", text: `Contatto: ${sentinel}@example.com` }],
+    });
+
+    expect(response.status).toBe(constants.HTTP_STATUS_OK);
+    expect(response.body.results).toEqual([
+      { fieldId: "title", detectedCategories: ["EMAIL_ADDRESS"] },
+    ]);
+    await assertPrivacyBoundary(response);
+  });
+
+  it("redacts the request text from production success logs and real audit payloads", async () => {
     const api = await createPrivacyApp();
     const response = await authenticatedRequest(api).send({
       fields: [{ fieldId: "title", text: sentinel }],
     });
 
-    expect(response.status).toBe(constants.HTTP_STATUS_NOT_IMPLEMENTED);
+    expect(response.status).toBe(constants.HTTP_STATUS_OK);
     await assertPrivacyBoundary(response);
   });
 

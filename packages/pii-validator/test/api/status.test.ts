@@ -5,10 +5,11 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "../../src/app.js";
+import { detectionServiceBuilder } from "../../src/services/detectionService.js";
 
 describe("API GET /status", () => {
   it("returns the standard healthy response", async () => {
-    const api = await createApp();
+    const api = await createApp(detectionServiceBuilder());
     const response = await request(api).get("/status");
     const parsed = piiValidatorApi.Problem.safeParse(response.body);
 
