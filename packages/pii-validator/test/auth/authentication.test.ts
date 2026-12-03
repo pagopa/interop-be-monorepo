@@ -63,7 +63,7 @@ afterAll(async () => {
 });
 
 const postDetect = async (authorization?: string, path = "/detect") => {
-  const api = await createApp(fakeService);
+  const api = await createApp(fakeService, { save: async () => undefined });
   const call = request(api)
     .post(path)
     .set("X-Correlation-Id", correlationId)

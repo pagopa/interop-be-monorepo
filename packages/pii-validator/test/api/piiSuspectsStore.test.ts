@@ -1,4 +1,3 @@
-import { S3Client } from "@aws-sdk/client-s3";
 import { once } from "node:events";
 import {
   createServer,
@@ -8,6 +7,7 @@ import {
 } from "node:http";
 import {
   authRole,
+  genericLogger,
   initFileManager,
   type FileManager,
   type Logger,
@@ -46,9 +46,6 @@ async function closeServer(server: Server): Promise<void> {
 }
 
 function manager(port: number): FileManager {
-  if (vi.isMockFunction(S3Client.prototype.send)) {
-    vi.mocked(S3Client.prototype.send).mockRestore();
-  }
   return initFileManager({
     s3CustomServer: true,
     s3ServerHost: "http://127.0.0.1",
@@ -65,7 +62,6 @@ function syntheticAwsEnvironment(): void {
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.spyOn(S3Client.prototype, "send").mockResolvedValue({} as never);
 });
 
 describe("detection piiSuspects S3 store", () => {
@@ -136,9 +132,10 @@ describe("detection piiSuspects S3 store", () => {
         "detection-samples",
         manager(port),
         {
+          ...genericLogger,
           info,
           error,
-        } as unknown as Logger
+        } satisfies Logger
       );
       await store.save(piiSuspects);
       await store.save(piiSuspects);
@@ -198,9 +195,10 @@ describe("detection piiSuspects S3 store", () => {
         "detection-samples",
         manager(port),
         {
+          ...genericLogger,
           info,
           error,
-        } as unknown as Logger
+        } satisfies Logger
       ).save(piiSuspects);
       expect(attempts).toBeGreaterThan(1);
       expect(bodies.every((body) => body === JSON.stringify(piiSuspects))).toBe(
@@ -217,17 +215,23 @@ describe("detection piiSuspects S3 store", () => {
     "suppresses SDK diagnostics in the production bootstrap at service debug level (S3 %s)",
     async (status) => {
       syntheticAwsEnvironment();
-      let uploadCompleted: () => void = () => undefined;
-      const completed = new Promise<void>((resolve) => {
-        uploadCompleted = resolve;
+      let uploadReceived: () => void = () => undefined;
+      const received = new Promise<void>((resolve) => {
+        uploadReceived = resolve;
+      });
+      let releaseUpload: () => void = () => undefined;
+      const released = new Promise<void>((resolve) => {
+        releaseUpload = resolve;
       });
       let uploadPath = "";
       const { server, port } = await startServer((incoming, response) => {
         uploadPath = incoming.url ?? "";
         incoming.resume();
         incoming.on("end", () => {
-          response.writeHead(status).end("sensitive-sdk-body");
-          uploadCompleted();
+          uploadReceived();
+          void released.then(() => {
+            response.writeHead(status).end("sensitive-sdk-body");
+          });
         });
       });
       vi.stubEnv("PII_DETECTIONS_S3_PATH", "custom/nested");
@@ -236,20 +240,33 @@ describe("detection piiSuspects S3 store", () => {
       vi.stubEnv("S3_SERVER_HOST", "http://127.0.0.1");
       vi.stubEnv("S3_SERVER_PORT", String(port));
       vi.resetModules();
-      if (vi.isMockFunction(S3Client.prototype.send)) {
-        vi.mocked(S3Client.prototype.send).mockRestore();
-      }
+      const commons = await import("pagopa-interop-commons");
+      const stores = await import("../../src/services/piiSuspectsStore.js");
+      const applicationServer = createServer();
+      const bootstrap = vi
+        .spyOn(commons, "startServer")
+        .mockReturnValue(applicationServer);
+      const factory = vi.spyOn(stores, "createPiiSuspectsStore");
       const sdkDebug = vi.spyOn(console, "debug");
       const sdkInfo = vi.spyOn(console, "info");
       const sdkWarn = vi.spyOn(console, "warn");
       const sdkError = vi.spyOn(console, "error");
+      let pendingSave: Promise<void> | undefined;
+      let restoreSave = (): void => undefined;
       try {
-        const { createApp } = await import("../../src/app.js");
-        const { config } = await import("../../src/config/config.js");
         const offset = logCapture.entries.length;
-        const { detectionServiceBuilder } =
-          await import("../../src/services/detectionService.js");
-        const app = await createApp(detectionServiceBuilder());
+        await import("../../src/index.js");
+        expect(bootstrap).toHaveBeenCalledTimes(1);
+        expect(factory).toHaveBeenCalledTimes(1);
+        const [app] = bootstrap.mock.calls[0];
+        const { config } = await import("../../src/config/config.js");
+        const result = factory.mock.results[0];
+        if (result.type !== "return")
+          throw new Error("Store was not constructed");
+        const save = vi.spyOn(result.value, "save");
+        restoreSave = () => {
+          save.mockRestore();
+        };
         expect(config.logLevel).toBe("debug");
         const response = await request(app)
           .post("/detect")
@@ -264,7 +281,37 @@ describe("detection piiSuspects S3 store", () => {
             ],
           });
         expect(response.status).toBe(200);
-        await completed;
+        expect(response.body).toEqual({
+          results: [
+            { fieldId: "synthetic", detectedCategories: ["EMAIL_ADDRESS"] },
+          ],
+        });
+        await received;
+        expect(save).toHaveBeenCalledTimes(1);
+        const saved = save.mock.results[0];
+        if (saved.type !== "return")
+          throw new Error("Save did not return a promise");
+        pendingSave = saved.value;
+        let saveSettled = false;
+        const settled = saved.value.then(
+          () => {
+            saveSettled = true;
+          },
+          () => {
+            saveSettled = true;
+          }
+        );
+        // The real SDK cannot settle until the held S3 response is released.
+        await Promise.resolve();
+        expect(saveSettled).toBe(false);
+        releaseUpload();
+        if (status === 403) {
+          await expect(saved.value).rejects.toThrow();
+        } else {
+          await saved.value;
+        }
+        await settled;
+        expect(saveSettled).toBe(true);
         expect(new URL(uploadPath, "http://localhost").pathname).toMatch(
           /^\/synthetic-pii-detections\/custom\/nested\/[0-9a-f-]{36}\.json$/
         );
@@ -283,7 +330,8 @@ describe("detection piiSuspects S3 store", () => {
             );
           });
         } else {
-          await new Promise<void>((resolve) => setImmediate(resolve));
+          // Drain the router's success continuation only after the actual save settles.
+          await Promise.resolve();
           expect(logCapture.entries.slice(offset).join("\n")).not.toContain(
             "STORAGE_FAILED"
           );
@@ -302,6 +350,12 @@ describe("detection piiSuspects S3 store", () => {
           piiSuspects.fields[0].text
         );
       } finally {
+        releaseUpload();
+        await pendingSave?.catch(() => undefined);
+        restoreSave();
+        bootstrap.mockRestore();
+        factory.mockRestore();
+        applicationServer.close();
         sdkDebug.mockRestore();
         sdkInfo.mockRestore();
         sdkWarn.mockRestore();

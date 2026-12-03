@@ -60,10 +60,9 @@ const createPrivacyApp = async (
     applicationAuditEndMiddleware(serviceName.PII_VALIDATOR, config),
   ]);
 
-  return createApp(service, {
+  return createApp(service, piiSuspectsStore, {
     auditBeginMiddleware,
     auditEndMiddleware,
-    piiSuspectsStore,
   });
 };
 
@@ -453,11 +452,14 @@ describe("privacy-safe HTTP boundary", () => {
           applicationAuditBeginMiddleware(serviceName.PII_VALIDATOR, config),
           applicationAuditEndMiddleware(serviceName.PII_VALIDATOR, config),
         ]);
-        const api = await currentCreateApp(service, {
-          piiSuspectsStore: { save: async () => undefined },
-          auditBeginMiddleware,
-          auditEndMiddleware,
-        });
+        const api = await currentCreateApp(
+          service,
+          { save: async () => undefined },
+          {
+            auditBeginMiddleware,
+            auditEndMiddleware,
+          }
+        );
         const previousCalls = fault.mock.calls.length;
         const response = await authenticatedRequest(api).send(body);
         expect(fault.mock.calls.length).toBeGreaterThan(previousCalls);

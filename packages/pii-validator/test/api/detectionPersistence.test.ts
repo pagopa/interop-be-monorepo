@@ -45,7 +45,9 @@ describe("post-response detection sample persistence", () => {
       await pendingSave;
       saveCompleted = true;
     });
-    const app = await createApp(service, { piiSuspectsStore: { save } });
+    const commons = await import("pagopa-interop-commons");
+    const initFileManager = vi.spyOn(commons, "initFileManager");
+    const app = await createApp(service, { save });
     const originalEmit = app.response.emit;
     const emit = vi.spyOn(app.response, "emit").mockImplementation(function (
       this: typeof app.response,
@@ -67,6 +69,7 @@ describe("post-response detection sample persistence", () => {
       });
       await settledFinish();
       expect(events).toEqual(["finish", "save"]);
+      expect(initFileManager).not.toHaveBeenCalled();
       expect(saveCompleted).toBe(false);
       expect(save).toHaveBeenCalledExactlyOnceWith({
         correlationId,
@@ -78,6 +81,7 @@ describe("post-response detection sample persistence", () => {
       release();
       await settledFinish();
       emit.mockRestore();
+      initFileManager.mockRestore();
     }
   });
 
@@ -89,7 +93,7 @@ describe("post-response detection sample persistence", () => {
           throw new Error("synthetic text secret");
         },
       },
-      { piiSuspectsStore: { save } }
+      { save }
     );
     const response = await send(app);
     await settledFinish();
@@ -108,7 +112,7 @@ describe("post-response detection sample persistence", () => {
           })),
         }),
       },
-      { piiSuspectsStore: { save } }
+      { save }
     );
     const response = await send(app);
     await settledFinish();
@@ -123,10 +127,13 @@ describe("post-response detection sample persistence", () => {
     const detectionEventSink = vi.fn(() => {
       throw new Error("synthetic logger failure");
     });
-    const app = await createApp(service, {
-      piiSuspectsStore: { save },
-      detectionEventSink,
-    });
+    const app = await createApp(
+      service,
+      { save },
+      {
+        detectionEventSink,
+      }
+    );
     const response = await send(app);
     await settledFinish();
     expect(response.status).toBe(200);
@@ -140,7 +147,7 @@ describe("post-response detection sample persistence", () => {
   it("rejects an oversized synthetic JSON body before detection or storage", async () => {
     const detect = vi.fn(service.detect);
     const save = vi.fn(async () => undefined);
-    const app = await createApp({ detect }, { piiSuspectsStore: { save } });
+    const app = await createApp({ detect }, { save });
     const response = await request(app)
       .post("/detect")
       .set("X-Correlation-Id", correlationId)
@@ -170,7 +177,7 @@ describe("post-response detection sample persistence", () => {
           return service.detect({ fields });
         },
       },
-      { piiSuspectsStore: { save } }
+      { save }
     );
     let signalServerClose: () => void = () => undefined;
     const serverClosed = new Promise<void>((resolve) => {
@@ -224,10 +231,13 @@ describe("post-response detection sample persistence", () => {
         })
     );
     const detectionEventSink = vi.fn();
-    const app = await createApp(service, {
-      piiSuspectsStore: { save },
-      detectionEventSink,
-    });
+    const app = await createApp(
+      service,
+      { save },
+      {
+        detectionEventSink,
+      }
+    );
     try {
       const responses = await Promise.all(
         Array.from({ length: 11 }, () => send(app))

@@ -17,7 +17,6 @@
   },
   "keywords": [],
   "devDependencies": {
-    "@aws-sdk/client-s3": "catalog:",
     "@types/express": "catalog:",
     "@types/moo": "catalog:",
     "@types/node": "catalog:",

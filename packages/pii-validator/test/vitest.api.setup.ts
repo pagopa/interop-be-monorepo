@@ -1,10 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { S3Client } from "@aws-sdk/client-s3";
 import { NextFunction, Request, Response } from "express";
 import { vi } from "vitest";
-
-// Existing API tests must never perform real AWS requests.
-vi.spyOn(S3Client.prototype, "send").mockResolvedValue({} as never);
 
 vi.mock("pagopa-interop-application-audit", async () => ({
   applicationAuditBeginMiddleware: vi.fn(

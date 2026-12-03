@@ -9,8 +9,6 @@ import {
   contextMiddleware,
   errorsToApiProblemsMiddleware,
   healthRouter,
-  initFileManager,
-  logger,
   zodiosCtx,
 } from "pagopa-interop-commons";
 import {
@@ -26,31 +24,20 @@ import {
 } from "./middleware/privacySafeLoggerMiddleware.js";
 import detectionRouter from "./routers/detectionRouter.js";
 import { DetectionService } from "./services/detectionService.js";
-import {
-  createPiiSuspectsStore,
-  PiiSuspectsStore,
-} from "./services/piiSuspectsStore.js";
+import { PiiSuspectsStore } from "./services/piiSuspectsStore.js";
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 export async function createApp(
   service: DetectionService,
+  piiSuspectsStore: PiiSuspectsStore,
   options: {
     requestLogSink?: PrivacySafeRequestLogSink;
     auditBeginMiddleware?: RequestHandler;
     auditEndMiddleware?: RequestHandler;
-    piiSuspectsStore?: PiiSuspectsStore;
     detectionEventSink?: (correlationId: CorrelationId, code: string) => void;
   } = {}
 ) {
   const serviceName = modelsServiceName.PII_VALIDATOR;
-  const piiSuspectsStore =
-    options.piiSuspectsStore ??
-    createPiiSuspectsStore(
-      config.PII_DETECTIONS_S3_BUCKET,
-      config.PII_DETECTIONS_S3_PATH,
-      initFileManager({ ...config, logLevel: "info" }),
-      logger({ serviceName })
-    );
   const router = detectionRouter(
     zodiosCtx,
     service,
