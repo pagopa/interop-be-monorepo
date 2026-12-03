@@ -1592,7 +1592,7 @@ importers:
         version: 5.4.5
       vitest:
         specifier: 'catalog:'
-        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(tsx@4.19.1)(yaml@2.8.3)
+        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
 
   packages/catalog-platformstate-writer:
     dependencies:
@@ -2368,7 +2368,7 @@ importers:
         version: 5.4.5
       vitest:
         specifier: 'catalog:'
-        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(tsx@4.19.1)(yaml@2.8.3)
+        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
 
   packages/contact-data-db-models:
     dependencies:
@@ -2472,7 +2472,7 @@ importers:
         version: 5.4.5
       vitest:
         specifier: 'catalog:'
-        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(tsx@4.19.1)(yaml@2.8.3)
+        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
       winston:
         specifier: 'catalog:'
         version: 3.16.0
@@ -5653,7 +5653,7 @@ importers:
         version: 5.4.5
       vitest:
         specifier: 'catalog:'
-        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(tsx@4.19.1)(yaml@2.8.3)
+        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
 
   packages/pn-consumers:
     dependencies:
@@ -6246,7 +6246,7 @@ importers:
         version: 5.4.5
       vitest:
         specifier: 'catalog:'
-        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(tsx@4.19.1)(yaml@2.8.3)
+        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
 
   packages/purpose-template-process:
     dependencies:
