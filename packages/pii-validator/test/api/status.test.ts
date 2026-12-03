@@ -9,7 +9,9 @@ import { detectionServiceBuilder } from "../../src/services/detectionService.js"
 
 describe("API GET /status", () => {
   it("returns the standard healthy response", async () => {
-    const api = await createApp(detectionServiceBuilder());
+    const api = await createApp(detectionServiceBuilder(), {
+      save: async () => undefined,
+    });
     const response = await request(api).get("/status");
     const parsed = piiValidatorApi.Problem.safeParse(response.body);
 
