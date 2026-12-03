@@ -1575,9 +1575,16 @@ export function readModelServiceBuilderSQL(
       const schedule = eserviceDescriptorArchivingScheduleInReadmodelCatalog;
       const agreement = agreementInReadmodelAgreement;
 
+      const isEServiceScope = sql`${schedule.scope} = ${archivingScope.eservice}`;
+
+      // With collapseEServiceScope, every descriptor of an e-service archived
+      // as a whole shares a null row key, so the e-service becomes one row.
+      // This includes descriptors that kept an earlier descriptor scoped
+      // schedule: the dashboard shows one row per e-service, dated with the
+      // e-service archiving date.
       const rowKey = (value: Column): SQL =>
         filters.collapseEServiceScope
-          ? sql`case when ${schedule.scope} = ${archivingScope.eservice} then null else ${value} end`
+          ? sql`case when bool_or(${isEServiceScope}) over (partition by ${eservice.id}) then null else ${value} end`
           : sql`${value}`;
 
       const scheduled = readmodelDB.$with("archiving_scheduled_descriptors").as(
@@ -1599,6 +1606,9 @@ export function readModelServiceBuilderSQL(
             archivableOn: sql<string>`${schedule.archivableOn}`.as(
               "scheduled_archivable_on"
             ),
+            isEServiceScope: sql<boolean>`${isEServiceScope}`.as(
+              "scheduled_is_eservice_scope"
+            ),
           })
           .from(descriptor)
           .innerJoin(eservice, eq(eservice.id, descriptor.eserviceId))
@@ -1617,46 +1627,63 @@ export function readModelServiceBuilderSQL(
           )
       );
 
-      const archivableOn = sql<string>`min(${scheduled.archivableOn})`;
-      const rows = await readmodelDB
-        .with(scheduled)
-        .select(
-          withTotalCount({
-            eserviceId: scheduled.eserviceId,
-            eserviceName: scheduled.eserviceName,
-            descriptorId: scheduled.rowDescriptorId,
-            version: scheduled.rowVersion,
+      const archivableOn = sql<string>`coalesce(min(${scheduled.archivableOn}) filter (where ${scheduled.isEServiceScope}), min(${scheduled.archivableOn}))`;
+      const grouped = readmodelDB.$with("archiving_rows").as(
+        readmodelDB
+          .select({
+            eserviceId: sql<string>`${scheduled.eserviceId}`.as(
+              "row_eservice_id"
+            ),
+            eserviceName: sql<string>`${scheduled.eserviceName}`.as(
+              "row_eservice_name"
+            ),
+            descriptorId: sql<string | null>`${scheduled.rowDescriptorId}`.as(
+              "row_descriptor_id"
+            ),
+            version: sql<string | null>`${scheduled.rowVersion}`.as(
+              "row_version"
+            ),
             archivableOn: archivableOn.as("row_archivable_on"),
             consumersCount: sql<number>`count(distinct ${agreement.consumerId})`
               .mapWith(Number)
               .as("consumers_count"),
           })
-        )
-        .from(scheduled)
-        .leftJoin(
-          agreement,
-          and(
-            eq(agreement.descriptorId, scheduled.descriptorId),
-            inArray(agreement.state, [
-              agreementState.active,
-              agreementState.suspended,
-            ])
+          .from(scheduled)
+          .leftJoin(
+            agreement,
+            and(
+              eq(agreement.descriptorId, scheduled.descriptorId),
+              inArray(agreement.state, [
+                agreementState.active,
+                agreementState.suspended,
+              ])
+            )
           )
-        )
-        .groupBy(
-          scheduled.eserviceId,
-          scheduled.eserviceName,
-          scheduled.rowDescriptorId,
-          scheduled.rowVersion
-        )
-        .orderBy(
-          asc(archivableOn),
-          asc(scheduled.eserviceName),
-          asc(sql`${scheduled.rowVersion}::integer`),
-          asc(scheduled.eserviceId)
-        )
-        .limit(limit)
-        .offset(offset);
+          .groupBy(
+            scheduled.eserviceId,
+            scheduled.eserviceName,
+            scheduled.rowDescriptorId,
+            scheduled.rowVersion
+          )
+      );
+
+      const [rows, totalCount] = await readmodelDB.transaction(async (tx) =>
+        Promise.all([
+          tx
+            .with(scheduled, grouped)
+            .select()
+            .from(grouped)
+            .orderBy(
+              asc(grouped.archivableOn),
+              asc(grouped.eserviceName),
+              asc(sql`${grouped.version}::integer`),
+              asc(grouped.eserviceId)
+            )
+            .limit(limit)
+            .offset(offset),
+          tx.with(scheduled, grouped).select({ count: count() }).from(grouped),
+        ])
+      );
 
       return createListResult(
         rows.map((r) => ({
@@ -1669,7 +1696,7 @@ export function readModelServiceBuilderSQL(
           consumersCount: r.consumersCount,
           archivableOn: stringToDate(r.archivableOn),
         })),
-        rows[0]?.totalCount
+        totalCount[0]?.count
       );
     },
 

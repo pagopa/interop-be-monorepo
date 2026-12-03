@@ -23,6 +23,21 @@ export function producerDashboardServiceBuilder({
   catalogProcessClient,
 }: PagoPAInteropBeClients) {
   return {
+    async getProducerDashboardArchiving(
+      queries: { offset: number; limit: number },
+      { headers, logger }: WithLogger<BffAppContext>
+    ): Promise<bffApi.MonitoringArchiving> {
+      logger.info(
+        `Retrieving producer dashboard archiving, offset ${queries.offset}, limit ${queries.limit}`
+      );
+
+      const result = await catalogProcessClient.getProducerDashboardArchiving({
+        queries,
+        headers,
+      });
+
+      return toBffMonitoringArchiving(result);
+    },
     async getProducerEServiceMonitoringArchivingAgreements(
       eserviceId: EServiceId,
       descriptorId: DescriptorId,

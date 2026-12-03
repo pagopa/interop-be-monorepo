@@ -3287,6 +3287,44 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /producers/dashboard/archiving:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+    get:
+      tags:
+        - process
+      summary: Retrieve the producer e-services and versions being archived
+      description: Retrieves one row per descriptor being archived, or one row per e-service archived as a whole, in the producer perimeter
+      operationId: getProducerDashboardArchiving
+      parameters:
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: E-services and versions being archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonitoringArchiving"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /status:
     get:
       security: []
