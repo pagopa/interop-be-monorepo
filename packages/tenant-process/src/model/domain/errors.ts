@@ -368,17 +368,6 @@ export function tenantContactAlreadyAssigned(
   });
 }
 
-export function tenantContactNotFound(
-  tenantId: TenantId,
-  contactId: ContactId
-): ApiError<ErrorCodes> {
-  return new ApiError({
-    detail: `Contact ${contactId} not found in tenant ${tenantId}`,
-    code: "tenantContactNotFound",
-    title: "Tenant contact not found",
-  });
-}
-
 export function tenantMailsNotAllowed(
   tenantId: TenantId
 ): ApiError<ErrorCodes> {
