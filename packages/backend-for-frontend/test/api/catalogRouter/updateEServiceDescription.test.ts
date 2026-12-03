@@ -35,7 +35,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
     { status: 400, outcome: "preserves the legacy Catalog rejection" },
     {
       status: 500,
-      outcome: "sanitizes a malformed Catalog PII rejection on HTTP 500",
+      outcome: "preserves the ordinary Catalog HTTP 500 mapping",
     },
   ])("$outcome", async ({ status }) => {
     const detail =
@@ -66,22 +66,11 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
       .mockRejectedValue(error);
     const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
     expect(res.status).toBe(status);
-    if (status === 400) {
-      expect(res.body).toEqual({
-        ...problem,
-        userMessage:
-          "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
-      });
-    } else {
-      expect(res.body).toMatchObject({
-        type: "about:blank",
-        status: 500,
-        title: "Unexpected error",
-        detail: "Unexpected error",
-        errors: [{ code: "008-9991", detail: "Unexpected error" }],
-      });
-      expect(JSON.stringify(res.body)).not.toContain("001-0079");
-    }
+    expect(res.body).toEqual({
+      ...problem,
+      userMessage:
+        "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
+    });
   });
 
   it("localizes PII in English while preserving the Catalog problem", async () => {

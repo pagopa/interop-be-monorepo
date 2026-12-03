@@ -6,11 +6,12 @@ import { bffApi, catalogApi } from "pagopa-interop-api-clients";
 import * as commons from "pagopa-interop-commons";
 import { authRole } from "pagopa-interop-commons";
 import { generateToken } from "pagopa-interop-commons-test";
-import { generateId } from "pagopa-interop-models";
+import { emptyErrorMapper, generateId } from "pagopa-interop-models";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
 import { appBasePath } from "../../../src/config/appBasePath.js";
+import { makeApiProblem } from "../../../src/model/errors.js";
 import { api, clients } from "../../vitest.api.setup.js";
 
 // Observe calls while forwarding them to the unchanged real Winston logger.
@@ -144,6 +145,8 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
   it.each([
     ["body status", () => ({ ...piiProblem(), status: 409 }), 400],
     ["HTTP status", piiProblem, 409],
+    ["consistent 409", () => ({ ...piiProblem(), status: 409 }), 409],
+    ["consistent 500", () => ({ ...piiProblem(), status: 500 }), 500],
     [
       "nonstring categories",
       () => ({
@@ -181,23 +184,38 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
       400,
     ],
   ] as const)(
-    "sanitizes %s at the real HTTP boundary",
+    "preserves legacy mapping for %s at the real HTTP boundary",
     async (_name, makeBody, status) => {
-      await withCatalogHttp(status, makeBody(), async ({ messages }) => {
+      const body = makeBody();
+      const before = JSON.stringify(body);
+      await withCatalogHttp(status, body, async ({ messages }) => {
         const res = await postDescription();
-        expect(res.status).toBe(500);
+        expect(JSON.stringify(body)).toBe(before);
+        const baseline = makeApiProblem(
+          { isAxiosError: true, response: { status, data: body } },
+          emptyErrorMapper,
+          {
+            correlationId: generateId(),
+            serviceName: "backend-for-frontend",
+            endpoint: "POST /eservices/:eServiceId/description/update",
+            logger: { warn: vi.fn(), error: vi.fn() },
+          }
+        );
+        expect(res.status).toBe(baseline.status);
         expect(bffApi.Problem.parse(res.body)).toMatchObject({
-          correlationId: res.headers["x-correlation-id"],
-          errors: [{ code: "008-9991", detail: "Unexpected error" }],
+          status: body.status,
+          detail: body.detail,
+          correlationId: body.correlationId,
+          errors: body.errors.map(({ code, detail }) => ({ code, detail })),
         });
+        expect(res.body.userMessage).toBe(
+          "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova."
+        );
         const captured = JSON.stringify(messages);
         expect(JSON.stringify(res.body) + captured).not.toMatch(
           /RAW_|EMAIL_ADDRESS|IT_FISCAL_CODE|detectedCategories|fieldId/
         );
         if (process.env.NODE_ENV !== "test") {
-          expect(captured).toContain(
-            "Invalid personal data rejection response"
-          );
           expect(captured).toContain("[Error] POST http://127.0.0.1:");
         }
       });
@@ -207,6 +225,7 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
     "legacy",
     "unknown category",
     "ordinary error",
+    "ordinary 400",
     "technical error",
   ] as const)(
     "preserves the %s contract through the real HTTP client",
@@ -246,7 +265,7 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
               }
             : {
                 ...legacy,
-                status: 500,
+                status: scenario === "ordinary 400" ? 400 : 500,
                 title: "Unexpected error",
                 detail: "Synthetic upstream failure",
                 rawInput: "RAW_INPUT_SENTINEL",
@@ -262,7 +281,16 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
           : scenario === "technical error"
             ? 502
             : 400,
-        scenario === "technical error" ? "RAW_TECHNICAL_BODY_SENTINEL" : body,
+        scenario === "technical error"
+          ? "RAW_TECHNICAL_BODY_SENTINEL"
+          : scenario === "ordinary 400"
+            ? {
+                ...body,
+                rawInput: undefined,
+                token: undefined,
+                cause: undefined,
+              }
+            : body,
         async ({ received, messages }) => {
           const res = await postDescription();
           expect(received).toHaveLength(1);
@@ -284,6 +312,17 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
               correlationId: "upstream-correlation",
               errors: [{ code: "001-0079", detail }],
               userMessage: genericCopy,
+            });
+          } else if (scenario === "ordinary 400") {
+            expect(res.status).toBe(400);
+            expect(problem).toMatchObject({
+              status: 400,
+              title: body.title,
+              detail: body.detail,
+              correlationId: "upstream-correlation",
+              errors: [
+                { code: "001-9991", detail: "Synthetic upstream failure" },
+              ],
             });
           } else {
             expect(res.status).toBe(500);
@@ -315,6 +354,22 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
       );
     }
   );
+  it("keeps the ordinary generic 500 for a structurally invalid base Problem", async () => {
+    await withCatalogHttp(
+      400,
+      { ...piiProblem(), title: null },
+      async ({ messages }) => {
+        const res = await postDescription();
+        expect(res.status).toBe(500);
+        expect(bffApi.Problem.parse(res.body)).toMatchObject({
+          errors: [{ code: "008-9991", detail: "Unexpected error" }],
+        });
+        expect(JSON.stringify([res.body, messages])).not.toMatch(
+          /RAW_|EMAIL_ADDRESS|detectedCategories|fieldId/
+        );
+      }
+    );
+  });
   it("sanitizes throwing inspection without forwarding the original error to logging", async () => {
     const config = { headers: new AxiosHeaders() };
     const error = new AxiosError("RAW_CAUSE_SENTINEL", undefined, config);

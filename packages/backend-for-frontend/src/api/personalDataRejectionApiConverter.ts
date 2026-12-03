@@ -1,6 +1,6 @@
 import { isAxiosError } from "axios";
 import { catalogApi, piiValidatorApi } from "pagopa-interop-api-clients";
-import { emptyErrorMapper, genericError, Problem } from "pagopa-interop-models";
+import { emptyErrorMapper, genericError } from "pagopa-interop-models";
 import { z } from "zod";
 
 import {
@@ -75,9 +75,10 @@ export async function toPersonalDataRejectionProblem(
       ctx
     );
 
-  // Property access and schema evaluation can throw (e.g. hostile getters).
-  // Never send the original error to the passthrough builder after that failure.
-  let body: z.infer<typeof rejectionProblem>;
+  // Status/base Problem mapping stays with the ordinary builder. Metadata only
+  // selects presentation copy; invalid metadata must not change that mapping.
+  let problem: UserFacingProblem;
+  let categories: piiValidatorApi.PiiCategory[] = [];
   try {
     if (!isAxiosError<unknown>(error)) {
       return undefined;
@@ -93,48 +94,56 @@ export async function toPersonalDataRejectionProblem(
     if (!codes.includes("001-0079")) {
       return undefined;
     }
-    const parsed = rejectionProblem.safeParse(data);
-    if (response?.status !== 400 || !parsed.success) {
-      return invalidProblem();
-    }
-    body = parsed.data;
-    const hasMetadata = body.errors.some(
-      (item) =>
-        item.fieldId !== undefined || item.detectedCategories !== undefined
+    // Explicit projection avoids reading/logging unrelated upstream properties.
+    // The builder, not the optional DPIA schema, validates the base envelope.
+    problem = makeApiProblem(
+      {
+        isAxiosError: true,
+        response: {
+          status: response?.status,
+          data: {
+            type: data.type,
+            status: data.status,
+            title: data.title,
+            detail: data.detail,
+            correlationId: data.correlationId,
+            errors: data.errors.map((item: unknown) =>
+              isRecord(item) ? { code: item.code, detail: item.detail } : item
+            ),
+          },
+        },
+      },
+      emptyErrorMapper,
+      ctx
     );
-    if (
-      hasMetadata &&
-      (body.errors.length !== 1 ||
-        body.errors[0].fieldId !== "description" ||
-        body.errors[0].detectedCategories === undefined)
-    ) {
-      return invalidProblem();
+    try {
+      const parsed = rejectionProblem.safeParse(data);
+      if (
+        response?.status === 400 &&
+        parsed.success &&
+        parsed.data.errors.length === 1 &&
+        parsed.data.errors[0].fieldId === "description"
+      ) {
+        const validatedCategories = piiValidatorApi.PiiCategory.array()
+          .nonempty()
+          .safeParse(parsed.data.errors[0].detectedCategories);
+        if (validatedCategories.success) {
+          categories = [...new Set(validatedCategories.data)];
+        }
+      }
+    } catch {
+      // A synthetic throwing metadata getter also falls back to generic copy.
     }
   } catch {
+    // Non-serializable base-property access failures cannot be forwarded safely.
     return invalidProblem();
   }
-  const publicProblem: Problem = {
-    type: body.type,
-    status: body.status,
-    title: body.title,
-    detail: body.detail,
-    correlationId: body.correlationId,
-    errors: body.errors.map(({ code, detail }) => ({ code, detail })),
-  };
-  const problem = makeApiProblem(
-    { isAxiosError: true, response: { status: 400, data: publicProblem } },
-    emptyErrorMapper,
-    ctx
-  );
-  const categories = piiValidatorApi.PiiCategory.array()
-    .nonempty()
-    .safeParse(body.errors[0].detectedCategories);
   const localizedProblem = await applyPlaceholderToError(
     { ...problem, detail: undefined },
     ["{personalDataCategoriesIt}", "{personalDataCategoriesEn}"],
     () =>
       placeholderMapperGenerator(
-        () => (categories.success ? [...new Set(categories.data)] : []),
+        () => categories,
         (value, message) =>
           message
             .replace("{personalDataCategoriesIt}", () =>

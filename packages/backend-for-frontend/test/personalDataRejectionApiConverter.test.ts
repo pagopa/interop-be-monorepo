@@ -1,10 +1,15 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { AxiosError, AxiosHeaders } from "axios";
 import { bffApi } from "pagopa-interop-api-clients";
-import { CorrelationId, generateId } from "pagopa-interop-models";
+import {
+  CorrelationId,
+  emptyErrorMapper,
+  generateId,
+} from "pagopa-interop-models";
 import { describe, expect, it, vi } from "vitest";
 
 import { toPersonalDataRejectionProblem } from "../src/api/personalDataRejectionApiConverter.js";
+import { makeApiProblem } from "../src/model/errors.js";
 
 const legacy = () => ({
   type: "about:blank",
@@ -183,6 +188,8 @@ describe("personal data rejection adapter", () => {
     ["HTTP status", () => axiosError(structured(), 409)],
     ["body status", () => axiosError({ ...structured(), status: 409 })],
     ["HTTP 500", () => axiosError(structured(), 500)],
+    ["consistent 409", () => axiosError({ ...structured(), status: 409 }, 409)],
+    ["consistent 500", () => axiosError({ ...structured(), status: 500 }, 500)],
     [
       "mixed codes",
       () =>
@@ -332,22 +339,43 @@ describe("personal data rejection adapter", () => {
           ],
         }),
     ],
-  ] as const)("sanitizes invalid candidate: %s", async (_name, makeError) => {
-    const ctx = context();
-    const result = await toPersonalDataRejectionProblem(makeError(), ctx);
-    expect(result?.status).toBe(500);
-    expect(bffApi.Problem.parse(result)).toMatchObject({
-      correlationId: ctx.correlationId,
-      errors: [{ code: "008-9991", detail: "Unexpected error" }],
-    });
-    expect(
-      JSON.stringify([
-        result,
-        ctx.logger.warn.mock.calls,
-        ctx.logger.error.mock.calls,
-      ])
-    ).not.toMatch(/RAW_|EMAIL_ADDRESS|detectedCategories|fieldId/);
-  });
+  ] as const)(
+    "preserves ordinary builder mapping for invalid metadata/base/status: %s",
+    async (_name, makeError) => {
+      const ctx = context();
+      const error = makeError();
+      const result = await toPersonalDataRejectionProblem(error, ctx);
+      let baseline;
+      try {
+        baseline = makeApiProblem(error, emptyErrorMapper, context());
+      } catch {
+        // Synthetic throwing accessors are not serializable HTTP responses.
+        baseline = { status: 500 };
+      }
+      expect(result?.status).toBe(baseline.status);
+      if ("errors" in baseline && baseline.errors?.[0].code !== "008-9991") {
+        expect(result).toMatchObject({
+          type: baseline.type,
+          title: baseline.title,
+          detail: baseline.detail,
+          correlationId: baseline.correlationId,
+          errors: baseline.errors,
+        });
+        expect(result?.userMessage).not.toMatch(/\{personalDataCategories/);
+        expect(result?.userMessage).not.toContain("un indirizzo email");
+      }
+      expect(bffApi.Problem.safeParse(result).success).toBe(true);
+      expect(JSON.stringify(result)).not.toMatch(/detectedCategories|fieldId/);
+      expect(
+        JSON.stringify([
+          ctx.logger.warn.mock.calls,
+          ctx.logger.error.mock.calls,
+        ])
+      ).not.toMatch(
+        /RAW_CAUSE|RAW_GETTER|EMAIL_ADDRESS|detectedCategories|fieldId/
+      );
+    }
+  );
   it("projects legacy envelopes without leaking extras or logging upstream details", async () => {
     const body = {
       ...legacy(),
