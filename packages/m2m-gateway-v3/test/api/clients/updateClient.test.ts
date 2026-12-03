@@ -25,7 +25,7 @@ describe("PATCH /clients/:clientId router test", () => {
     description: "Original client description",
   };
   const response = toM2MGatewayApiConsumerClient(client);
-  const seed: m2mGatewayApiV3.ClientUpdateSeed = {
+  const seed: m2mGatewayApiV3.PatchUpdateClientSeed = {
     name: "Updated client name",
     description: "Updated client description",
   };

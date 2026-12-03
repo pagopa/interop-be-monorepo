@@ -336,11 +336,14 @@ export const addProducerKeychainEServiceErrorMapper = (
       "eserviceNotFound",
       () => HTTP_STATUS_NOT_FOUND
     )
-    .with("eserviceAlreadyLinkedToProducerKeychain", () => HTTP_STATUS_CONFLICT)
+    .with(
+      "eserviceAlreadyLinkedToProducerKeychain",
+      "eserviceInArchivedState",
+      () => HTTP_STATUS_CONFLICT
+    )
     .with(
       "tenantNotAllowedOnProducerKeychain",
       "tenantNotAllowedOnEService",
-      "eserviceInArchivedState",
       () => HTTP_STATUS_FORBIDDEN
     )
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
