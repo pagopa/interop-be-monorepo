@@ -29,11 +29,11 @@ const request = {
   fields: [{ fieldId: "notes", text: "SYNTHETIC_PRIVATE_TEXT" }],
 };
 const context = {
-  correlationId: "synthetic-correlation",
+  correlationId: "synthetic-correlation" as AppContext["correlationId"],
   token: "SYNTHETIC_TECHNICAL_TOKEN",
 };
 const applicationContext = {
-  correlationId: context.correlationId as AppContext["correlationId"],
+  correlationId: context.correlationId,
   logger: genericLogger,
 };
 const warning =

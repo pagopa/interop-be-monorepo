@@ -2,6 +2,7 @@ import { Zodios } from "@zodios/core";
 import {
   DetectionTransport,
   DetectionResponse,
+  getInteropHeaders,
   personalDataPreventionUnavailable,
 } from "pagopa-interop-commons";
 
@@ -38,10 +39,7 @@ export function createPiiValidatorTransport({
     let response: unknown;
     try {
       response = await client.detectPii(parsed.data, {
-        headers: {
-          Authorization: `Bearer ${context.token}`,
-          "X-Correlation-Id": context.correlationId,
-        },
+        headers: getInteropHeaders(context),
       });
     } catch {
       throw personalDataPreventionUnavailable();
