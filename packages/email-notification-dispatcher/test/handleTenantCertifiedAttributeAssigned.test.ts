@@ -300,6 +300,93 @@ describe("handleTenantCertifiedAttributeAssigned", async () => {
     }
   );
 
+  it.each([tenantUnitType.AOO, tenantUnitType.UO])(
+    "should use the propagation message for an IPA attribute assigned to %s",
+    async (subUnitType) => {
+      const propagatedAttribute: Attribute = {
+        ...certifiedAttributeIPA,
+        subunitPropagationEnabled: true,
+      };
+      await addOneAttribute(propagatedAttribute);
+
+      const messages = await handleTenantCertifiedAttributeAssigned({
+        tenantV2Msg: toTenantV2({ ...targetTenant, subUnitType }),
+        attributeId: propagatedAttribute.id,
+        logger,
+        templateService,
+        readModelService,
+        correlationId: generateId<CorrelationId>(),
+      });
+
+      expect(messages).toHaveLength(users.length);
+      for (const message of messages) {
+        const body = message.email.body.replace(/\s+/g, " ");
+        expect(body).toContain(
+          `Al tuo ente è stato conferito l’attributo certificato "${propagatedAttribute.name}". Puoi ora utilizzarlo nelle richieste di fruizione.`
+        );
+        expect(body).not.toContain("ente certificatore");
+      }
+    }
+  );
+
+  it.each([
+    {
+      description: "the main tenant",
+      tenant: targetTenant,
+      attribute: {
+        ...certifiedAttributeIPA,
+        subunitPropagationEnabled: true,
+      },
+      certifierName: "IPA",
+    },
+    {
+      description: "an AOO when propagation is disabled",
+      tenant: { ...targetTenant, subUnitType: tenantUnitType.AOO },
+      attribute: {
+        ...certifiedAttributeIPA,
+        subunitPropagationEnabled: false,
+      },
+      certifierName: "IPA",
+    },
+    {
+      description: "a UO when the propagation flag is absent",
+      tenant: { ...targetTenant, subUnitType: tenantUnitType.UO },
+      attribute: certifiedAttributeIPA,
+      certifierName: "IPA",
+    },
+    {
+      description: "an AOO assigned a non-IPA attribute",
+      tenant: { ...targetTenant, subUnitType: tenantUnitType.AOO },
+      attribute: {
+        ...certifiedAttributeANAC,
+        subunitPropagationEnabled: true,
+      },
+      certifierName: "ANAC",
+    },
+  ])(
+    "should keep the standard message for $description",
+    async ({ tenant, attribute, certifierName }) => {
+      await addOneAttribute(attribute);
+
+      const messages = await handleTenantCertifiedAttributeAssigned({
+        tenantV2Msg: toTenantV2(tenant),
+        attributeId: attribute.id,
+        logger,
+        templateService,
+        readModelService,
+        correlationId: generateId<CorrelationId>(),
+      });
+
+      expect(messages).toHaveLength(users.length);
+      for (const message of messages) {
+        const body = message.email.body.replace(/\s+/g, " ");
+        expect(body).toContain(
+          `L'ente certificatore ${certifierName} ha conferito al tuo ente l'attributo certificato "${attribute.name}". Puoi ora utilizzarlo nelle richieste di fruizione.`
+        );
+      }
+    }
+  );
+
   it("should include the certifier hierarchy in the email body", async () => {
     const rootTenant: Tenant = { ...getMockTenant(), name: "Comune di Roma" };
     const updatedCertifierTenant: Tenant = {

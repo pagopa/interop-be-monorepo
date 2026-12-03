@@ -4,6 +4,8 @@ import {
   missingKafkaMessageDataError,
   NotificationType,
   fromTenantV2,
+  tenantUnitType,
+  attributeKind,
 } from "pagopa-interop-models";
 import {
   eventMailTemplateType,
@@ -15,7 +17,10 @@ import {
 } from "pagopa-interop-notification-commons";
 
 import { config } from "../../config/config.js";
-import { certifierDatabaseOriginNames } from "../../config/constants.js";
+import {
+  certifierDatabaseOriginNames,
+  IPA_ORIGIN_NAME,
+} from "../../config/constants.js";
 import { TenantHandlerParams } from "../../models/handlerParams.js";
 
 const notificationType: NotificationType =
@@ -41,6 +46,9 @@ export async function handleTenantCertifiedAttributeAssigned(
   }
 
   const tenant = fromTenantV2(tenantV2Msg);
+  const isSubUnit =
+    tenant.subUnitType === tenantUnitType.AOO ||
+    tenant.subUnitType === tenantUnitType.UO;
 
   const [htmlTemplate, attribute] = await Promise.all([
     retrieveHTMLTemplate(
@@ -55,6 +63,12 @@ export async function handleTenantCertifiedAttributeAssigned(
     );
     return [];
   }
+
+  const isPropagatedIPAAttribute =
+    isSubUnit &&
+    attribute.kind === attributeKind.certified &&
+    attribute.origin === IPA_ORIGIN_NAME &&
+    attribute.subunitPropagationEnabled === true;
 
   const targets = await getRecipientsForTenants({
     tenants: [tenant],
@@ -87,6 +101,7 @@ export async function handleTenantCertifiedAttributeAssigned(
         ...(t.type === "Tenant" ? { recipientName: tenant.name } : {}),
         certifierName,
         attributeName: attribute.name,
+        isPropagatedIPAAttribute,
         selfcareId: t.selfcareId,
         bffUrl: config.bffUrl,
       }),

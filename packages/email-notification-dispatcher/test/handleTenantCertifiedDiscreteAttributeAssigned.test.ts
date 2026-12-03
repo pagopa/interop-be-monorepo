@@ -19,6 +19,7 @@ import {
   TenantNotificationConfigId,
   toTenantV2,
   unsafeBrandId,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import { attributeNotFound } from "pagopa-interop-notification-commons";
 import { match } from "ts-pattern";
@@ -243,6 +244,9 @@ describe("handleTenantCertifiedDiscreteAttributeAssigned", async () => {
       expect(message.email.body).toContain(
         `Hai ricevuto un nuovo attributo certificato`
       );
+      expect(message.email.body.replace(/\s+/g, " ")).toContain(
+        `L'ente certificatore Certifier Tenant ha conferito al tuo ente l'attributo certificato`
+      );
       match(message.type)
         .with("User", () => {
           expect(message.email.body).toContain("{{ recipientName }}");
@@ -253,6 +257,37 @@ describe("handleTenantCertifiedDiscreteAttributeAssigned", async () => {
         .exhaustive();
       expect(message.email.body).toContain(attribute.name);
     });
+  });
+
+  it("should keep the standard message for an IPA A4 attribute assigned to an AOO", async () => {
+    const propagatedA4Attribute: Attribute = {
+      ...getMockAttribute("CertifiedDiscrete"),
+      name: "Certified IPA A4 Attribute",
+      origin: "IPA",
+      subunitPropagationEnabled: true,
+    };
+    await addOneAttribute(propagatedA4Attribute);
+
+    const messages = await handleTenantCertifiedDiscreteAttributeAssigned({
+      tenantV2Msg: toTenantV2({
+        ...targetTenant,
+        subUnitType: tenantUnitType.AOO,
+      }),
+      attributeId: propagatedA4Attribute.id,
+      logger,
+      templateService,
+      readModelService,
+      correlationId: generateId<CorrelationId>(),
+    });
+
+    expect(messages).toHaveLength(users.length);
+    for (const message of messages) {
+      const body = message.email.body.replace(/\s+/g, " ");
+      expect(body).toContain(
+        `L'ente certificatore IPA ha conferito al tuo ente l'attributo certificato "${propagatedA4Attribute.name}". Puoi ora utilizzarlo nelle richieste di fruizione.`
+      );
+      expect(body).not.toContain("Al tuo ente è stato conferito");
+    }
   });
 
   it.each<{

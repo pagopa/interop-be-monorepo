@@ -1,6 +1,6 @@
 const IVASS_ORIGIN_NAME = "IVASS";
 const ANAC_ORIGIN_NAME = "ANAC";
-const IPA_ORIGIN_NAME = "IPA";
+export const IPA_ORIGIN_NAME = "IPA";
 const ISTAT_ORIGIN_NAME = "ISTAT";
 
 export const certifierDatabaseOriginNames = [
