@@ -249,6 +249,25 @@ describe("Template Service", () => {
     expect(compiledText).toContain("Attributo revocato 1");
   });
 
+  it("Should render the attributes section as the last section, after archiving and delegations", () => {
+    const archivingProducerIndex = compiledText.indexOf(
+      "In fase di archiviazione - erogazione"
+    );
+    const delegationsIndex = compiledText.indexOf("Delega in attesa 1");
+    const attributesIndex = compiledText.indexOf(
+      "Ti sono stati assegnati 12 nuovi attributi"
+    );
+    const closingTextIndex = compiledText.indexOf(
+      "Questa comunicazione riguarda l'ente"
+    );
+
+    expect(archivingProducerIndex).toBeGreaterThan(-1);
+    expect(delegationsIndex).toBeGreaterThan(-1);
+    expect(attributesIndex).toBeGreaterThan(archivingProducerIndex);
+    expect(attributesIndex).toBeGreaterThan(delegationsIndex);
+    expect(closingTextIndex).toBeGreaterThan(attributesIndex);
+  });
+
   it("Should render the section alert messages", () => {
     expect(compiledText).toContain("Ora puoi creare almeno una finalità");
     expect(compiledText).toContain("per ogni richiesta approvata.");
@@ -282,6 +301,31 @@ describe("Template Service", () => {
 
     expect(compiledHtml).toContain("https://example.com/archiving");
     expect(compiledHtml).toContain("https://example.com/eservice/6");
+  });
+
+  it("should hide zero-count stat cards in the producer archiving section", () => {
+    const htmlTemplateService = buildHTMLTemplateService();
+    const digestTemplateService =
+      digestTemplateServiceBuilder(htmlTemplateService);
+
+    const compiledHtml = digestTemplateService.compileDigestEmail(
+      { ...getMockTenantDigestData(), archivingEserviceScopeCount: 0 },
+      getVisibleSections(["admin"])
+    );
+
+    const producerSection = compiledHtml.slice(
+      compiledHtml.indexOf("In fase di archiviazione - erogazione"),
+      compiledHtml.indexOf(
+        "C'è <strong>1 archiviazione prevista a breve</strong>"
+      )
+    );
+
+    expect(producerSection).toContain("archiviazioni previste a breve");
+    expect(producerSection).toContain("versioni in fase di archiviazione");
+    expect(producerSection).not.toContain("e-service in fase di archiviazione");
+    // archivingEserviceScopeCount is 0: only 2 of the 3 cards are rendered
+    expect(producerSection.match(/width="50%"/g)?.length).toBe(2);
+    expect(producerSection).not.toContain('width="33%"');
   });
 
   it("should render the consumer archiving section, hiding zero-count stat cards", () => {
