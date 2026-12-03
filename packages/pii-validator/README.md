@@ -10,7 +10,7 @@ Interop HTTP service for deterministic recognition of selected PII categories in
 - Eight categories have active recognizers: `EMAIL_ADDRESS`, `IT_FISCAL_CODE`, `IT_VAT_CODE`, `IT_IBAN_CODE`, `CREDIT_CARD`, `IT_PHONE_NUMBER` (Italian mobile numbers only), `IT_CIE` and `IT_DRIVER_LICENSE`. Moo extracts original UTF-16 candidates by family in `candidateExtractors.ts`; named functions in `categoryValidators.ts` validate them with `validator.js` or dedicated licence format rules. The declarative family configuration and small orchestrator in `recognizers.ts` scan each family once per field and return unique categories in catalog order. Whole Unicode tokens delimit alphanumeric document candidates; numeric candidates can be extracted next to letters and symbols in any script. A matching form is a syntactic finding; existence, ownership and authenticity require separate verification.
 - VAT, cards and mobile numbers share maximal numeric candidates: ASCII digits, optional `IT` or `+` prefix, and groups separated by one or more ASCII spaces. Each category validates the whole candidate independently. VAT and mobile checkers receive a copy with ASCII spaces removed; the card checker handles spaces itself. Original text and offsets are preserved. Adjacent numeric groups separated only by spaces form one candidate, so two separate identifiers in that form may remain undetected. Tabs, newlines, NBSP and hyphens stay outside the numeric token; a following digit group across a numeric separator invalidates the preceding candidate.
 - CIE delegates directly to `validator.isIdentityCard(text, "IT")`. Licence validation checks the two compact uppercase U1 serial formats from MIT circular 30039/2011; the final letter is checked syntactically.
-- `IT_FISCAL_CODE` delegates directly to `validator.isTaxID(text, "it-IT")` for individuals' 16-character fiscal codes, including lowercase and omocodia variants supported by the library and its check-character validation. Candidates retain their original form; internal separators are not normalized. Numeric 11-digit tax identifiers are outside this fiscal-code checker. Detection returns category names only; input text and candidates stay in memory and are excluded from service responses, application logs and application audit payloads. Proxy and APM sinks are outside the service tests.
+- `IT_FISCAL_CODE` delegates directly to `validator.isTaxID(text, "it-IT")` for individuals' 16-character fiscal codes, including lowercase and omocodia variants supported by the library and its check-character validation. Candidates retain their original form; internal separators are not normalized. Numeric 11-digit tax identifiers are outside this fiscal-code checker. Detection returns category names only; input text and candidates are excluded from service responses, application logs and application audit payloads. Proxy and APM sinks are outside the service tests.
 
 The closed API vocabulary contains:
 
@@ -31,9 +31,20 @@ Email candidates are blocks of the characters an address can contain: Unicode le
 
 Alphanumeric candidates are whole Moo tokens of Unicode letters, marks, numbers and underscores, with at least nine UTF-16 code units and no linguistic segmentation. Dots and apostrophes end a token, so `C.F.RSSMRA80A01H501U`, `n.CA12345AA` and `dell'IT60 X054 2811 1010 0000 0123 456` yield the document. Mobile numbers are validated on the numeric candidate alone, so a number after a list marker, an address or a time (`1. 3494096457`, `Via Roma 10, 3494096457`) is recognized.
 
-## Deferred work
+No NLP model, process integration or accuracy evaluation is included.
 
-Persistence, process integration and accuracy evaluation are deferred. No NLP model is included.
+## S3 storage configuration
+
+Detected fields are stored best-effort after the HTTP response finishes, using
+opaque UUID object names. Configure `PII_DETECTIONS_S3_BUCKET` for the bucket and
+`PII_DETECTIONS_S3_PATH` for the key prefix (without a trailing slash). The path
+is optional and defaults to `detection-samples`, preserving existing object keys:
+`<prefix>/<UUID>.json`. Bucket and path values are used as configured, without
+trimming or non-empty validation. The default applies only when the path variable
+is absent; an explicit empty path produces `/UUID.json`.
+For example, `PII_DETECTIONS_S3_PATH=pii/suspects` stores objects under
+`pii/suspects/<UUID>.json`. Bucket access, encryption and lifecycle policies remain
+environment-specific activation prerequisites.
 
 ## Local development
 

@@ -12,6 +12,9 @@ import {
   DetectionService,
   detectionServiceBuilder,
 } from "../../src/services/detectionService.js";
+import { PiiSuspectsStore } from "../../src/services/piiSuspectsStore.js";
+
+const piiSuspectsStore: PiiSuspectsStore = { save: async () => undefined };
 
 const correlationId = generateId<CorrelationId>();
 const token = generateToken(authRole.INTERNAL_ROLE);
@@ -41,7 +44,7 @@ const fakeService = (returned: unknown = { results }): DetectionService => ({
 describe("API POST /detect batch contract", () => {
   it("recognizes numeric categories inside surrounding text through the real service", async () => {
     const response = await postDetect(
-      await createApp(detectionServiceBuilder()),
+      await createApp(detectionServiceBuilder(), piiSuspectsStore),
       {
         fields: [
           { fieldId: "phone", text: "abc3494096457xyz" },
@@ -62,7 +65,7 @@ describe("API POST /detect batch contract", () => {
 
   it("exposes all eight active categories including fiscal code", async () => {
     const response = await postDetect(
-      await createApp(detectionServiceBuilder()),
+      await createApp(detectionServiceBuilder(), piiSuspectsStore),
       {
         fields: [
           {
@@ -97,7 +100,10 @@ describe("API POST /detect batch contract", () => {
   });
   it("returns categories per field in input order, including an empty field", async () => {
     const detect = vi.fn(fakeService().detect);
-    const response = await postDetect(await createApp({ detect }), { fields });
+    const response = await postDetect(
+      await createApp({ detect }, piiSuspectsStore),
+      { fields }
+    );
     expect(detect).toHaveBeenCalledExactlyOnceWith({ fields });
     expect(response.status).toBe(constants.HTTP_STATUS_OK);
     expect(response.headers["content-type"]).toMatch(/^application\/json\b/);
@@ -108,30 +114,39 @@ describe("API POST /detect batch contract", () => {
 
   it("rejects the retired single-text request before invoking the detector", async () => {
     const detect = vi.fn(fakeService().detect);
-    const response = await postDetect(await createApp({ detect }), {
-      text: "qa@example.com",
-    });
+    const response = await postDetect(
+      await createApp({ detect }, piiSuspectsStore),
+      {
+        text: "qa@example.com",
+      }
+    );
     expect(response.status).toBe(constants.HTTP_STATUS_BAD_REQUEST);
     expect(detect).not.toHaveBeenCalled();
   });
 
   it.each([0, 11])("rejects a batch of %s fields", async (count) => {
     const detect = vi.fn(fakeService().detect);
-    const response = await postDetect(await createApp({ detect }), {
-      fields: Array.from({ length: count }, (_, index) => ({
-        fieldId: `field-${index}`,
-        text: "",
-      })),
-    });
+    const response = await postDetect(
+      await createApp({ detect }, piiSuspectsStore),
+      {
+        fields: Array.from({ length: count }, (_, index) => ({
+          fieldId: `field-${index}`,
+          text: "",
+        })),
+      }
+    );
     expect(response.status).toBe(constants.HTTP_STATUS_BAD_REQUEST);
     expect(detect).not.toHaveBeenCalled();
   });
 
   it("rejects duplicate field IDs before invoking the detector", async () => {
     const detect = vi.fn(fakeService().detect);
-    const response = await postDetect(await createApp({ detect }), {
-      fields: [fields[0], { fieldId: "title", text: "" }],
-    });
+    const response = await postDetect(
+      await createApp({ detect }, piiSuspectsStore),
+      {
+        fields: [fields[0], { fieldId: "title", text: "" }],
+      }
+    );
     expect(response.status).toBe(constants.HTTP_STATUS_BAD_REQUEST);
     expect(detect).not.toHaveBeenCalled();
   });
@@ -164,7 +179,7 @@ describe("API POST /detect batch contract", () => {
     "rejects %s service output without a partial result",
     async (_case, malformed) => {
       const response = await postDetect(
-        await createApp(fakeService({ results: malformed })),
+        await createApp(fakeService({ results: malformed }), piiSuspectsStore),
         { fields }
       );
       expect(response.status).toBe(constants.HTTP_STATUS_INTERNAL_SERVER_ERROR);
@@ -182,7 +197,8 @@ describe("API POST /detect batch contract", () => {
             results[1],
             { fieldId: "empty", detectedCategories: ["EMAIL_ADDRESS"] },
           ],
-        })
+        }),
+        piiSuspectsStore
       ),
       { fields }
     );
@@ -203,9 +219,12 @@ describe("API POST /detect batch contract", () => {
         })),
       }),
     };
-    const response = await postDetect(await createApp(service), {
-      fields: tenFields,
-    });
+    const response = await postDetect(
+      await createApp(service, piiSuspectsStore),
+      {
+        fields: tenFields,
+      }
+    );
     expect(response.status).toBe(constants.HTTP_STATUS_OK);
     expect(response.body.results).toEqual(
       tenFields.map(({ fieldId }) => ({ fieldId, detectedCategories: [] }))
@@ -214,11 +233,14 @@ describe("API POST /detect batch contract", () => {
 
   it("fails the whole batch when the detector throws", async () => {
     const response = await postDetect(
-      await createApp({
-        detect: async () => {
-          throw new Error("synthetic detector failure");
+      await createApp(
+        {
+          detect: async () => {
+            throw new Error("synthetic detector failure");
+          },
         },
-      }),
+        piiSuspectsStore
+      ),
       { fields }
     );
     expect(response.status).toBe(constants.HTTP_STATUS_INTERNAL_SERVER_ERROR);
@@ -227,7 +249,7 @@ describe("API POST /detect batch contract", () => {
 
   it("detects independent categories across fields through the production route", async () => {
     const response = await postDetect(
-      await createApp(detectionServiceBuilder()),
+      await createApp(detectionServiceBuilder(), piiSuspectsStore),
       { fields }
     );
     expect(response.status).toBe(constants.HTTP_STATUS_OK);
