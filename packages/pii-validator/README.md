@@ -1,6 +1,6 @@
 # PII validator
 
-Interop HTTP service scaffold for the future deterministic validation of supported PII categories.
+Deterministic PII recognition engine with an HTTP service scaffold. The engine is directly tested but is not yet connected to the production detection endpoint.
 
 ## Current behavior
 
@@ -14,17 +14,23 @@ The closed API vocabulary contains:
 - `EMAIL_ADDRESS`
 - `IT_FISCAL_CODE`
 - `IT_VAT_CODE`
-- `IBAN_CODE`
+- `IT_IBAN_CODE`
 - `CREDIT_CARD`
-- `PHONE_NUMBER`
-- `IT_IDENTITY_CARD`
+- `IT_PHONE_NUMBER`
+- `IT_CIE`
 - `IT_DRIVER_LICENSE`
 
-These categories define the future API response shape. They are not implemented detection coverage. `PERSON` is deliberately excluded.
+The engine recognizes these categories using Moo candidate extraction, validator.js checks and category-specific adapters. `detectCategories(text)` returns unique categories in vocabulary order, never source text or candidates. Tokenization and recognition failures produce fixed, sanitized internal errors without raw causes. Direct unit tests cover candidate spans, boundaries, lazy lexer caching, interleaved scans, validators and recognizer behavior. These are deterministic format checks, not proof of document authenticity or measured accuracy. `PERSON` is deliberately excluded.
+
+`IT_IBAN_CODE` supports compact Italian IBANs and the canonical grouped form `IT60 X054 2811 1010 0000 0123 456`, using single ASCII spaces between groups. The `IT` prefix is uppercase; BBAN letters may be lowercase. Other grouping, repeated spaces, tabs, line breaks, NBSP and hyphens within the candidate are outside this coverage. Grouped and compact IBANs share the alphanumeric scan with fiscal codes, CIE and driving licences, preserving original text and offsets. These checks validate format and checksum rather than account ownership.
+
+Email candidates are blocks of the characters an address can contain: Unicode letters, marks and numbers, RFC 5322 atext symbols, double quotes for quoted local parts, dots and the at-sign. Whitespace, slashes, colons, commas, semicolons, brackets and angle brackets end a block, so labels such as `Email:`, `mailto:` links, markup, `;`-separated lists and JSON keys yield separate candidates. Characters after the last letter or number of the domain are removed; leading dots, quotes, `!`, `?` and apostrophes are removed only while the candidate is not a valid address, so quoted and punctuated local parts are preserved.
+
+Alphanumeric candidates are whole Moo tokens of Unicode letters, marks, numbers and underscores, with at least nine UTF-16 code units and no linguistic segmentation. Dots and apostrophes end a token, so `C.F.RSSMRA80A01H501U`, `n.CA12345AA` and `dell'IT60 X054 2811 1010 0000 0123 456` yield the document. Mobile numbers are validated on the numeric candidate alone, so a number after a list marker, an address or a time (`1. 3494096457`, `Via Roma 10, 3494096457`) is recognized.
 
 ## Deferred work
 
-This scaffold contains no recognizers, candidate extraction, regular expressions for detection, NLP model, persistence, process integration or accuracy evaluation. A later implementation will select and validate deterministic recognizers before enabling the production `200` path.
+The HTTP service remains disconnected from the engine and still returns a redacted `501` for valid batches. HTTP activation, privacy integration, persistence, process integration and accuracy evaluation are deferred. No NLP model is included.
 
 ## Local development
 
