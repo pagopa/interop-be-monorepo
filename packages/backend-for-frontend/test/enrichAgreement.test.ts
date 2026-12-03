@@ -70,6 +70,9 @@ describe("enrichAgreement", () => {
         description: "tenant certified description",
       }),
       id: tenantCertifiedAttributeId,
+      origin: "IPA",
+      code: "ipa-code",
+      subunitPropagationEnabled: true,
     };
     const tenantCertifiedDiscreteRegistryAttribute: attributeRegistryApi.Attribute =
       {
@@ -124,6 +127,7 @@ describe("enrichAgreement", () => {
         ],
       }),
       id: consumerId,
+      externalId: { origin: "IPA", value: "ipa-code" },
       mails: [],
       features: [],
       subUnitType: tenantUnitType.UO,
@@ -237,6 +241,9 @@ describe("enrichAgreement", () => {
         description: tenantCertifiedRegistryAttribute.description,
         assignmentTimestamp: certifiedAssignmentTimestamp,
         revocationTimestamp: undefined,
+        subunitPropagationEnabled: true,
+        isPropagationEnabledToSubunits: false,
+        isPropagatedFromRootTenant: true,
       },
       {
         kind: tenantAttributeKind.certifiedDiscrete,
@@ -245,6 +252,9 @@ describe("enrichAgreement", () => {
         description: tenantCertifiedDiscreteRegistryAttribute.description,
         assignmentTimestamp: certifiedDiscreteAssignmentTimestamp,
         revocationTimestamp: undefined,
+        subunitPropagationEnabled: undefined,
+        isPropagationEnabledToSubunits: false,
+        isPropagatedFromRootTenant: false,
         discreteValue: 42,
       },
     ]);

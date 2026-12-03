@@ -135,6 +135,9 @@ describe("tenantServiceBuilder.getTenant", () => {
         description: registryCertifiedAttribute.description,
         assignmentTimestamp,
         revocationTimestamp: undefined,
+        subunitPropagationEnabled: undefined,
+        isPropagationEnabledToSubunits: false,
+        isPropagatedFromRootTenant: false,
       },
       {
         kind: tenantAttributeKind.certifiedDiscrete,
@@ -144,6 +147,9 @@ describe("tenantServiceBuilder.getTenant", () => {
         assignmentTimestamp,
         revocationTimestamp: undefined,
         discreteValue: 42,
+        subunitPropagationEnabled: undefined,
+        isPropagationEnabledToSubunits: false,
+        isPropagatedFromRootTenant: false,
       },
     ]);
     expect(result.attributes).not.toHaveProperty("certifiedDiscrete");

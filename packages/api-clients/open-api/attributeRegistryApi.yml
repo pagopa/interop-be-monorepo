@@ -546,6 +546,9 @@ components:
         creationTime:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: "whether the certified attribute is extended to the subunits (AOO/UO) of the holder; absent means disabled"
       required:
         - id
         - description
