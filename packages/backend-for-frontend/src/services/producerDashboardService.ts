@@ -5,6 +5,7 @@ import { DescriptorId, EServiceId } from "pagopa-interop-models";
 
 import {
   toBffMonitoringArchiving,
+  toBffProducerDashboard,
   toBffProducerDashboardConsumer,
   toBffProducerEServiceMonitoringArchivingAgreements,
 } from "../api/catalogApiConverter.js";
@@ -23,6 +24,21 @@ export function producerDashboardServiceBuilder({
   catalogProcessClient,
 }: PagoPAInteropBeClients) {
   return {
+    async getProducerDashboard({
+      headers,
+      logger,
+      authData,
+    }: WithLogger<BffAppContext>): Promise<bffApi.ProducerDashboard> {
+      logger.info(
+        `Retrieving producer dashboard for ${authData.organizationId}`
+      );
+
+      const result = await catalogProcessClient.getProducerDashboardEServices({
+        headers,
+      });
+
+      return toBffProducerDashboard(result);
+    },
     async getProducerDashboardArchiving(
       queries: { offset: number; limit: number },
       { headers, logger }: WithLogger<BffAppContext>
