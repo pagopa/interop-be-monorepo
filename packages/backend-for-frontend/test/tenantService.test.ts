@@ -398,6 +398,93 @@ describe("tenantServiceBuilder.getCertifiedAttributes", () => {
   });
 });
 
+describe("tenant certified attribute subunit propagation", () => {
+  it.each([
+    { value: true, expected: true },
+    { value: false, expected: false },
+    { value: undefined, expected: false },
+  ])(
+    "returns $expected when the registry flag is $value",
+    async ({ value, expected }) => {
+      const tenantId = generateId<TenantId>();
+      const certifiedId = generateId<AttributeId>();
+      const certifiedDiscreteId = generateId<AttributeId>();
+      const assignmentTimestamp = new Date().toISOString();
+      const tenant: tenantApi.Tenant = {
+        ...getMockedApiTenant({
+          attributes: [
+            { certified: { id: certifiedId, assignmentTimestamp } },
+            {
+              certifiedDiscrete: {
+                id: certifiedDiscreteId,
+                assignmentTimestamp,
+                discreteValue: 42,
+              },
+            },
+          ],
+        }),
+        id: tenantId,
+        mails: [],
+        features: [],
+      };
+      const registryAttributes: attributeRegistryApi.Attribute[] = [
+        {
+          ...getMockedApiAttribute({
+            kind: attributeRegistryApi.AttributeKind.Values.CERTIFIED,
+          }),
+          id: certifiedId,
+          ...(value !== undefined ? { subunitPropagationEnabled: value } : {}),
+        },
+        {
+          ...getMockedApiAttribute({
+            kind: attributeRegistryApi.AttributeKind.Values.CERTIFIED_DISCRETE,
+          }),
+          id: certifiedDiscreteId,
+          ...(value !== undefined ? { subunitPropagationEnabled: value } : {}),
+        },
+      ];
+      const service = tenantServiceBuilder(
+        { tenant: { getTenant: vi.fn().mockResolvedValue(tenant) } } as never,
+        {
+          getBulkedAttributes: vi.fn().mockResolvedValue({
+            results: registryAttributes,
+            totalCount: registryAttributes.length,
+          }),
+        } as never,
+        {} as never
+      );
+      const ctx = {
+        authData: { organizationId: tenantId },
+        headers: {
+          "X-Correlation-Id": generateId(),
+          Authorization: "authorization",
+          "X-Forwarded-For": "x-forwarded-for",
+        },
+        logger: genericLogger,
+      } as WithLogger<BffAppContext>;
+
+      const tenantResult = await service.getTenant(tenantId, ctx);
+      const certifiedResult = await service.getCertifiedAttributes(
+        tenantId,
+        ctx
+      );
+      const expectedAttributes = [
+        expect.objectContaining({
+          id: certifiedId,
+          subunitPropagationEnabled: expected,
+        }),
+        expect.objectContaining({
+          id: certifiedDiscreteId,
+          subunitPropagationEnabled: expected,
+        }),
+      ];
+
+      expect(tenantResult.attributes.certified).toEqual(expectedAttributes);
+      expect(certifiedResult.attributes).toEqual(expectedAttributes);
+    }
+  );
+});
+
 describe("tenantServiceBuilder.getProducers", () => {
   it("should preserve producer hierarchy from tenant-process", async () => {
     const producerId = generateId<TenantId>();
