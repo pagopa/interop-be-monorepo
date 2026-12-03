@@ -135,7 +135,6 @@ const eservicesRouter = (
           ADMIN_ROLE,
           SUPPORT_ROLE,
           API_ROLE,
-          SECURITY_ROLE,
           VIEWER_ROLE,
         ]);
         const dashboardEServices =

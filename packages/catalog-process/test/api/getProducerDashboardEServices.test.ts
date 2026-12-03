@@ -31,7 +31,6 @@ describe("GET /producers/dashboard/eservices", () => {
     authRole.ADMIN_ROLE,
     authRole.SUPPORT_ROLE,
     authRole.API_ROLE,
-    authRole.SECURITY_ROLE,
     authRole.VIEWER_ROLE,
   ];
   const makeRequest = (token: string) =>
