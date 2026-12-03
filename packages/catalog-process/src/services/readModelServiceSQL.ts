@@ -1637,9 +1637,9 @@ export function readModelServiceBuilderSQL(
             eserviceName: sql<string>`${scheduled.eserviceName}`.as(
               "row_eservice_name"
             ),
-            descriptorId: sql<
-              string | null
-            >`${scheduled.rowDescriptorId}`.as("row_descriptor_id"),
+            descriptorId: sql<string | null>`${scheduled.rowDescriptorId}`.as(
+              "row_descriptor_id"
+            ),
             version: sql<string | null>`${scheduled.rowVersion}`.as(
               "row_version"
             ),
