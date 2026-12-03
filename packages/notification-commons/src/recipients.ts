@@ -44,8 +44,11 @@ const getTenantRecipientIfEnabled = async (
   if (tenantConfig.enabled === false) {
     return undefined;
   }
-  const recipient = {
-    type: "Tenant" as const,
+  const recipient: Pick<
+    TenantEmailNotificationRecipient,
+    "type" | "tenantId" | "selfcareId"
+  > = {
+    type: "Tenant",
     tenantId: tenant.id,
     selfcareId: tenant.selfcareId,
   };
