@@ -10,15 +10,15 @@ const fields = new Map([
 ]);
 const item = {
   code: "001-0079",
-  detail: "PRIVATE_UPSTREAM_DETAIL",
+  detail: "Technical Catalog item detail",
   fieldId: "description",
   detectedCategories: ["EMAIL_ADDRESS"],
 };
 const body = {
   type: "about:blank",
   status: 400,
-  title: "PRIVATE_UPSTREAM_TITLE",
-  detail: "PRIVATE_UPSTREAM_DETAIL",
+  title: "Technical Catalog title",
+  detail: "Technical Catalog detail",
   correlationId: "catalog-correlation",
   errors: [item],
 };
@@ -32,21 +32,41 @@ function upstream(data: unknown = body, status = 400): AxiosError {
     config,
   });
 }
+function project(
+  error: unknown,
+  mapping = fields
+): ReturnType<typeof toCatalogPersonalDataRejectionProblem> {
+  return toCatalogPersonalDataRejectionProblem(error, mapping, item.code);
+}
+const base = {
+  ...body,
+  errors: [{ code: item.code, detail: item.detail }],
+};
 
 describe("Catalog personal data rejection public projection", () => {
   it.each(PiiCategory.options)(
-    "emits the current category %s without reflecting upstream prose",
+    "emits the current category %s without reflecting extra properties",
     (category) => {
-      const result = toCatalogPersonalDataRejectionProblem(
+      const result = project(
         upstream({
           ...body,
-          errors: [{ ...item, detectedCategories: [category] }],
-        }),
-        fields
+          unsafe: "PRIVATE_EXTRA",
+          errors: [
+            {
+              ...item,
+              detectedCategories: [category],
+              snippet: "PRIVATE_EXTRA",
+            },
+          ],
+        })
       );
+      expect(result?.error).toEqual({
+        isAxiosError: true,
+        response: { status: 400, data: base },
+      });
       expect(result?.errors).toEqual([
         {
-          code: "001-0079",
+          code: item.code,
           fieldId: "description",
           detectedCategories: [category],
           detail: `The field "description" contains personal data: ${category}. Remove this information and retry.`,
@@ -56,51 +76,32 @@ describe("Catalog personal data rejection public projection", () => {
     }
   );
 
-  it("retains the singleton legacy rejection with trusted copy", () => {
-    expect(
-      toCatalogPersonalDataRejectionProblem(
-        upstream({
-          ...body,
-          errors: [{ code: item.code, detail: item.detail }],
-        }),
-        fields
-      )
-    ).toEqual({
-      type: "about:blank",
-      status: 400,
-      title: "Personal data rejected",
-      detail: "The description contains personal data",
-      correlationId: "catalog-correlation",
-      errors: [
-        { code: "001-0079", detail: "The description contains personal data" },
-      ],
+  it("projects singleton legacy technical fields for the ordinary builder", () => {
+    expect(project(upstream(base))).toEqual({
+      error: { isAxiosError: true, response: { status: 400, data: base } },
     });
   });
 
-  it("defensively degrades the entire otherwise valid group for an unknown category", () => {
-    const result = toCatalogPersonalDataRejectionProblem(
-      upstream({
-        ...body,
-        errors: [
-          item,
-          {
-            ...item,
-            fieldId: "synthetic",
-            detectedCategories: ["UNKNOWN_CATEGORY"],
-          },
-        ],
-      }),
-      fields
-    );
-    expect(result).toEqual({
-      type: "about:blank",
-      status: 400,
-      title: "Personal data rejected",
-      detail: "The description contains personal data",
-      correlationId: "catalog-correlation",
+  it("defensively leaves the entire otherwise valid group unenriched for an unknown category", () => {
+    const data = {
+      ...body,
       errors: [
-        { code: "001-0079", detail: "The description contains personal data" },
+        item,
+        {
+          ...item,
+          fieldId: "synthetic",
+          detectedCategories: ["UNKNOWN_CATEGORY"],
+        },
       ],
+    };
+    expect(project(upstream(data))).toEqual({
+      error: {
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: { ...base, errors: [base.errors[0], base.errors[0]] },
+        },
+      },
     });
   });
 
@@ -113,26 +114,39 @@ describe("Catalog personal data rejection public projection", () => {
     ["unmapped field", { ...item, fieldId: "PRIVATE_FIELD" }],
     ["mixed code", { ...item, code: "001-0001" }],
     ["mixed legacy", { code: item.code, detail: item.detail }],
-  ])("rejects the entire group before fallback: %s", (_case, sibling) => {
-    const data = {
-      ...body,
-      errors: [{ ...item, detectedCategories: ["UNKNOWN_CATEGORY"] }, sibling],
-    };
-    const original = structuredClone(data);
-    expect(() =>
-      toCatalogPersonalDataRejectionProblem(upstream(data), fields)
-    ).toThrowError("Invalid Catalog personal data rejection");
-    expect(data).toEqual(original);
-  });
+  ])(
+    "projects the entire base group without metadata enrichment: %s",
+    (_case, sibling) => {
+      const data = {
+        ...body,
+        unsafe: "PRIVATE_EXTRA",
+        errors: [item, sibling],
+      };
+      const original = structuredClone(data);
+      expect(project(upstream(data))).toEqual({
+        error: {
+          isAxiosError: true,
+          response: {
+            status: 400,
+            data: {
+              ...base,
+              errors: [
+                base.errors[0],
+                { code: sibling.code, detail: sibling.detail },
+              ],
+            },
+          },
+        },
+      });
+      expect(data).toEqual(original);
+    }
+  );
 
-  it("rejects multiple legacy items", () => {
-    const legacy = { code: item.code, detail: item.detail };
-    expect(() =>
-      toCatalogPersonalDataRejectionProblem(
-        upstream({ ...body, errors: [legacy, legacy] }),
-        fields
-      )
-    ).toThrowError("Invalid Catalog personal data rejection");
+  it("projects multiple legacy items for ordinary mapping", () => {
+    const data = { ...base, errors: [base.errors[0], base.errors[0]] };
+    expect(project(upstream(data))).toEqual({
+      error: { isAxiosError: true, response: { status: 400, data } },
+    });
   });
 
   it.each([
@@ -140,13 +154,64 @@ describe("Catalog personal data rejection public projection", () => {
     null,
     new Error("ordinary"),
     upstream(
-      { ...body, errors: [{ code: "001-0001", detail: "ordinary" }] },
+      { ...base, errors: [{ code: "001-0001", detail: "ordinary" }] },
       409
     ),
   ])("leaves unrelated errors to the ordinary builder (%#)", (error) => {
+    expect(project(error)).toBeUndefined();
+  });
+
+  it.each(["fieldId", "detectedCategories"])(
+    "does not let a throwing metadata getter invalidate the base: %s",
+    (property) => {
+      const rejection = { ...item };
+      Object.defineProperty(rejection, property, {
+        get: () => {
+          throw new Error("PRIVATE_GETTER");
+        },
+      });
+      expect(project(upstream({ ...body, errors: [rejection] }))).toEqual({
+        error: { isAxiosError: true, response: { status: 400, data: base } },
+      });
+    }
+  );
+
+  it("never forwards an unreadable base getter", () => {
+    const data = { ...body };
+    Object.defineProperty(data, "title", {
+      get: () => {
+        throw new Error("PRIVATE_GETTER");
+      },
+    });
+    expect(() => project(upstream(data))).toThrowError(
+      "Invalid Catalog personal data rejection"
+    );
+  });
+
+  it.each([
+    [400, 409],
+    [409, 400],
+  ])(
+    "preserves transport %s and body %s separately for ordinary status policy",
+    (httpStatus, status) => {
+      expect(project(upstream({ ...body, status }, httpStatus))).toEqual({
+        error: {
+          isAxiosError: true,
+          response: { status: httpStatus, data: { ...base, status } },
+        },
+      });
+    }
+  );
+
+  it("leaves invalid base validation to the ordinary builder on an allowlisted object", () => {
     expect(
-      toCatalogPersonalDataRejectionProblem(error, fields)
-    ).toBeUndefined();
+      project(upstream({ ...body, title: 123, unsafe: "PRIVATE_EXTRA" }))
+    ).toEqual({
+      error: {
+        isAxiosError: true,
+        response: { status: 400, data: { ...base, title: 123 } },
+      },
+    });
   });
 
   it("groups repeated fields and canonicalizes categories with a synthetic multi-field mapping", () => {
@@ -170,17 +235,20 @@ describe("Catalog personal data rejection public projection", () => {
       ],
     };
     const original = structuredClone(data);
-    expect(
-      toCatalogPersonalDataRejectionProblem(upstream(data), fields)
-    ).toEqual({
-      type: "about:blank",
-      status: 400,
-      title: "Personal data rejected",
-      detail: "The description contains personal data",
-      correlationId: "catalog-correlation",
+    expect(project(upstream(data))).toEqual({
+      error: {
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: {
+            ...base,
+            errors: [base.errors[0], base.errors[0], base.errors[0]],
+          },
+        },
+      },
       errors: [
         {
-          code: "001-0079",
+          code: item.code,
           fieldId: "description",
           detectedCategories: [
             "EMAIL_ADDRESS",
@@ -191,7 +259,7 @@ describe("Catalog personal data rejection public projection", () => {
             'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE, IT_PHONE_NUMBER. Remove this information and retry.',
         },
         {
-          code: "001-0079",
+          code: item.code,
           fieldId: "publicSynthetic",
           detectedCategories: ["IT_IBAN_CODE"],
           detail:

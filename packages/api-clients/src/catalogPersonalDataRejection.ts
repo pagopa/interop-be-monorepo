@@ -4,22 +4,18 @@ import { z } from "zod";
 
 import * as catalogApi from "./catalogApi.js";
 
-const rejectionCode = "001-0079";
-const genericDetail = "The description contains personal data";
 const invalidRejection = (): Error =>
   new Error("Invalid Catalog personal data rejection");
 
-// The generic wire schema permits optional metadata independently. The specialized
-// consumer validates the complete rejection before projecting any public output.
+// Generic wire metadata remains permissive; these constraints select enrichment,
+// never the base Problem's status or technical-error mapping.
 const rejectionItem = catalogApi.ProblemError.strip().extend({
-  code: z.literal(rejectionCode),
-  detail: z.string(),
-  detectedCategories: z.array(z.string().min(1)).nonempty().optional(),
+  detectedCategories: PiiCategory.array().nonempty(),
+  fieldId: z.string(),
 });
 const rejectionProblem = catalogApi.Problem.strip().extend({
   type: z.literal("about:blank"),
   status: z.literal(400),
-  title: z.string(),
   detail: z.string(),
   errors: z.array(rejectionItem).nonempty(),
 });
@@ -27,15 +23,25 @@ const rejectionProblem = catalogApi.Problem.strip().extend({
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
+type CatalogPersonalDataRejection = {
+  error: {
+    isAxiosError: true;
+    response: { status: number | undefined; data: Record<string, unknown> };
+  };
+  errors?: catalogApi.ProblemError[];
+};
+
 /**
- * Returns undefined only for unrelated errors. Malformed/unreadable candidates
- * throw a fixed diagnostic; callers must use their local sanitized 500 builder.
- * Field mapping belongs to the calling endpoint, never to the upstream payload.
+ * Project candidate base properties for the caller's unchanged ordinary builder.
+ * Optional PII metadata only selects trusted enriched errors. Unreadable base
+ * access throws a fixed diagnostic; no raw upstream error is forwarded.
+ * The caller owns public field mapping and derives the full Catalog error code.
  */
 export function toCatalogPersonalDataRejectionProblem(
   error: unknown,
-  publicFields: ReadonlyMap<string, string>
-): catalogApi.Problem | undefined {
+  publicFields: ReadonlyMap<string, string>,
+  rejectionCode: string
+): CatalogPersonalDataRejection | undefined {
   try {
     if (!isAxiosError<unknown>(error)) {
       return undefined;
@@ -52,71 +58,67 @@ export function toCatalogPersonalDataRejectionProblem(
     ) {
       return undefined;
     }
-    const parsed = rejectionProblem.safeParse(data);
-    if (response?.status !== 400 || !parsed.success) {
-      throw invalidRejection();
-    }
-    const body = parsed.data;
-    // Validate every pair and mapping before category fallback can degrade the
-    // whole Problem. Unknown categories must not conceal a malformed sibling.
-    const mappedItems = body.errors.map((item) => {
-      if (item.fieldId === undefined && item.detectedCategories === undefined) {
-        return undefined;
-      }
-      if (item.fieldId === undefined || item.detectedCategories === undefined) {
-        throw invalidRejection();
-      }
-      const fieldId = publicFields.get(item.fieldId);
-      if (!fieldId) {
-        throw invalidRejection();
-      }
-      return { fieldId, categories: item.detectedCategories };
-    });
-    const enrichedItems = mappedItems.filter(
-      (item): item is NonNullable<typeof item> => item !== undefined
-    );
-    if (
-      enrichedItems.length !== mappedItems.length &&
-      !(mappedItems.length === 1 && enrichedItems.length === 0)
-    ) {
-      throw invalidRejection();
-    }
-    const categories = PiiCategory.array()
-      .nonempty()
-      .array()
-      .safeParse(enrichedItems.map((item) => item.categories));
-    const grouped = new Map<string, Set<PiiCategory>>();
-    if (categories.success) {
-      enrichedItems.forEach((item, index) => {
-        const values = grouped.get(item.fieldId) ?? new Set<PiiCategory>();
-        categories.data[index].forEach((category) => values.add(category));
-        grouped.set(item.fieldId, values);
-      });
-    }
-    const errors = Array.from(grouped, ([fieldId, values]) => {
-      const detectedCategories = PiiCategory.options.filter((category) =>
-        values.has(category)
-      );
-      return {
-        code: rejectionCode,
-        detail: `The field "${fieldId}" contains personal data: ${detectedCategories.join(", ")}. Remove this information and retry.`,
-        fieldId,
-        detectedCategories,
-      };
-    });
-    return {
-      type: "about:blank",
-      status: 400,
-      title: "Personal data rejected",
-      detail: genericDetail,
-      correlationId: body.correlationId,
-      errors:
-        errors.length > 0
-          ? errors
-          : [{ code: rejectionCode, detail: genericDetail }],
+    // Like the BFF converter, project before reading optional metadata. The
+    // ordinary builder validates this base and owns body-vs-HTTP status policy.
+    const projected: CatalogPersonalDataRejection = {
+      error: {
+        isAxiosError: true,
+        response: {
+          status: response?.status,
+          data: {
+            type: data.type,
+            status: data.status,
+            title: data.title,
+            detail: data.detail,
+            correlationId: data.correlationId,
+            errors: data.errors.map((item: unknown) =>
+              isRecord(item) ? { code: item.code, detail: item.detail } : item
+            ),
+          },
+        },
+      },
     };
+    try {
+      const parsed = rejectionProblem.safeParse(data);
+      if (
+        response?.status !== 400 ||
+        !parsed.success ||
+        parsed.data.errors.some((item) => item.code !== rejectionCode)
+      ) {
+        return projected;
+      }
+      const mappedItems = parsed.data.errors.map((item) => {
+        const fieldId = publicFields.get(item.fieldId);
+        if (!fieldId) {
+          throw invalidRejection();
+        }
+        return { fieldId, categories: item.detectedCategories };
+      });
+      const grouped = new Map<string, Set<PiiCategory>>();
+      mappedItems.forEach(({ fieldId, categories }) => {
+        const values = grouped.get(fieldId) ?? new Set<PiiCategory>();
+        categories.forEach((category) => values.add(category));
+        grouped.set(fieldId, values);
+      });
+      return {
+        ...projected,
+        errors: Array.from(grouped, ([fieldId, values]) => {
+          const detectedCategories = PiiCategory.options.filter((category) =>
+            values.has(category)
+          );
+          return {
+            code: rejectionCode,
+            detail: `The field "${fieldId}" contains personal data: ${detectedCategories.join(", ")}. Remove this information and retry.`,
+            fieldId,
+            detectedCategories,
+          };
+        }),
+      };
+    } catch {
+      // Even a throwing metadata getter cannot change ordinary base mapping.
+      return projected;
+    }
   } catch {
-    // Never propagate an upstream value, parser error or getter exception.
     throw invalidRejection();
   }
 }

@@ -108,11 +108,11 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
   );
 
   it("projects structured PII rejection without mutating the Catalog error", async () => {
-    const detail = "RAW_PII_SENTINEL";
+    const detail = "Technical Catalog detail";
     const problem = {
       type: "about:blank",
       status: 400,
-      title: "RAW_PII_SENTINEL",
+      title: "Technical Catalog title",
       detail,
       correlationId: "catalog-correlation",
       raw: "RAW_PII_SENTINEL",
@@ -149,8 +149,8 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
     expect(res.body).toEqual({
       type: problem.type,
       status: 400,
-      title: "Personal data rejected",
-      detail: "The description contains personal data",
+      title: problem.title,
+      detail: problem.detail,
       correlationId: problem.correlationId,
       errors: [
         {
@@ -180,12 +180,12 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
     }
   });
 
-  it("sanitizes a PII candidate with HTTP400 and body409 before passthrough", async () => {
-    const detail = "RAW_PII_SENTINEL";
+  it("preserves ordinary body409 over HTTP400 without enriching metadata", async () => {
+    const detail = "Technical Catalog detail";
     const problem = {
       type: "about:blank",
       status: 409,
-      title: "RAW_PII_SENTINEL",
+      title: "Technical Catalog title",
       detail,
       errors: [
         {
@@ -208,8 +208,10 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
       .fn()
       .mockRejectedValue(error);
     const res = await makeRequest(generateToken(authRole.M2M_ADMIN_ROLE));
-    expect(res.status).toBe(500);
-    expect(res.body.title).toBe("Unexpected error");
+    expect(res.status).toBe(409);
+    expect(res.body.title).toBe(problem.title);
+    expect(res.body.detail).toBe(problem.detail);
+    expect(res.body.errors).toEqual([{ code: "001-0079", detail }]);
     expect(JSON.stringify(res.body)).not.toContain("RAW_PII_SENTINEL");
     expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
   });
@@ -219,7 +221,7 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
     { name: "HTTP400/body409", body: { status: 409 } },
     {
       name: "mixed codes",
-      extraItem: { code: "001-0001", detail: "RAW_PII_SENTINEL" },
+      extraItem: { code: "001-0001", detail: "Technical ordinary error" },
     },
     { name: "partial field", item: { detectedCategories: undefined } },
     { name: "partial categories", item: { fieldId: undefined } },
@@ -243,8 +245,8 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
     { name: "invalid title type", body: { title: 123 } },
     { name: "invalid detail type", item: { detail: 123 } },
   ])(
-    "sanitizes malformed PII candidate: $name",
-    async ({ httpStatus, body, item, extraItem }) => {
+    "uses ordinary base mapping for malformed PII candidate: $name",
+    async ({ name, httpStatus, body, item, extraItem }) => {
       const detail = "The description contains personal data";
       const problem = {
         type: "about:blank",
@@ -282,7 +284,25 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
           config,
         }
       );
-      await expectSanitizedFailure(error);
+      if (
+        [
+          "invalid envelope",
+          "invalid correlation",
+          "invalid title type",
+          "invalid detail type",
+        ].includes(name)
+      ) {
+        await expectSanitizedFailure(error);
+      } else {
+        await expectOrdinaryFailure(error, problem.status, {
+          type: problem.type,
+          status: problem.status,
+          title: problem.title,
+          detail: problem.detail,
+          correlationId: problem.correlationId,
+          errors: problem.errors.map(({ code, detail }) => ({ code, detail })),
+        });
+      }
       expect(problem).toEqual(original);
     }
   );
@@ -338,8 +358,51 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
         throw new Error("RAW_PII_SENTINEL");
       },
     });
-    await expectSanitizedFailure(error);
+    if (property === "fieldId" || property === "detectedCategories") {
+      await expectOrdinaryFailure(error, 400, {
+        type: problem.type,
+        status: problem.status,
+        title: problem.title,
+        detail,
+        errors: [{ code: item.code, detail: item.detail }],
+      });
+    } else {
+      await expectSanitizedFailure(error);
+      expect(
+        JSON.stringify([...logCapture.mock.calls, ...errorCapture.mock.calls])
+      ).toContain("Invalid Catalog personal data rejection");
+    }
   });
+
+  async function expectOrdinaryFailure(
+    error: AxiosError,
+    status: number,
+    expected: unknown
+  ): Promise<void> {
+    logCapture.mockClear();
+    errorCapture.mockClear();
+    mockEserviceService.updatePublishedEServiceDescription = vi
+      .fn()
+      .mockRejectedValue(error);
+    const res = await makeRequest(generateToken(authRole.M2M_ADMIN_ROLE));
+    expect(res.status).toBe(status);
+    expect(res.body).toEqual(expected);
+    expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
+    const logs = JSON.stringify([
+      ...logCapture.mock.calls,
+      ...errorCapture.mock.calls,
+    ]);
+    expect(logs).toContain("The description contains personal data");
+    for (const sentinel of [
+      "RAW_PII_SENTINEL",
+      "EMAIL_ADDRESS",
+      "fieldId",
+      "detectedCategories",
+    ]) {
+      expect(JSON.stringify(res.body)).not.toContain(sentinel);
+      expect(logs).not.toContain(sentinel);
+    }
+  }
 
   async function expectSanitizedFailure(error: AxiosError): Promise<void> {
     logCapture.mockClear();
@@ -361,7 +424,7 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
         ...logCapture.mock.calls,
         ...errorCapture.mock.calls,
       ]);
-      expect(logs).toContain("Invalid Catalog personal data rejection");
+      expect(logs).toContain("Unexpected error");
       for (const sentinel of [
         "RAW_PII_SENTINEL",
         "EMAIL_ADDRESS",
@@ -468,14 +531,14 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
       malformed: true,
       legacy: false,
       httpStatus: 400,
-      expectedStatus: 500,
+      expectedStatus: 400,
     },
     {
       name: "inconsistent HTTP status",
       malformed: false,
       legacy: false,
       httpStatus: 409,
-      expectedStatus: 500,
+      expectedStatus: 400,
     },
   ])(
     "real Catalog HTTP privacy and no-polling: $name",
@@ -491,14 +554,14 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
       const problem = {
         type: "about:blank",
         status: 400,
-        title: "RAW_PII_SENTINEL",
-        detail: "RAW_PII_SENTINEL",
+        title: "Personal data rejected",
+        detail: "The description contains personal data",
         correlationId: "catalog-correlation",
         arbitraryExtra: "RAW_PII_SENTINEL",
         errors: [
           {
             code: "001-0079",
-            detail: "RAW_PII_SENTINEL",
+            detail: "The description contains personal data",
             ...metadata,
             snippet: "RAW_PII_SENTINEL",
             offset: 7,
@@ -524,22 +587,23 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
             title: "Personal data rejected",
             detail: "The description contains personal data",
             correlationId: "catalog-correlation",
-            errors: legacy
-              ? [
-                  {
-                    code: "001-0079",
-                    detail: "The description contains personal data",
-                  },
-                ]
-              : [
-                  {
-                    code: "001-0079",
-                    fieldId: "description",
-                    detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
-                    detail:
-                      'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.',
-                  },
-                ],
+            errors:
+              legacy || malformed || httpStatus !== 400
+                ? [
+                    {
+                      code: "001-0079",
+                      detail: "The description contains personal data",
+                    },
+                  ]
+                : [
+                    {
+                      code: "001-0079",
+                      fieldId: "description",
+                      detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
+                      detail:
+                        'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.',
+                    },
+                  ],
           });
         } else {
           expect(res.body).toMatchObject({
@@ -556,9 +620,7 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
         expect(logs).toContain("[Error] POST http://127.0.0.1:");
         expect(logs).toContain(`${httpStatus}:`);
         expect(logs).toContain("Updating description for published E-Service");
-        if (expectedStatus === 500) {
-          expect(logs).toContain("Invalid Catalog personal data rejection");
-        }
+        expect(logs).toContain("The description contains personal data");
         for (const sentinel of [
           "RAW_PII_SENTINEL",
           "RAW_INPUT_SENTINEL",

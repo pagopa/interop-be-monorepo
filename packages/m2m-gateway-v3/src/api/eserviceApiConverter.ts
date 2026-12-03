@@ -3,25 +3,36 @@ import {
   m2mGatewayApiV3,
   toCatalogPersonalDataRejectionProblem,
 } from "pagopa-interop-api-clients";
-import { emptyErrorMapper } from "pagopa-interop-models";
+import { catalogErrorCodes } from "pagopa-interop-commons";
+import {
+  emptyErrorMapper,
+  serviceErrorCode,
+  serviceName,
+} from "pagopa-interop-models";
 
 import { makeApiProblem } from "../model/errors.js";
 import { toM2MGatewayApiRiskAnalysisForm } from "./riskAnalysisFormApiConverter.js";
 
 const descriptionPublicFields = new Map([["description", "description"]]);
+const personalDataRejectedCode = `${serviceErrorCode[serviceName.CATALOG_PROCESS]}-${catalogErrorCodes.personalDataRejected}`;
 
 export function toM2MPersonalDataRejectionProblem(
   error: unknown,
   ctx: Parameters<typeof makeApiProblem>[2]
 ): m2mGatewayApiV3.Problem | undefined {
   try {
-    const problem = toCatalogPersonalDataRejectionProblem(
+    const rejection = toCatalogPersonalDataRejectionProblem(
       error,
-      descriptionPublicFields
+      descriptionPublicFields,
+      personalDataRejectedCode
     );
-    return problem === undefined
-      ? undefined
-      : m2mGatewayApiV3.Problem.parse(problem);
+    if (rejection === undefined) {
+      return undefined;
+    }
+    const problem = makeApiProblem(rejection.error, emptyErrorMapper, ctx);
+    return m2mGatewayApiV3.Problem.parse(
+      rejection.errors ? { ...problem, errors: rejection.errors } : problem
+    );
   } catch {
     return m2mGatewayApiV3.Problem.parse(
       makeApiProblem(
