@@ -23,7 +23,7 @@ describe("PATCH /producerKeychains/:keychainId router test", () => {
     description: "Original producer keychain description",
   };
   const response = toM2MGatewayApiProducerKeychain(producerKeychain);
-  const seed: m2mGatewayApiV3.ProducerKeychainUpdateSeed = {
+  const seed: m2mGatewayApiV3.PatchUpdateProducerKeychainSeed = {
     name: "Updated producer keychain name",
     description: "Updated producer keychain description",
   };
