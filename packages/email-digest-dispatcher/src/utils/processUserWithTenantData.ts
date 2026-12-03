@@ -49,15 +49,12 @@ export const processUserWithTenantData = async (
       correlationId
     );
 
-    await trackingService.recordDigestSent(user.userId, user.tenantId);
-
     await emailProducerService.sendDigestEmail(payload, log);
+    await trackingService.recordDigestSent(user.userId, user.tenantId);
 
     log.info(`Successfully processed digest for user ${user.userId}`);
     return "processed";
   } catch (userError) {
-    // Per-user error: log and continue to next user
-    // No DB write happened = user will be retried next run unless it's a kafka error but in that case no email will be sent
     log.error(
       `Error processing digest for user ${user.userId} of tenant ${user.tenantId}: ${userError}`
     );
