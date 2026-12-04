@@ -317,10 +317,11 @@ describe("enrichAgreement", () => {
       });
     });
 
-    it("should return the parent and root tenants when available", () => {
+    it("should preserve selfcareId while returning parent and root tenants", () => {
       const organizationId = generateId<TenantId>();
       const parentTenantId = generateId<TenantId>();
       const rootTenantId = generateId<TenantId>();
+      const selfcareId = generateId();
       const organization: agreementApi.CompactOrganization = {
         id: organizationId,
         name: "Tenant UO",
@@ -333,6 +334,7 @@ describe("enrichAgreement", () => {
           },
           { id: rootTenantId, name: "Tenant root" },
         ],
+        selfcareId,
       };
 
       expect(toBffCompactOrganization(organization)).toEqual({
@@ -348,6 +350,7 @@ describe("enrichAgreement", () => {
           { id: rootTenantId, name: "Tenant root" },
         ],
         hasUnreadNotifications: false,
+        selfcareId,
       });
     });
   });

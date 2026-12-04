@@ -230,5 +230,6 @@ export const CompactOrganization = z.object({
   parentTenants: z
     .union([z.tuple([ParentTenant]), z.tuple([ParentTenant, ParentTenant])])
     .optional(),
+  selfcareId: z.string().optional(),
 });
 export type CompactOrganization = z.infer<typeof CompactOrganization>;
