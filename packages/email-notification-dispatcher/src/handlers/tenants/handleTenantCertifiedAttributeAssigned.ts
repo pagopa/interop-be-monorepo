@@ -4,7 +4,6 @@ import {
   missingKafkaMessageDataError,
   NotificationType,
   fromTenantV2,
-  tenantUnitType,
   attributeKind,
   PUBLIC_ADMINISTRATIONS_IDENTIFIER,
 } from "pagopa-interop-models";
@@ -59,18 +58,9 @@ export async function handleTenantCertifiedAttributeAssigned(
     return [];
   }
 
-  const isSubUnit =
-    tenant.subUnitType === tenantUnitType.AOO ||
-    tenant.subUnitType === tenantUnitType.UO;
-
   const isIPACertifiedAttribute =
     attribute.kind === attributeKind.certified &&
     attribute.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER;
-
-  const isIPAAttributePropagatedFromParentTenant =
-    isSubUnit &&
-    isIPACertifiedAttribute &&
-    attribute.subunitPropagationEnabled === true;
 
   const targets = await getRecipientsForTenants({
     tenants: [tenant],
@@ -103,7 +93,7 @@ export async function handleTenantCertifiedAttributeAssigned(
         ...(t.type === "Tenant" ? { recipientName: tenant.name } : {}),
         certifierName,
         attributeName: attribute.name,
-        isIPAAttributePropagatedFromParentTenant,
+        isIPACertifiedAttribute,
         selfcareId: t.selfcareId,
         bffUrl: config.bffUrl,
       }),
