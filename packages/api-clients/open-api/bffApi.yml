@@ -3937,7 +3937,9 @@ paths:
       tags:
         - eservices
       summary: Update an e-service description
-      description: Update an e-service description
+      description: >-
+        Update an e-service description. Descriptions containing personal data are
+        rejected with a 400 Bad Request response.
       operationId: updateEServiceDescription
       parameters:
         - name: eServiceId
@@ -4081,6 +4083,8 @@ paths:
                 type: integer
                 format: int32
               description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":

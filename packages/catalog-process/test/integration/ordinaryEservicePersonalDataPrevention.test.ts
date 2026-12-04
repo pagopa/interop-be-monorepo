@@ -275,7 +275,9 @@ describe.each(["create", "put", "name"] as const)(
           descriptors: eservice.descriptors.map((descriptor) => ({
             ...descriptor,
             id: generateId<DescriptorId>(),
-            interface: getMockDocument(),
+            interface: descriptor.interface
+              ? { ...descriptor.interface, id: generateId() }
+              : undefined,
           })),
           templateId: generateId<EServiceTemplateId>(),
         };
