@@ -2,6 +2,7 @@ import { bffApi, catalogApi } from "pagopa-interop-api-clients";
 import {
   CONTRACT_AUTHORITY_PUBLIC_SERVICES_MANAGERS,
   DescriptorState,
+  DescriptorId,
   AgreementState,
   EService,
   EServiceId,
@@ -12,6 +13,8 @@ import {
   EServiceTemplateId,
   PUBLIC_SERVICES_MANAGERS,
   Technology,
+  AgreementId,
+  TenantKind,
 } from "pagopa-interop-models";
 /*
   NOTE: Temporary file to hold all the models imported from github packages
@@ -20,6 +23,31 @@ import {
 import { z } from "zod";
 
 export type PersonalDataFilter = bffApi.PersonalDataFilter | undefined;
+
+export type ProducerDashboardEServices = catalogApi.ProducerDashboardEServices;
+
+export type ProducerEServiceMonitoringAgreements =
+  catalogApi.ProducerEServiceMonitoringAgreements;
+
+export type EServiceMonitoringAgreementsCounters = {
+  versions: Array<{
+    descriptorId: DescriptorId;
+    version: string;
+    consumersCount: number;
+  }>;
+  consumersByKind: ProducerEServiceMonitoringAgreements["consumersByKind"];
+  medianUpgradeDays: number | undefined;
+  pendingAgreements: number;
+};
+
+export type ArchivingRow = {
+  eserviceId: EServiceId;
+  eserviceName: string;
+  descriptorId: DescriptorId | undefined;
+  version: string | undefined;
+  consumersCount: number;
+  archivableOn: Date;
+};
 
 export type EServiceSortBy = catalogApi.EServiceSortBy;
 
@@ -139,6 +167,22 @@ export type ApiGetEServicesFilters = {
   personalData?: PersonalDataFilter;
 };
 
+export type ProducerEServiceMonitoringArchivingAgreements =
+  catalogApi.ProducerEServiceMonitoringArchivingAgreements;
+
+export type DateNameSortBy = catalogApi.DateNameSortBy;
+
+export const defaultDateNameSortBy: DateNameSortBy = "DATE_DESC";
+
+export type ArchivingAgreementRow = {
+  agreementId: AgreementId;
+  agreementState: AgreementState;
+  consumerId: TenantId;
+  consumerName: string;
+  consumerKind: TenantKind | undefined;
+  submittedAt: Date;
+};
+
 export const Consumer = z.object({
   descriptorVersion: z.string(),
   descriptorState: DescriptorState,
@@ -148,3 +192,26 @@ export const Consumer = z.object({
 });
 
 export type Consumer = z.infer<typeof Consumer>;
+
+export type ConsumerEServicesSortBy = catalogApi.ConsumerEServicesSortBy;
+
+export const defaultConsumerEServicesSortBy: ConsumerEServicesSortBy =
+  "NAME_ASC";
+
+type ProducerDashboardConsumerEServiceRow = {
+  eserviceId: EServiceId;
+  eserviceName: string;
+  descriptorId: DescriptorId;
+  version: string;
+  agreementId: AgreementId;
+  agreementState: AgreementState;
+  activePurposesCount: number;
+  approvedDailyCalls: number;
+};
+
+export type ProducerDashboardConsumerResult = {
+  consumer: { id: TenantId; name: string; kind?: TenantKind } | undefined;
+  eservicesCount: number;
+  totalCount: number;
+  results: ProducerDashboardConsumerEServiceRow[];
+};
