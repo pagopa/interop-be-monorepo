@@ -36,6 +36,17 @@ describe("API POST /consumers/delegations/:delegationId/reject", () => {
     expect(res.status).toBe(204);
   });
 
+  it("Should return 400 if rejectionReason contains only whitespace", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const res = await makeRequest(token, generateId<DelegationId>(), {
+      rejectionReason: "   ",
+    });
+    expect(res.status).toBe(400);
+    expect(
+      clients.delegationProcessClient.consumer.rejectConsumerDelegation
+    ).not.toHaveBeenCalled();
+  });
+
   it.each([
     { delegationId: "invalid" as DelegationId },
     { body: {} },
