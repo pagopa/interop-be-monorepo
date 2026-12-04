@@ -314,11 +314,10 @@ describe("enrichAgreement", () => {
         hasUnreadNotifications: true,
         subUnitType: undefined,
         parentTenants: undefined,
-        selfcareId: undefined,
       });
     });
 
-    it("should return the parent and root tenants and the selfcareId when available", () => {
+    it("should omit selfcareId while returning parent and root tenants", () => {
       const organizationId = generateId<TenantId>();
       const parentTenantId = generateId<TenantId>();
       const rootTenantId = generateId<TenantId>();
@@ -350,7 +349,6 @@ describe("enrichAgreement", () => {
           },
           { id: rootTenantId, name: "Tenant root" },
         ],
-        selfcareId,
         hasUnreadNotifications: false,
       });
     });

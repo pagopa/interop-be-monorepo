@@ -980,7 +980,10 @@ export function purposeTemplateServiceBuilder(
         });
 
       return {
-        results: results.map((t) => toBffCompactOrganization(t)),
+        results: results.map((t) => ({
+          ...toBffCompactOrganization(t),
+          ...(t.selfcareId !== undefined ? { selfcareId: t.selfcareId } : {}),
+        })),
         pagination: {
           offset,
           limit,

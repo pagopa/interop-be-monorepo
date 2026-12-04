@@ -18,15 +18,19 @@ describe("API GET /agreements/filter/producers", () => {
   const mockCompactOrganizations = {
     results: [
       getMockAgreementApiCompactOrganization(),
-      getMockAgreementApiCompactOrganization(),
+      {
+        ...getMockAgreementApiCompactOrganization(),
+        selfcareId: undefined,
+      },
       getMockAgreementApiCompactOrganization({ populateHierarchy: true }),
     ],
     totalCount: 3,
   };
   const mockApiCompactOrganizations = {
-    results: mockCompactOrganizations.results.map((o) =>
-      toBffCompactOrganization(o)
-    ),
+    results: mockCompactOrganizations.results.map((o) => ({
+      ...toBffCompactOrganization(o),
+      ...(o.selfcareId !== undefined ? { selfcareId: o.selfcareId } : {}),
+    })),
     pagination: {
       offset: defaultQuery.offset,
       limit: defaultQuery.limit,

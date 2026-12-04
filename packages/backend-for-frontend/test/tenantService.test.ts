@@ -616,12 +616,18 @@ describe("tenantServiceBuilder.getProducers", () => {
         { id: rootTenantId, name: "Tenant root" },
       ],
     };
+    const producerWithoutSelfcareId: tenantApi.Tenant = {
+      ...getMockedApiTenant(),
+      id: generateId<TenantId>(),
+      name: "Tenant without selfcareId",
+      selfcareId: undefined,
+    };
     const service = tenantServiceBuilder(
       {
         tenant: {
           getProducers: vi.fn().mockResolvedValue({
-            results: [producer],
-            totalCount: 1,
+            results: [producer, producerWithoutSelfcareId],
+            totalCount: 2,
           }),
         },
       } as never,
@@ -655,7 +661,14 @@ describe("tenantServiceBuilder.getProducers", () => {
         ],
         selfcareId: producer.selfcareId,
       },
+      {
+        id: producerWithoutSelfcareId.id,
+        name: producerWithoutSelfcareId.name,
+        subUnitType: undefined,
+        parentTenants: undefined,
+      },
     ]);
+    expect(result.results[1]).not.toHaveProperty("selfcareId");
   });
 });
 
@@ -679,9 +692,15 @@ describe("tenantServiceBuilder.getConsumers", () => {
         { id: rootTenantId, name: "Tenant root" },
       ],
     };
+    const consumerWithoutSelfcareId: tenantApi.Tenant = {
+      ...getMockedApiTenant(),
+      id: generateId<TenantId>(),
+      name: "Tenant without selfcareId",
+      selfcareId: undefined,
+    };
     const getConsumers = vi.fn().mockResolvedValue({
-      results: [consumer],
-      totalCount: 1,
+      results: [consumer, consumerWithoutSelfcareId],
+      totalCount: 2,
     });
     const service = tenantServiceBuilder(
       {
@@ -722,7 +741,14 @@ describe("tenantServiceBuilder.getConsumers", () => {
         ],
         selfcareId: consumer.selfcareId,
       },
+      {
+        id: consumerWithoutSelfcareId.id,
+        name: consumerWithoutSelfcareId.name,
+        subUnitType: undefined,
+        parentTenants: undefined,
+      },
     ]);
+    expect(result.results[1]).not.toHaveProperty("selfcareId");
   });
 });
 

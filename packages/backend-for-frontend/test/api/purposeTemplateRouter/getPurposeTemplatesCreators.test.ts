@@ -15,14 +15,20 @@ describe("API GET /purposeTemplates/filter/creators test", () => {
   const mockProcessCreators: purposeTemplateApi.CompactOrganizations = {
     results: [
       getMockBffApiCompactOrganization(),
-      getMockBffApiCompactOrganization({ populateHierarchy: true }),
+      {
+        ...getMockBffApiCompactOrganization({ populateHierarchy: true }),
+        selfcareId: undefined,
+      },
     ],
     totalCount: 20,
   };
   const mockPurposeTemplateCreators: bffApi.CompactOrganizations = {
-    results: mockProcessCreators.results.map((creator) =>
-      toBffCompactOrganization(creator)
-    ),
+    results: mockProcessCreators.results.map((creator) => ({
+      ...toBffCompactOrganization(creator),
+      ...(creator.selfcareId !== undefined
+        ? { selfcareId: creator.selfcareId }
+        : {}),
+    })),
     pagination: { offset: 0, limit: 10, totalCount: 20 },
   };
   const defaultQuery = { offset: 0, limit: 10, q: "" };
