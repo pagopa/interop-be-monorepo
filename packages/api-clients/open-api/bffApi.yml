@@ -17301,6 +17301,7 @@ components:
           type: boolean
         purposeFreeOfChargeReason:
           type: string
+          maxLength: 250
         purposeDailyCalls:
           type: integer
           format: int32
