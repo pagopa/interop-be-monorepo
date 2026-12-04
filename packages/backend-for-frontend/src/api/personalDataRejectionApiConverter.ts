@@ -62,11 +62,28 @@ const fieldLabels = {
   en: { name: "E-service name", description: "E-service description" },
 };
 
+type RejectedField = "name" | "description";
+
+// Only ordinary writes share field-aware presentation; template routes are excluded.
+const fieldsByEndpoint: Record<string, readonly RejectedField[] | undefined> = {
+  "POST /eservices": ["name", "description"],
+  "PUT /eservices/:eServiceId": ["name", "description"],
+  "PATCH /eservices/:eServiceId": ["name", "description"],
+  "POST /import/eservices": ["name", "description"],
+  "POST /eservices/:eServiceId/name/update": ["name"],
+};
+
 function formatFields(
-  fields: ReadonlyMap<"name" | "description", piiValidatorApi.PiiCategory[]>,
-  locale: "it" | "en"
+  fields: ReadonlyMap<RejectedField, piiValidatorApi.PiiCategory[]>,
+  locale: "it" | "en",
+  acceptedFields: readonly RejectedField[] | undefined
 ): string {
   if (fields.size === 0) {
+    if (acceptedFields?.length === 1) {
+      return locale === "it"
+        ? `dati personali nel campo “${fieldLabels.it[acceptedFields[0]]}”`
+        : `personal data in the “${fieldLabels.en[acceptedFields[0]]}” field`;
+    }
     return locale === "it"
       ? "dati personali nei campi “Nome dell’e-service” e “Descrizione dell’e-service”"
       : "personal data in the “E-service name” and “E-service description” fields";
@@ -115,6 +132,7 @@ export async function toPersonalDataRejectionProblem(
 
   // Status/base Problem mapping stays with the ordinary builder. Metadata only
   // selects presentation copy; invalid metadata must not change that mapping.
+  const acceptedFields = ctx.endpoint ? fieldsByEndpoint[ctx.endpoint] : undefined;
   let problem: UserFacingProblem;
   let categories: piiValidatorApi.PiiCategory[] = [];
   const categoriesByField = new Map<
@@ -161,7 +179,10 @@ export async function toPersonalDataRejectionProblem(
     try {
       const parsed = rejectionProblem.safeParse(data);
       if (response?.status === 400 && parsed.success) {
-        if (ctx.endpoint === "PATCH /eservices/:eServiceId") {
+        if (
+          acceptedFields &&
+          parsed.data.errors.every((item) => acceptedFields.includes(item.fieldId))
+        ) {
           // Validate the entire batch before composing any field-specific copy.
           // Map insertion order and Set order preserve first upstream occurrence.
           for (const item of parsed.data.errors) {
@@ -173,6 +194,7 @@ export async function toPersonalDataRejectionProblem(
             ]);
           }
         } else if (
+          ctx.endpoint === "POST /eservices/:eServiceId/description/update" &&
           parsed.data.errors.length === 1 &&
           parsed.data.errors[0].fieldId === "description"
         ) {
@@ -207,10 +229,10 @@ export async function toPersonalDataRejectionProblem(
               formatCategories(value, categoryLabels.en, "or", "personal data")
             )
             .replace("{personalDataFieldsIt}", () =>
-              formatFields(categoriesByField, "it")
+              formatFields(categoriesByField, "it", acceptedFields)
             )
             .replace("{personalDataFieldsEn}", () =>
-              formatFields(categoriesByField, "en")
+              formatFields(categoriesByField, "en", acceptedFields)
             ),
         () => undefined
       )
