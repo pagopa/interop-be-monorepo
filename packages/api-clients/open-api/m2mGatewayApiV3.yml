@@ -12310,6 +12310,7 @@ components:
           type: string
           enum:
             - ATTRIBUTE_ADDED
+            - ATTRIBUTE_SUBUNIT_PROPAGATION_UPDATED
         eventTimestamp:
           type: string
           format: date-time
@@ -12431,6 +12432,7 @@ components:
             - TENANT_VERIFIED_ATTRIBUTE_EXTENSION_UPDATED
             - TENANT_VERIFIED_ATTRIBUTE_REVOKED
             - TENANT_REMOTE_ID_ASSIGNED
+            - TENANT_PARENT_UPDATED
         eventTimestamp:
           type: string
           format: date-time
@@ -13006,6 +13008,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - id
         - name
@@ -15672,6 +15677,13 @@ components:
           format: date-time
         subUnitType:
           $ref: "#/components/schemas/TenantSubUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         selfcareInstitutionType:
           type: string
       required:
@@ -15713,6 +15725,23 @@ components:
       enum:
         - AOO
         - UO
+    TenantUnitType:
+      $ref: "#/components/schemas/TenantSubUnitType"
+    ParentTenant:
+      type: object
+      additionalProperties: false
+      description: Parent tenant in the organizational hierarchy.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+      required:
+        - id
+        - name
     TenantVerifiedAttribute:
       type: object
       additionalProperties: false

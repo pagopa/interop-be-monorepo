@@ -298,6 +298,9 @@ describe("handleTenantCertifiedDiscreteAttributeAssigned", async () => {
           })
           .exhaustive();
         expect(message.email.body).toContain(certifiedAttribute.name);
+        expect(message.email.body.replace(/\s+/g, " ")).toContain(
+          `L'ente certificatore ${certifiedAttribute.origin} ha conferito al tuo ente l'attributo certificato "${certifiedAttribute.name}". Puoi ora utilizzarlo nelle richieste di fruizione.`
+        );
       });
     }
   );

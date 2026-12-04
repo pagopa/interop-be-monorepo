@@ -16828,6 +16828,15 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         kind:
           $ref: "#/components/schemas/TenantKind"
         contactMail:
@@ -16847,6 +16856,15 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         hasUnreadNotifications:
           type: boolean
           description: Indicates if there are unread notifications for this organization
@@ -18496,6 +18514,9 @@ components:
         creationTime:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - id
         - description
@@ -18555,6 +18576,15 @@ components:
           format: uuid
         tenantName:
           type: string
+        tenantSubUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         attributeId:
           type: string
           format: uuid
@@ -18801,6 +18831,15 @@ components:
           type: string
         logoUrl:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
       required:
         - id
         - name
@@ -18837,6 +18876,13 @@ components:
           format: date-time
         subUnitType:
           $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         selfcareInstitutionType:
           type: string
         remoteIds:
@@ -18855,6 +18901,21 @@ components:
       enum:
         - AOO
         - UO
+    ParentTenant:
+      type: object
+      additionalProperties: false
+      description: Parent tenant in the organizational hierarchy.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+      required:
+        - id
+        - name
     TenantAttributes:
       type: object
       additionalProperties: false
@@ -18982,6 +19043,9 @@ components:
         revocationTimestamp:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - kind
         - id
@@ -19013,6 +19077,9 @@ components:
           format: int32
           minimum: 1
           maximum: 1000000000
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - kind
         - id
@@ -19307,6 +19374,15 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
       required:
         - id
         - name
@@ -19339,6 +19415,15 @@ components:
           format: uuid
         producerName:
           type: string
+        producerSubUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        producerParentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         descriptors:
           type: array
           items:
@@ -19850,6 +19935,14 @@ components:
           format: uuid
         producerName:
           type: string
+        producerSubUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        producerParentTenants:
+          type: array
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         latestDescriptor:
           $ref: "#/components/schemas/CompactDescriptor"
         descriptors:

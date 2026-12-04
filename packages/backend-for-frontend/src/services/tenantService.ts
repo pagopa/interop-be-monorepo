@@ -23,6 +23,7 @@ import {
   tenantAttributeKind,
   toBffApiTenant,
   toBffApiCompactTenant,
+  toBffApiParentTenants,
   toBffApiRequesterCertifiedAttributes,
   toBffApiCertifiedTenantAttributes,
   toBffApiCertifiedDiscreteTenantAttribute,
@@ -185,7 +186,12 @@ export function tenantServiceBuilder(
         });
 
       return {
-        results: results.map((t) => ({ id: t.id, name: t.name })),
+        results: results.map((t) => ({
+          id: t.id,
+          name: t.name,
+          subUnitType: t.subUnitType,
+          parentTenants: toBffApiParentTenants(t.parentTenants),
+        })),
         pagination: {
           offset,
           limit,
@@ -213,7 +219,12 @@ export function tenantServiceBuilder(
         });
 
       return {
-        results: results.map((t) => ({ id: t.id, name: t.name })),
+        results: results.map((t) => ({
+          id: t.id,
+          name: t.name,
+          subUnitType: t.subUnitType,
+          parentTenants: toBffApiParentTenants(t.parentTenants),
+        })),
         pagination: {
           offset,
           limit,
@@ -618,6 +629,7 @@ function getCertifiedTenantAttribute(
     description: registryAttribute.description,
     assignmentTimestamp: attribute.certified.assignmentTimestamp,
     revocationTimestamp: attribute.certified.revocationTimestamp,
+    subunitPropagationEnabled: registryAttribute.subunitPropagationEnabled,
   };
 }
 

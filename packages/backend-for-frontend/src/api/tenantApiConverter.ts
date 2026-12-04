@@ -104,6 +104,10 @@ export const toBffApiRequesterCertifiedAttributes = (
   attributeName: input.attributeName,
   kind: input.kind,
   discreteValue: input.discreteValue,
+  ...(input.subUnitType ? { tenantSubUnitType: input.subUnitType } : {}),
+  ...(input.parentTenants
+    ? { parentTenants: toBffApiParentTenants(input.parentTenants) }
+    : {}),
 });
 
 export type RegistryAttributesMap = Map<
@@ -125,6 +129,7 @@ const toBffApiCertifiedTenantAttribute = (
         description: registryAttribute.description,
         assignmentTimestamp: tenantAttribute.assignmentTimestamp,
         revocationTimestamp: tenantAttribute.revocationTimestamp,
+        subunitPropagationEnabled: registryAttribute.subunitPropagationEnabled,
       }
     : undefined;
 };
@@ -144,6 +149,7 @@ export const toBffApiCertifiedDiscreteTenantAttribute = (
         assignmentTimestamp: tenantAttribute.assignmentTimestamp,
         revocationTimestamp: tenantAttribute.revocationTimestamp,
         discreteValue: tenantAttribute.discreteValue,
+        subunitPropagationEnabled: registryAttribute.subunitPropagationEnabled,
       }
     : undefined;
 };
@@ -254,6 +260,7 @@ export function toBffApiTenant(
     features: tenant.features,
     onboardedAt: tenant.onboardedAt,
     subUnitType: tenant.subUnitType,
+    parentTenants: toBffApiParentTenants(tenant.parentTenants),
     remoteIds: tenant.remoteIds,
     selfcareInstitutionType: tenant.selfcareInstitutionType,
     contactMail: getLatestTenantContactEmail(tenant),
@@ -274,6 +281,16 @@ export function toBffApiTenant(
   };
 }
 
+export function toBffApiParentTenants(
+  parentTenants: tenantApi.ParentTenant[] | undefined
+): bffApi.ParentTenant[] | undefined {
+  return parentTenants?.map(({ id, name, subUnitType }) => ({
+    id,
+    name,
+    subUnitType,
+  }));
+}
+
 export async function toBffApiCompactTenant(
   tenant: tenantApi.Tenant,
   getLogoUrl: (
@@ -283,6 +300,8 @@ export async function toBffApiCompactTenant(
   return {
     id: tenant.id,
     name: tenant.name,
+    subUnitType: tenant.subUnitType,
+    parentTenants: toBffApiParentTenants(tenant.parentTenants),
     selfcareId: tenant.selfcareId,
     logoUrl: await getLogoUrl(tenant.selfcareId),
   };
