@@ -22,7 +22,10 @@ import { toM2MGatewayApiPurpose } from "../api/purposeApiConverter.js";
 import { PagoPAInteropBeClients } from "../clients/clientsProvider.js";
 import { WithMaybeMetadata } from "../clients/zodiosWithMetadataPatch.js";
 import { config } from "../config/config.js";
-import { agreementContractNotFound } from "../model/errors.js";
+import {
+  agreementContractNotFound,
+  agreementContractNotReady,
+} from "../model/errors.js";
 import { M2MGatewayAppContext } from "../utils/context.js";
 import { DownloadedDocument, downloadDocument } from "../utils/fileDownload.js";
 import {
@@ -514,14 +517,21 @@ export function agreementServiceBuilder(
         agreementId
       );
 
-      if (!agreement.contract) {
+      if (!agreement.signedContract) {
+        if (
+          agreement.state === agreementApi.AgreementState.Values.ACTIVE ||
+          agreement.state === agreementApi.AgreementState.Values.SUSPENDED ||
+          agreement.state === agreementApi.AgreementState.Values.ARCHIVED
+        ) {
+          throw agreementContractNotReady(agreementId);
+        }
         throw agreementContractNotFound(agreementId);
       }
 
       return downloadDocument(
-        agreement.contract,
+        agreement.signedContract,
         fileManager,
-        config.agreementConsumerDocumentsContainer,
+        config.agreementConsumerSignedDocumentsContainer,
         logger
       );
     },
