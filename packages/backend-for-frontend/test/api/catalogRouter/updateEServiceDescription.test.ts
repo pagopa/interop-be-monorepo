@@ -69,7 +69,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
     expect(res.body).toEqual({
       ...problem,
       userMessage:
-        "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
+        "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.",
     });
   });
 
@@ -120,7 +120,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
       correlationId: "catalog-correlation",
       errors: [{ code: "001-0079", detail }],
       userMessage:
-        "You can't enter an email address in the “E-service description” field. Remove this information and try again.",
+        "You can't enter an email address in the “E-service description” field. Edit the text and try again.",
     });
     expect(JSON.stringify(body)).toBe(before);
   });
@@ -137,7 +137,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
     [
       "en",
       ["IT_CIE", "EMAIL_ADDRESS", "IT_FISCAL_CODE", "IT_CIE"],
-      "an electronic identity card number, an email address or a tax code",
+      "an electronic identity card number, an email address and a tax code",
     ],
     ["en", ["FUTURE_CATEGORY"], "personal data"],
     ["it", ["EMAIL_ADDRESS", "FUTURE_CATEGORY"], "dati personali"],
@@ -147,7 +147,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
     "localizes %s categories %j",
     async (locale, categories, labels) => {
       const detail =
-        "Non puoi inserire {personalDataCategoriesIt} nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.";
+        "Non puoi inserire {personalDataCategoriesIt} nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.";
       const body = {
         type: "about:blank",
         status: 400,
@@ -199,8 +199,8 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
         errors: [{ code: "001-0079", detail }],
         userMessage:
           locale === "en"
-            ? `You can't enter ${labels} in the “E-service description” field. Remove this information and try again.`
-            : `Non puoi inserire ${labels} nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.`,
+            ? `You can't enter ${labels} in the “E-service description” field. Edit the text and try again.`
+            : `Non puoi inserire ${labels} nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.`,
       });
       expect(JSON.stringify(body)).toBe(before);
     }
@@ -260,7 +260,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
         .send(mockEServiceDescriptionUpdateSeed);
       expect(res.status).toBe(400);
       expect(res.body.userMessage).toBe(
-        "Non puoi inserire un indirizzo email o un codice fiscale nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova."
+        "Non puoi inserire un indirizzo email e un codice fiscale nel campo “Descrizione dell’e-service”. Modifica il testo e riprova."
       );
       expect(res.body.detail).toBe("Technical");
     } finally {

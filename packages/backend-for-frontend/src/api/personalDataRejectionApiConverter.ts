@@ -96,7 +96,7 @@ function formatFields(
       const labels = formatCategories(
         categories,
         categoryLabels[locale],
-        locale === "it" ? "o" : "or",
+        locale === "it" ? "e" : "and",
         locale === "it" ? "dati personali" : "personal data"
       );
       return locale === "it"
@@ -230,10 +230,10 @@ export async function toPersonalDataRejectionProblem(
         (value, message) =>
           message
             .replace("{personalDataCategoriesIt}", () =>
-              formatCategories(value, categoryLabels.it, "o", "dati personali")
+              formatCategories(value, categoryLabels.it, "e", "dati personali")
             )
             .replace("{personalDataCategoriesEn}", () =>
-              formatCategories(value, categoryLabels.en, "or", "personal data")
+              formatCategories(value, categoryLabels.en, "and", "personal data")
             )
             .replace("{personalDataFieldsIt}", () =>
               formatFields(categoriesByField, "it", acceptedFields)

@@ -214,8 +214,8 @@ describe("API PATCH /eservices/:eServiceId", () => {
         errors: problem.errors.map(({ code, detail }) => ({ code, detail })),
         userMessage:
           locale === "it"
-            ? "Non puoi inserire un indirizzo email nel campo “Nome dell’e-service”; un codice fiscale nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova."
-            : "You can't enter an email address in the “E-service name” field; a tax code in the “E-service description” field. Remove this information and try again.",
+            ? "Non puoi inserire un indirizzo email nel campo “Nome dell’e-service”; un codice fiscale nel campo “Descrizione dell’e-service”. Modifica il testo e riprova."
+            : "You can't enter an email address in the “E-service name” field; a tax code in the “E-service description” field. Edit the text and try again.",
       });
       expect(res.body.userMessage).not.toContain("RAW_");
       expect(JSON.stringify(problem)).toBe(before);
@@ -268,7 +268,7 @@ describe("API PATCH /eservices/:eServiceId", () => {
         ...problem,
         errors: [{ code: "001-0079", detail }],
         userMessage:
-          "Non puoi inserire dati personali nei campi “Nome dell’e-service” e “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
+          "Non puoi inserire dati personali nei campi “Nome dell’e-service” e “Descrizione dell’e-service”. Modifica il testo e riprova.",
       });
     }
   );

@@ -209,7 +209,7 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
           errors: body.errors.map(({ code, detail }) => ({ code, detail })),
         });
         expect(res.body.userMessage).toBe(
-          "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova."
+          "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Modifica il testo e riprova."
         );
         const captured = JSON.stringify(messages);
         expect(JSON.stringify(res.body) + captured).not.toMatch(
@@ -240,7 +240,7 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
         errors: [{ code: "001-0079", detail }],
       };
       const genericCopy =
-        "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.";
+        "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.";
       const body =
         scenario === "legacy"
           ? {
@@ -424,7 +424,7 @@ describe("Catalog HTTP fixture → real Catalog client/interceptors → real BFF
           .set("X-Correlation-Id", correlationId)
           .send({ description: "Synthetic description" });
         const detail =
-          "Non puoi inserire un indirizzo email o un codice fiscale nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.";
+          "Non puoi inserire un indirizzo email e un codice fiscale nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.";
         expect(res.status).toBe(400);
         expect(bffApi.Problem.parse(res.body)).toEqual({
           type: "about:blank",
