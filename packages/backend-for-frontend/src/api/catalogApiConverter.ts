@@ -33,6 +33,20 @@ import {
 } from "../services/validators.js";
 import { toBffCompactAgreement } from "./agreementApiConverter.js";
 
+export function toBffProducerDashboard(
+  dashboard: catalogApi.ProducerDashboardEServices
+): bffApi.ProducerDashboard {
+  return {
+    eservices: dashboard.eservices,
+    pendingAgreements: dashboard.pendingAgreements,
+    waitingForApprovalPurposes: dashboard.waitingForApprovalPurposes,
+    activeAgreements: dashboard.activeAgreements,
+    alignment: dashboard.alignment,
+    averageActivePurposesPerEService:
+      dashboard.averageActivePurposesPerEService,
+  };
+}
+
 export function toEserviceCatalogProcessQueryParams(
   queryParams: bffApi.BffGetCatalogQueryParam
 ): catalogApi.GetEServicesQueryParams {
@@ -535,6 +549,33 @@ export function toBffEServiceTemplateInstance(
   };
 }
 
+export function toBffProducerEServiceMonitoringArchivingAgreements(
+  archivingAgreements: catalogApi.ProducerEServiceMonitoringArchivingAgreements
+): bffApi.ProducerEServiceMonitoringArchivingAgreements {
+  return {
+    eservice: {
+      id: archivingAgreements.eservice.id,
+      name: archivingAgreements.eservice.name,
+    },
+    version: archivingAgreements.version,
+    otherVersions: archivingAgreements.otherVersions.map((v) => ({
+      descriptorId: v.descriptorId,
+      version: v.version,
+    })),
+    archivableOn: archivingAgreements.archivableOn,
+    results: archivingAgreements.results.map((r) => ({
+      agreement: { id: r.agreement.id, state: r.agreement.state },
+      consumer: {
+        id: r.consumer.id,
+        name: r.consumer.name,
+        kind: r.consumer.kind,
+      },
+      submittedAt: r.submittedAt,
+    })),
+    pagination: archivingAgreements.pagination,
+  };
+}
+
 export function apiTechnologyToTechnology(
   input: catalogApi.EServiceTechnology
 ): Technology {
@@ -542,4 +583,41 @@ export function apiTechnologyToTechnology(
     .with("REST", () => technology.rest)
     .with("SOAP", () => technology.soap)
     .exhaustive();
+}
+
+export function toBffMonitoringArchiving(
+  archiving: catalogApi.MonitoringArchiving
+): bffApi.MonitoringArchiving {
+  return {
+    results: archiving.results.map((r) => ({
+      eservice: { id: r.eservice.id, name: r.eservice.name },
+      descriptorId: r.descriptorId,
+      version: r.version,
+      consumersCount: r.consumersCount,
+      archivableOn: r.archivableOn,
+    })),
+    pagination: archiving.pagination,
+  };
+}
+
+export function toBffProducerDashboardConsumer(
+  dashboard: catalogApi.ProducerDashboardConsumer
+): bffApi.ProducerDashboardConsumer {
+  return {
+    consumer: dashboard.consumer && {
+      id: dashboard.consumer.id,
+      name: dashboard.consumer.name,
+      kind: dashboard.consumer.kind,
+    },
+    eservicesCount: dashboard.eservicesCount,
+    results: dashboard.results.map((r) => ({
+      eservice: { id: r.eservice.id, name: r.eservice.name },
+      descriptorId: r.descriptorId,
+      version: r.version,
+      agreement: { id: r.agreement.id, state: r.agreement.state },
+      activePurposesCount: r.activePurposesCount,
+      approvedDailyCalls: r.approvedDailyCalls,
+    })),
+    pagination: dashboard.pagination,
+  };
 }
