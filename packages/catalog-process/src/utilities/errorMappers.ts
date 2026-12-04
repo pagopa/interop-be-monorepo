@@ -697,6 +697,7 @@ export const addEServiceTemplateInstanceInterfaceErrorMapper = (
       "notValidDescriptor",
       "openapiVersionNotRecognized",
       "invalidEserviceInterfaceData",
+      "invalidServerUrl",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with(
