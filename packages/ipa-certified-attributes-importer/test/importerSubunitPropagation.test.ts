@@ -55,8 +55,9 @@ vi.mock("../src/services/ipaCertifiedAttributesImporterService.js", () => ({
   enableSubunitPropagationOnMainEntityAttributes:
     enableSubunitPropagationOnMainEntityAttributesMock,
   getTenantUpsertData: vi.fn(() => []),
-  getNewAttributes: vi.fn(() => []),
-  createNewAttributes: vi.fn(async () => 0),
+  getNewAttributes: vi.fn(() => ({ attributes: [], nameConflicts: [] })),
+  createNewAttributes: vi.fn(async () => []),
+  excludeFailedAttributesFromSeeds: vi.fn((seeds) => seeds),
   getAttributesToAssign: vi.fn(async () => []),
   assignNewAttributes: vi.fn(async () => 0),
   getAttributesToRevoke: vi.fn(async () => []),
