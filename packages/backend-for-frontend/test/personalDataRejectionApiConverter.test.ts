@@ -376,6 +376,205 @@ describe("personal data rejection adapter", () => {
       );
     }
   );
+  it.each(
+    (["it", "en"] as const).flatMap((locale) =>
+      (["name", "description", "both"] as const).map((fields) => ({
+        locale,
+        fields,
+      }))
+    )
+  )(
+    "localizes PATCH $fields in $locale without exposing metadata",
+    async ({ locale, fields }) => {
+      const items = [
+        {
+          ...structured().errors[0],
+          fieldId: "name",
+          detectedCategories: ["EMAIL_ADDRESS", "EMAIL_ADDRESS"],
+        },
+        {
+          ...structured().errors[0],
+          fieldId: "description",
+          detectedCategories: ["IT_FISCAL_CODE"],
+        },
+      ].filter((item) => fields === "both" || item.fieldId === fields);
+      const body = { ...legacy(), rawInput: "RAW_INPUT_SENTINEL", errors: items };
+      const before = JSON.stringify(body);
+      const result = await toPersonalDataRejectionProblem(axiosError(body), {
+        ...context(),
+        endpoint: "PATCH /eservices/:eServiceId",
+        locale,
+      });
+      const clauses =
+        locale === "it"
+          ? {
+              name: "un indirizzo email nel campo “Nome dell’e-service”",
+              description: "un codice fiscale nel campo “Descrizione dell’e-service”",
+            }
+          : {
+              name: "an email address in the “E-service name” field",
+              description: "a tax code in the “E-service description” field",
+            };
+      const joined =
+        fields === "both"
+          ? `${clauses.name}; ${clauses.description}`
+          : clauses[fields];
+      expect(result).toEqual({
+        ...legacy(),
+        errors: items.map(({ code, detail }) => ({ code, detail })),
+        userMessage:
+          locale === "it"
+            ? `Non puoi inserire ${joined}. Rimuovi queste informazioni e riprova.`
+            : `You can't enter ${joined}. Remove this information and try again.`,
+      });
+      expect(JSON.stringify(result?.userMessage)).not.toMatch(
+        /RAW_|The description|fieldId|detectedCategories/
+      );
+      expect(JSON.stringify(body)).toBe(before);
+    }
+  );
+
+  it("groups repeated PATCH fields and deduplicates categories only within each field", async () => {
+    const item = structured().errors[0];
+    const body = {
+      ...legacy(),
+      errors: [
+        {
+          ...item,
+          fieldId: "description",
+          detectedCategories: ["IT_FISCAL_CODE", "EMAIL_ADDRESS"],
+        },
+        { ...item, fieldId: "name", detectedCategories: ["EMAIL_ADDRESS"] },
+        {
+          ...item,
+          fieldId: "description",
+          detectedCategories: ["EMAIL_ADDRESS", "IT_CIE"],
+        },
+      ],
+    };
+    const result = await toPersonalDataRejectionProblem(axiosError(body), {
+      ...context(),
+      endpoint: "PATCH /eservices/:eServiceId",
+      locale: "en",
+    });
+    expect(result?.userMessage).toBe(
+      "You can't enter a tax code, an email address or an electronic identity card number in the “E-service description” field; an email address in the “E-service name” field. Remove this information and try again."
+    );
+    expect(result?.errors).toEqual(
+      body.errors.map(({ code, detail }) => ({ code, detail }))
+    );
+  });
+
+  it.each([
+    ["legacy", () => axiosError(legacy())],
+    [
+      "unknown field",
+      () => axiosError({
+        ...structured(),
+        errors: [{ ...structured().errors[0], fieldId: "instanceLabel" }],
+      }),
+    ],
+    [
+      "mixed legacy",
+      () => axiosError({
+        ...structured(),
+        errors: [...structured().errors, ...legacy().errors],
+      }),
+    ],
+    [
+      "mixed code",
+      () => axiosError({
+        ...structured(),
+        errors: [
+          ...structured().errors,
+          { code: "001-0001", detail: "RAW_DETAIL_SENTINEL" },
+        ],
+      }),
+    ],
+    [
+      "unknown category in second field",
+      () => axiosError({
+        ...structured(),
+        errors: [
+          ...structured().errors,
+          {
+            ...structured().errors[0],
+            fieldId: "name",
+            detectedCategories: ["FUTURE_CATEGORY"],
+          },
+        ],
+      }),
+    ],
+    [
+      "missing categories",
+      () => axiosError({
+        ...structured(),
+        errors: [
+          ...structured().errors,
+          { ...legacy().errors[0], fieldId: "name" },
+        ],
+      }),
+    ],
+    [
+      "empty categories",
+      () => axiosError({
+        ...structured(),
+        errors: [{ ...structured().errors[0], detectedCategories: [] }],
+      }),
+    ],
+    [
+      "nonstring category",
+      () => axiosError({
+        ...structured(),
+        errors: [{ ...structured().errors[0], detectedCategories: [42] }],
+      }),
+    ],
+    ["HTTP400/body409", () => axiosError({ ...structured(), status: 409 })],
+    ["HTTP409/body400", () => axiosError(structured(), 409)],
+    [
+      "metadata getter",
+      () => axiosError({
+        ...structured(),
+        errors: [
+          Object.defineProperty(
+            { ...structured().errors[0] },
+            "detectedCategories",
+            {
+              get() {
+                throw new Error("RAW_GETTER_SENTINEL");
+              },
+            }
+          ),
+        ],
+      }),
+    ],
+  ] as const)(
+    "keeps ordinary PATCH mapping without partial enrichment: %s",
+    async (_label, makeError) => {
+      const ctx = {
+        ...context(),
+        endpoint: "PATCH /eservices/:eServiceId",
+        locale: "en" as const,
+      };
+      const error = makeError();
+      const baseline = makeApiProblem(error, emptyErrorMapper, ctx);
+      const result = await toPersonalDataRejectionProblem(error, ctx);
+      expect(result).toMatchObject({
+        type: baseline.type,
+        title: baseline.title,
+        status: baseline.status,
+        detail: baseline.detail,
+        correlationId: baseline.correlationId,
+        errors: baseline.errors?.map(({ code, detail }) => ({ code, detail })),
+      });
+      expect(result?.userMessage).toBe(
+        "You can't enter personal data in the “E-service name” and “E-service description” fields. Remove this information and try again."
+      );
+      expect(JSON.stringify(result)).not.toMatch(/fieldId|detectedCategories/);
+      expect(result?.userMessage).not.toMatch(/RAW_|FUTURE_CATEGORY|\{personalData/);
+    }
+  );
+
   it("projects legacy envelopes without leaking extras or logging upstream details", async () => {
     const body = {
       ...legacy(),

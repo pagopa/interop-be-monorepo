@@ -948,12 +948,14 @@ const catalogRouter = (
           .status(200)
           .send(bffApi.CreatedResource.parse(createdResource));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error updating EService ${req.params.eServiceId}`
-        );
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx)) ??
+          makeApiProblem(
+            error,
+            emptyErrorMapper,
+            ctx,
+            `Error updating EService ${req.params.eServiceId}`
+          );
         return res.status(errorRes.status).send(errorRes);
       }
     })

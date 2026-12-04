@@ -18,7 +18,7 @@ import { UserFacingProblem } from "../model/types.js";
 
 const personalDataRejectedCode = `${serviceErrorCode[serviceName.CATALOG_PROCESS]}-${catalogErrorCodes.personalDataRejected}`;
 
-// Only category labels live here; the endpoint's message templates are in the CSV.
+// Category and field labels live here; endpoint message templates are in the CSV.
 const categoryLabels = {
   it: {
     EMAIL_ADDRESS: "un indirizzo email",
@@ -57,10 +57,40 @@ function formatCategories(
     : labels[0];
 }
 
+const fieldLabels = {
+  it: { name: "Nome dell’e-service", description: "Descrizione dell’e-service" },
+  en: { name: "E-service name", description: "E-service description" },
+};
+
+function formatFields(
+  fields: ReadonlyMap<"name" | "description", piiValidatorApi.PiiCategory[]>,
+  locale: "it" | "en"
+): string {
+  if (fields.size === 0) {
+    return locale === "it"
+      ? "dati personali nei campi “Nome dell’e-service” e “Descrizione dell’e-service”"
+      : "personal data in the “E-service name” and “E-service description” fields";
+  }
+  return [...fields]
+    .map(([field, categories]) => {
+      const labels = formatCategories(
+        categories,
+        categoryLabels[locale],
+        locale === "it" ? "o" : "or",
+        locale === "it" ? "dati personali" : "personal data"
+      );
+      return locale === "it"
+        ? `${labels} nel campo “${fieldLabels.it[field]}”`
+        : `${labels} in the “${fieldLabels.en[field]}” field`;
+    })
+    .join("; ");
+}
+
 // Strip unrelated upstream properties instead of carrying arbitrary error data.
 const rejectionItem = catalogApi.ProblemError.strip().extend({
   code: z.literal(personalDataRejectedCode),
-  detectedCategories: z.array(z.string().min(1)).nonempty().optional(),
+  fieldId: z.enum(["name", "description"]),
+  detectedCategories: piiValidatorApi.PiiCategory.array().nonempty(),
 });
 const rejectionProblem = catalogApi.Problem.strip().extend({
   type: z.literal("about:blank"),
@@ -87,6 +117,10 @@ export async function toPersonalDataRejectionProblem(
   // selects presentation copy; invalid metadata must not change that mapping.
   let problem: UserFacingProblem;
   let categories: piiValidatorApi.PiiCategory[] = [];
+  const categoriesByField = new Map<
+    z.infer<typeof rejectionItem>["fieldId"],
+    piiValidatorApi.PiiCategory[]
+  >();
   try {
     if (!isAxiosError<unknown>(error)) {
       return undefined;
@@ -126,17 +160,24 @@ export async function toPersonalDataRejectionProblem(
     );
     try {
       const parsed = rejectionProblem.safeParse(data);
-      if (
-        response?.status === 400 &&
-        parsed.success &&
-        parsed.data.errors.length === 1 &&
-        parsed.data.errors[0].fieldId === "description"
-      ) {
-        const validatedCategories = piiValidatorApi.PiiCategory.array()
-          .nonempty()
-          .safeParse(parsed.data.errors[0].detectedCategories);
-        if (validatedCategories.success) {
-          categories = [...new Set(validatedCategories.data)];
+      if (response?.status === 400 && parsed.success) {
+        if (ctx.endpoint === "PATCH /eservices/:eServiceId") {
+          // Validate the entire batch before composing any field-specific copy.
+          // Map insertion order and Set order preserve first upstream occurrence.
+          for (const item of parsed.data.errors) {
+            categoriesByField.set(item.fieldId, [
+              ...new Set([
+                ...(categoriesByField.get(item.fieldId) ?? []),
+                ...item.detectedCategories,
+              ]),
+            ]);
+          }
+        } else if (
+          parsed.data.errors.length === 1 &&
+          parsed.data.errors[0].fieldId === "description"
+        ) {
+          // Preserve the legacy description POST presentation contract.
+          categories = [...new Set(parsed.data.errors[0].detectedCategories)];
         }
       }
     } catch {
@@ -148,7 +189,12 @@ export async function toPersonalDataRejectionProblem(
   }
   const localizedProblem = await applyPlaceholderToError(
     { ...problem, detail: undefined },
-    ["{personalDataCategoriesIt}", "{personalDataCategoriesEn}"],
+    [
+      "{personalDataCategoriesIt}",
+      "{personalDataCategoriesEn}",
+      "{personalDataFieldsIt}",
+      "{personalDataFieldsEn}",
+    ],
     () =>
       placeholderMapperGenerator(
         () => categories,
@@ -159,6 +205,12 @@ export async function toPersonalDataRejectionProblem(
             )
             .replace("{personalDataCategoriesEn}", () =>
               formatCategories(value, categoryLabels.en, "or", "personal data")
+            )
+            .replace("{personalDataFieldsIt}", () =>
+              formatFields(categoriesByField, "it")
+            )
+            .replace("{personalDataFieldsEn}", () =>
+              formatFields(categoriesByField, "en")
             ),
         () => undefined
       )
