@@ -3585,7 +3585,7 @@ paths:
             Agid-JWT-Signature:
               $ref: "#/components/headers/IntegrityRest02AgidJwtSignatureHeader"
         "400":
-          $ref: "#/components/responses/EServiceDescriptionBadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -16522,24 +16522,7 @@ components:
         Agid-JWT-Signature:
           $ref: "#/components/headers/IntegrityRest02AgidJwtSignatureHeader"
     BadRequest:
-      description: Bad Request
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
-      headers:
-        X-Rate-Limit-Limit:
-          $ref: "#/components/headers/RateLimitLimitHeader"
-        X-Rate-Limit-Remaining:
-          $ref: "#/components/headers/RateLimitRemainingHeader"
-        X-Rate-Limit-Interval:
-          $ref: "#/components/headers/RateLimitIntervalHeader"
-        Digest:
-          $ref: "#/components/headers/IntegrityRest02DigestHeader"
-        Agid-JWT-Signature:
-          $ref: "#/components/headers/IntegrityRest02AgidJwtSignatureHeader"
-    EServiceDescriptionBadRequest:
-      description: Bad Request, including a description containing personal data
+      description: Invalid request, including personal data rejected where prevention is enabled.
       content:
         application/problem+json:
           schema:
