@@ -141,4 +141,13 @@ describe("API POST /catalog", () => {
     const res = await makeRequest(token, body as bffApi.CatalogFilterPayload);
     expect(res.status).toBe(400);
   });
+
+  it("Should return 400 if keyword is longer than 100 characters", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const res = await makeRequest(token, {
+      ...defaultBody,
+      keyword: "a".repeat(101),
+    } as bffApi.CatalogFilterPayload);
+    expect(res.status).toBe(400);
+  });
 });
