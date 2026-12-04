@@ -606,10 +606,7 @@ export function agreementServiceBuilder(
           offset,
           totalCount: producers.totalCount,
         },
-        results: producers.results.map((p) => ({
-          ...toBffCompactOrganization(p),
-          ...(p.selfcareId !== undefined ? { selfcareId: p.selfcareId } : {}),
-        })),
+        results: producers.results.map((p) => toBffCompactOrganization(p)),
       };
     },
 
@@ -642,10 +639,7 @@ export function agreementServiceBuilder(
           offset,
           totalCount: consumers.totalCount,
         },
-        results: consumers.results.map((c) => ({
-          ...toBffCompactOrganization(c),
-          ...(c.selfcareId !== undefined ? { selfcareId: c.selfcareId } : {}),
-        })),
+        results: consumers.results.map((c) => toBffCompactOrganization(c)),
       };
     },
     async verifyTenantCertifiedAttributes(

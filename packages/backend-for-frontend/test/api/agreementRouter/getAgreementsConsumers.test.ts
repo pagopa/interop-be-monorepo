@@ -27,10 +27,9 @@ describe("API GET /agreements/filter/consumers", () => {
     totalCount: 3,
   };
   const mockApiCompactOrganizations = {
-    results: mockCompactOrganizations.results.map((o) => ({
-      ...toBffCompactOrganization(o),
-      ...(o.selfcareId !== undefined ? { selfcareId: o.selfcareId } : {}),
-    })),
+    results: mockCompactOrganizations.results.map((o) =>
+      toBffCompactOrganization(o)
+    ),
     pagination: {
       offset: defaultQuery.offset,
       limit: defaultQuery.limit,
