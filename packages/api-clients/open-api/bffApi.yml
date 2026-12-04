@@ -15395,8 +15395,6 @@ components:
         - dailyCallsPerConsumer
         - dailyCallsTotal
         - agreementApprovalPolicy
-        - isSubscribed
-        - isMine
       properties:
         id:
           type: string
@@ -15485,7 +15483,6 @@ components:
           $ref: "#/components/schemas/ClientKind"
       required:
         - id
-        - organization
         - consumer
         - name
         - purposes
@@ -17728,7 +17725,6 @@ components:
           description: "base64 encoded key"
       required:
         - key
-        - purposeId
     ClientUpdateSeed:
       description: Client update request body
       anyOf:
@@ -19603,7 +19599,6 @@ components:
         - version
         - docs
         - state
-        - creationDate
         - voucherLifespan
         - attributes
         - eserviceTemplate
