@@ -129,8 +129,7 @@ const toBffApiCertifiedTenantAttribute = (
         description: registryAttribute.description,
         assignmentTimestamp: tenantAttribute.assignmentTimestamp,
         revocationTimestamp: tenantAttribute.revocationTimestamp,
-        subunitPropagationEnabled:
-          registryAttribute.subunitPropagationEnabled ?? false,
+        subunitPropagationEnabled: registryAttribute.subunitPropagationEnabled,
       }
     : undefined;
 };
@@ -150,8 +149,7 @@ export const toBffApiCertifiedDiscreteTenantAttribute = (
         assignmentTimestamp: tenantAttribute.assignmentTimestamp,
         revocationTimestamp: tenantAttribute.revocationTimestamp,
         discreteValue: tenantAttribute.discreteValue,
-        subunitPropagationEnabled:
-          registryAttribute.subunitPropagationEnabled ?? false,
+        subunitPropagationEnabled: registryAttribute.subunitPropagationEnabled,
       }
     : undefined;
 };

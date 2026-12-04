@@ -189,7 +189,7 @@ describe("tenantServiceBuilder.getTenant", () => {
         description: registryCertifiedAttributeWithoutFlag.description,
         assignmentTimestamp,
         revocationTimestamp: undefined,
-        subunitPropagationEnabled: false,
+        subunitPropagationEnabled: undefined,
       },
       {
         kind: tenantAttributeKind.certifiedDiscrete,
@@ -199,7 +199,7 @@ describe("tenantServiceBuilder.getTenant", () => {
         assignmentTimestamp,
         revocationTimestamp: undefined,
         discreteValue: 42,
-        subunitPropagationEnabled: false,
+        subunitPropagationEnabled: undefined,
       },
     ]);
     bffApi.Tenant.parse(result);
@@ -485,13 +485,13 @@ describe("tenantServiceBuilder.getCertifiedAttributes", () => {
       expect.objectContaining({
         id: certifiedAttributeWithoutFlagId,
         kind: tenantAttributeKind.certified,
-        subunitPropagationEnabled: false,
+        subunitPropagationEnabled: undefined,
       }),
       expect.objectContaining({
         id: certifiedDiscreteAttributeId,
         kind: tenantAttributeKind.certifiedDiscrete,
         discreteValue: 42,
-        subunitPropagationEnabled: false,
+        subunitPropagationEnabled: undefined,
       }),
     ]);
   });
@@ -501,7 +501,7 @@ describe("tenant certified attribute subunit propagation", () => {
   it.each([
     { value: true, expected: true },
     { value: false, expected: false },
-    { value: undefined, expected: false },
+    { value: undefined, expected: undefined },
   ])(
     "returns $expected when the registry flag is $value",
     async ({ value, expected }) => {
@@ -580,6 +580,18 @@ describe("tenant certified attribute subunit propagation", () => {
 
       expect(tenantResult.attributes.certified).toEqual(expectedAttributes);
       expect(certifiedResult.attributes).toEqual(expectedAttributes);
+      bffApi.Tenant.parse(tenantResult);
+      bffApi.CertifiedAttributesResponse.parse(certifiedResult);
+      if (value === undefined) {
+        for (const attribute of [
+          ...tenantResult.attributes.certified,
+          ...certifiedResult.attributes,
+        ]) {
+          expect(JSON.parse(JSON.stringify(attribute))).not.toHaveProperty(
+            "subunitPropagationEnabled"
+          );
+        }
+      }
     }
   );
 });

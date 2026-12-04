@@ -629,8 +629,7 @@ function getCertifiedTenantAttribute(
     description: registryAttribute.description,
     assignmentTimestamp: attribute.certified.assignmentTimestamp,
     revocationTimestamp: attribute.certified.revocationTimestamp,
-    subunitPropagationEnabled:
-      registryAttribute.subunitPropagationEnabled ?? false,
+    subunitPropagationEnabled: registryAttribute.subunitPropagationEnabled,
   };
 }
 

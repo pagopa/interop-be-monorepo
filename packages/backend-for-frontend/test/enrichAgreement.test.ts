@@ -250,7 +250,7 @@ describe("enrichAgreement", () => {
         description: tenantCertifiedDiscreteRegistryAttribute.description,
         assignmentTimestamp: certifiedDiscreteAssignmentTimestamp,
         revocationTimestamp: undefined,
-        subunitPropagationEnabled: false,
+        subunitPropagationEnabled: undefined,
         discreteValue: 42,
       },
     ]);
