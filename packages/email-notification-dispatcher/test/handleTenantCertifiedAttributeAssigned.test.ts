@@ -283,6 +283,20 @@ describe("handleTenantCertifiedAttributeAssigned", async () => {
       },
       subUnitType: tenantUnitType.UO,
     },
+    {
+      certifiedAttribute: {
+        ...certifiedAttributeANAC,
+        subunitPropagationEnabled: true,
+      },
+      subUnitType: tenantUnitType.AOO,
+    },
+    {
+      certifiedAttribute: {
+        ...certifiedAttributeISTAT,
+        subunitPropagationEnabled: false,
+      },
+      subUnitType: tenantUnitType.UO,
+    },
   ])(
     "should generate a complete and correct message for certified origin $certifiedAttribute.origin and tenant type $subUnitType",
     async ({ certifiedAttribute, subUnitType }) => {
