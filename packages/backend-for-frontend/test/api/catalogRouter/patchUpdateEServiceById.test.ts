@@ -215,7 +215,7 @@ describe("API PATCH /eservices/:eServiceId", () => {
         userMessage:
           locale === "it"
             ? "Non puoi inserire un indirizzo email nel campo “Nome dell’e-service”; un codice fiscale nel campo “Descrizione dell’e-service”. Modifica il testo e riprova."
-            : "You can't enter an email address in the “E-service name” field; a tax code in the “E-service description” field. Remove this information and try again.",
+            : "You can't enter an email address in the “E-service name” field; a tax code in the “E-service description” field. Edit the text and try again.",
       });
       expect(res.body.userMessage).not.toContain("RAW_");
       expect(JSON.stringify(problem)).toBe(before);

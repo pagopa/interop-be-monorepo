@@ -199,7 +199,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
         errors: [{ code: "001-0079", detail }],
         userMessage:
           locale === "en"
-            ? `You can't enter ${labels} in the “E-service description” field. Remove this information and try again.`
+            ? `You can't enter ${labels} in the “E-service description” field. Edit the text and try again.`
             : `Non puoi inserire ${labels} nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.`,
       });
       expect(JSON.stringify(body)).toBe(before);

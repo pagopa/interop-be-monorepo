@@ -108,7 +108,7 @@ export function toCatalogPersonalDataRejectionProblem(
           );
           return {
             code: rejectionCode,
-            detail: `The field "${fieldId}" contains personal data: ${detectedCategories.join(", ")}. Remove this information and retry.`,
+            detail: `The field "${fieldId}" contains personal data: ${detectedCategories.join(", ")}. Edit the text and try again.`,
             fieldId,
             detectedCategories,
           };

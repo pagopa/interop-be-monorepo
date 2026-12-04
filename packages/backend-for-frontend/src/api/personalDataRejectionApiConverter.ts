@@ -96,7 +96,7 @@ function formatFields(
       const labels = formatCategories(
         categories,
         categoryLabels[locale],
-        locale === "it" ? "e" : "or",
+        locale === "it" ? "e" : "and",
         locale === "it" ? "dati personali" : "personal data"
       );
       return locale === "it"

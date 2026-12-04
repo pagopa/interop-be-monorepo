@@ -129,7 +129,7 @@ export const errorMessages = [
     "bffEndpoint": "POST /tenants/:tenantId/attributes/verified/:attributeId",
     "copy": {
       "it": "La data di scadenza deve essere successiva a oggi. Seleziona una data futura.",
-      "en": "The expiration date must be later than today. Select a future date.\r\n"
+      "en": "The expiration date must be later than today. Select a future date.\n"
     }
   },
   {
@@ -2199,7 +2199,7 @@ export const errorMessages = [
     "bffEndpoint": "POST /eservices/:eServiceId/description/update",
     "copy": {
       "it": "Non puoi inserire {personalDataCategoriesIt} nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.",
-      "en": "You can't enter {personalDataCategoriesEn} in the “E-service description” field. Remove this information and try again."
+      "en": "You can't enter {personalDataCategoriesEn} in the “E-service description” field. Edit the text and try again."
     }
   },
   {
@@ -2209,7 +2209,7 @@ export const errorMessages = [
     "bffEndpoint": "PATCH /eservices/:eServiceId",
     "copy": {
       "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
-      "en": "You can't enter {personalDataFieldsEn}. Remove this information and try again."
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
     }
   },
   {
@@ -2219,7 +2219,7 @@ export const errorMessages = [
     "bffEndpoint": "POST /eservices",
     "copy": {
       "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
-      "en": "You can't enter {personalDataFieldsEn}. Remove this information and try again."
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
     }
   },
   {
@@ -2229,7 +2229,7 @@ export const errorMessages = [
     "bffEndpoint": "PUT /eservices/:eServiceId",
     "copy": {
       "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
-      "en": "You can't enter {personalDataFieldsEn}. Remove this information and try again."
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
     }
   },
   {
@@ -2239,7 +2239,7 @@ export const errorMessages = [
     "bffEndpoint": "POST /eservices/:eServiceId/name/update",
     "copy": {
       "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
-      "en": "You can't enter {personalDataFieldsEn}. Remove this information and try again."
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
     }
   },
   {
@@ -2249,7 +2249,7 @@ export const errorMessages = [
     "bffEndpoint": "POST /import/eservices",
     "copy": {
       "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
-      "en": "You can't enter {personalDataFieldsEn}. Remove this information and try again."
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
     }
   }
 ] as const satisfies readonly ErrorMessage[];

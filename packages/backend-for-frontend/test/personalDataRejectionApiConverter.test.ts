@@ -115,7 +115,7 @@ describe("personal data rejection adapter", () => {
       });
       const detail =
         locale === "en"
-          ? `You can't enter ${label} in the “E-service description” field. Remove this information and try again.`
+          ? `You can't enter ${label} in the “E-service description” field. Edit the text and try again.`
           : `Non puoi inserire ${label} nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.`;
       expect(bffApi.Problem.parse(result)).toMatchObject({
         status: 400,
@@ -144,7 +144,7 @@ describe("personal data rejection adapter", () => {
         [
           "en",
           ["IT_CIE", "EMAIL_ADDRESS", "IT_CIE", "IT_FISCAL_CODE"],
-          "You can't enter an electronic identity card number, an email address or a tax code in the “E-service description” field. Remove this information and try again.",
+          "You can't enter an electronic identity card number, an email address and a tax code in the “E-service description” field. Edit the text and try again.",
         ],
         [
           "it",
@@ -443,7 +443,7 @@ describe("personal data rejection adapter", () => {
         userMessage:
           locale === "it"
             ? `Non puoi inserire ${joined}. Modifica il testo e riprova.`
-            : `You can't enter ${joined}. Remove this information and try again.`,
+            : `You can't enter ${joined}. Edit the text and try again.`,
       });
       expect(JSON.stringify(result?.userMessage)).not.toMatch(
         /RAW_|The description|fieldId|detectedCategories/
