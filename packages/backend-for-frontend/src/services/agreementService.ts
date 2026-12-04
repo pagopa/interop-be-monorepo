@@ -38,12 +38,10 @@ import {
   contractException,
   contractNotFound,
 } from "../model/errors.js";
-import {
-  getLatestActiveDescriptor,
-  getLatestTenantContactEmail,
-} from "../model/modelMappingUtils.js";
+import { getLatestActiveDescriptor } from "../model/modelMappingUtils.js";
 import { BffAppContext, Headers } from "../utilities/context.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
+import { getOptionalTenantContact } from "../utilities/tenantContact.js";
 import { getAllBulkAttributes } from "./attributeService.js";
 import { getTenantById } from "./delegationService.js";
 import { enhanceTenantAttributes } from "./tenantService.js";
@@ -765,6 +763,26 @@ async function enrichAgreementListEntry(
   ctx: WithLogger<BffAppContext>
 ): Promise<bffApi.AgreementListEntry[]> {
   const cachedTenants = new Map<string, tenantApi.Tenant>();
+  // The same tenant can appear on several agreements of the page: look up each contact once.
+  const cachedContacts = new Map<
+    string,
+    Promise<tenantApi.TenantContactMail | undefined>
+  >();
+  const getContactMail = (
+    tenantId: string
+  ): Promise<tenantApi.TenantContactMail | undefined> => {
+    const cached = cachedContacts.get(tenantId);
+    if (cached) {
+      return cached;
+    }
+    const contactMail = getOptionalTenantContact(
+      clients.tenantProcessClient,
+      tenantId,
+      ctx
+    );
+    cachedContacts.set(tenantId, contactMail);
+    return contactMail;
+  };
 
   const notificationsPromise: Promise<string[]> = filterUnreadNotifications(
     clients.inAppNotificationManagerClient,
@@ -795,6 +813,13 @@ async function enrichAgreementListEntry(
         )))
       : undefined;
 
+    const [delegateContactMail, consumerContactMail] =
+      delegation && delegate
+        ? await Promise.all([
+            getContactMail(delegate.id),
+            getContactMail(consumer.id),
+          ])
+        : [];
     agreementsResult.push({
       id: agreement.id,
       state: agreement.state,
@@ -817,13 +842,13 @@ async function enrichAgreementListEntry(
                 id: delegation.delegateId,
                 name: delegate.name,
                 kind: delegate.kind,
-                contactMail: getLatestTenantContactEmail(delegate),
+                contactMail: delegateContactMail,
               },
               delegator: {
                 id: delegation.delegatorId,
                 name: consumer.name,
                 kind: consumer.kind,
-                contactMail: getLatestTenantContactEmail(consumer),
+                contactMail: consumerContactMail,
               },
             }
           : undefined,
@@ -890,17 +915,27 @@ export async function enrichAgreement(
         headers: ctx.headers,
       });
 
+      const tenantContactMail = await getOptionalTenantContact(
+        clients.tenantProcessClient,
+        tenant.id,
+        ctx
+      );
       return {
         id: delegation.id,
         delegate: {
           id: tenant.id,
           name: tenant.name,
           kind: tenant.kind,
-          contactMail: getLatestTenantContactEmail(tenant),
+          contactMail: tenantContactMail,
         },
       };
     });
 
+  const [producerContactMail, consumerContactMail] = await Promise.all(
+    [producer, consumer].map(({ id: tenantId }) =>
+      getOptionalTenantContact(clients.tenantProcessClient, tenantId, ctx)
+    )
+  );
   return {
     id: agreement.id,
     descriptorId: agreement.descriptorId,
@@ -909,7 +944,7 @@ export async function enrichAgreement(
       id: agreement.producerId,
       name: producer.name,
       kind: producer.kind,
-      contactMail: getLatestTenantContactEmail(producer),
+      contactMail: producerContactMail,
     },
     consumer: {
       id: agreement.consumerId,
@@ -919,7 +954,7 @@ export async function enrichAgreement(
       updatedAt: consumer.updatedAt,
       name: consumer.name,
       attributes: tenantAttributes,
-      contactMail: getLatestTenantContactEmail(consumer),
+      contactMail: consumerContactMail,
       features: consumer.features,
     },
     eservice: {

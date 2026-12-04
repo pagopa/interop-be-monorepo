@@ -108,6 +108,9 @@ catalogs:
     '@types/lodash.isequal':
       specifier: 4.5.8
       version: 4.5.8
+    '@types/moo':
+      specifier: 0.5.10
+      version: 0.5.10
     '@types/multer':
       specifier: 1.4.13
       version: 1.4.13
@@ -138,6 +141,9 @@ catalogs:
     '@types/swagger-ui-express':
       specifier: 4.1.8
       version: 4.1.8
+    '@types/validator':
+      specifier: 13.15.10
+      version: 13.15.10
     '@vitejs/plugin-react':
       specifier: 4.7.0
       version: 4.7.0
@@ -279,6 +285,9 @@ catalogs:
     mkdirp:
       specifier: 3.0.1
       version: 3.0.1
+    moo:
+      specifier: 0.5.3
+      version: 0.5.3
     multer:
       specifier: 2.2.0
       version: 2.2.0
@@ -375,6 +384,9 @@ catalogs:
     uuid:
       specifier: 14.0.0
       version: 14.0.0
+    validator:
+      specifier: 13.15.35
+      version: 13.15.35
     vite:
       specifier: 6.4.3
       version: 6.4.3
@@ -449,8 +461,8 @@ importers:
   packages/agreement-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -1537,8 +1549,8 @@ importers:
   packages/catalog-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -1567,6 +1579,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 9.39.2(jiti@2.6.1)
+      pagopa-interop-commons-test:
+        specifier: workspace:*
+        version: link:../commons-test
       pagopa-interop-eslint-config:
         specifier: workspace:*
         version: link:../eslint-config
@@ -1576,6 +1591,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.4.5
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
 
   packages/catalog-platformstate-writer:
     dependencies:
@@ -2298,6 +2316,92 @@ importers:
         specifier: 'catalog:'
         version: 5.4.5
 
+  packages/contact-data-cleaner:
+    dependencies:
+      dotenv-flow:
+        specifier: 'catalog:'
+        version: 4.1.0
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.2(@types/pg@8.11.11)(pg@8.13.1)
+      pagopa-interop-commons:
+        specifier: workspace:*
+        version: link:../commons
+      pagopa-interop-contact-data-db-models:
+        specifier: workspace:*
+        version: link:../contact-data-db-models
+      pagopa-interop-readmodel:
+        specifier: workspace:*
+        version: link:../readmodel
+      pagopa-interop-readmodel-models:
+        specifier: workspace:*
+        version: link:../readmodel-models
+      pg:
+        specifier: 'catalog:'
+        version: 8.13.1
+      zod:
+        specifier: 'catalog:'
+        version: 3.23.8
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 20.19.9
+      '@types/pg':
+        specifier: 'catalog:'
+        version: 8.11.11
+      eslint:
+        specifier: 'catalog:'
+        version: 9.39.2(jiti@2.6.1)
+      pagopa-interop-commons-test:
+        specifier: workspace:*
+        version: link:../commons-test
+      pagopa-interop-eslint-config:
+        specifier: workspace:*
+        version: link:../eslint-config
+      pagopa-interop-models:
+        specifier: workspace:*
+        version: link:../models
+      tsx:
+        specifier: 'catalog:'
+        version: 4.19.1
+      typescript:
+        specifier: 'catalog:'
+        version: 5.4.5
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
+
+  packages/contact-data-db-models:
+    dependencies:
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.2(@types/pg@8.11.11)(pg@8.13.1)
+      pagopa-interop-commons:
+        specifier: workspace:*
+        version: link:../commons
+      pg:
+        specifier: 'catalog:'
+        version: 8.13.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 20.19.9
+      '@types/pg':
+        specifier: 'catalog:'
+        version: 8.11.11
+      drizzle-kit:
+        specifier: 'catalog:'
+        version: 0.30.4
+      eslint:
+        specifier: 'catalog:'
+        version: 9.39.2(jiti@2.6.1)
+      pagopa-interop-eslint-config:
+        specifier: workspace:*
+        version: link:../eslint-config
+      typescript:
+        specifier: 'catalog:'
+        version: 5.4.5
+
   packages/datalake-data-export:
     dependencies:
       date-fns:
@@ -2454,8 +2558,8 @@ importers:
   packages/delegation-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -3320,6 +3424,9 @@ importers:
       '@aws-sdk/client-sesv2':
         specifier: 'catalog:'
         version: 3.840.0
+      axios:
+        specifier: 'catalog:'
+        version: 1.18.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -3335,6 +3442,9 @@ importers:
       pagopa-interop-commons:
         specifier: workspace:*
         version: link:../commons
+      pagopa-interop-contact-data-db-models:
+        specifier: workspace:*
+        version: link:../contact-data-db-models
       pagopa-interop-models:
         specifier: workspace:*
         version: link:../models
@@ -3605,8 +3715,8 @@ importers:
   packages/eservice-template-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -5397,6 +5507,85 @@ importers:
         specifier: 'catalog:'
         version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
 
+  packages/pii-validator:
+    dependencies:
+      '@zodios/core':
+        specifier: 'catalog:'
+        version: 10.9.6(axios@1.18.0)(zod@3.23.8)
+      '@zodios/express':
+        specifier: 'catalog:'
+        version: 10.6.1(@zodios/core@10.9.6(axios@1.18.0)(zod@3.23.8))(express@4.20.0)(zod@3.23.8)
+      axios:
+        specifier: 'catalog:'
+        version: 1.18.0
+      dotenv-flow:
+        specifier: 'catalog:'
+        version: 4.1.0
+      express:
+        specifier: 'catalog:'
+        version: 4.20.0
+      moo:
+        specifier: 'catalog:'
+        version: 0.5.3
+      pagopa-interop-api-clients:
+        specifier: workspace:*
+        version: link:../api-clients
+      pagopa-interop-application-audit:
+        specifier: workspace:*
+        version: link:../application-audit
+      pagopa-interop-commons:
+        specifier: workspace:*
+        version: link:../commons
+      pagopa-interop-models:
+        specifier: workspace:*
+        version: link:../models
+      validator:
+        specifier: 'catalog:'
+        version: 13.15.35
+      zod:
+        specifier: 'catalog:'
+        version: 3.23.8
+    devDependencies:
+      '@types/express':
+        specifier: 'catalog:'
+        version: 4.17.21
+      '@types/moo':
+        specifier: 'catalog:'
+        version: 0.5.10
+      '@types/node':
+        specifier: 'catalog:'
+        version: 20.19.9
+      '@types/supertest':
+        specifier: 'catalog:'
+        version: 6.0.3
+      '@types/validator':
+        specifier: 'catalog:'
+        version: 13.15.10
+      eslint:
+        specifier: 'catalog:'
+        version: 9.39.2(jiti@2.6.1)
+      jose:
+        specifier: 'catalog:'
+        version: 5.9.4
+      pagopa-interop-commons-test:
+        specifier: workspace:*
+        version: link:../commons-test
+      pagopa-interop-eslint-config:
+        specifier: workspace:*
+        version: link:../eslint-config
+      supertest:
+        specifier: 'catalog:'
+        version: 7.0.0
+      tsx:
+        specifier: 'catalog:'
+        version: 4.19.1
+      typescript:
+        specifier: 'catalog:'
+        version: 5.4.5
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
+
   packages/pn-consumers:
     dependencies:
       dotenv-flow:
@@ -5703,8 +5892,8 @@ importers:
   packages/purpose-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.27
-        version: 1.8.27
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -5944,8 +6133,8 @@ importers:
   packages/purpose-template-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.27
-        version: 1.8.27
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -5974,6 +6163,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 9.39.2(jiti@2.6.1)
+      pagopa-interop-commons-test:
+        specifier: workspace:*
+        version: link:../commons-test
       pagopa-interop-eslint-config:
         specifier: workspace:*
         version: link:../eslint-config
@@ -5983,6 +6175,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.4.5
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
 
   packages/purpose-template-process:
     dependencies:
@@ -6645,8 +6840,8 @@ importers:
   packages/tenant-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -6714,6 +6909,9 @@ importers:
       pagopa-interop-commons:
         specifier: workspace:*
         version: link:../commons
+      pagopa-interop-contact-data-db-models:
+        specifier: workspace:*
+        version: link:../contact-data-db-models
       pagopa-interop-models:
         specifier: workspace:*
         version: link:../models
@@ -8538,11 +8736,8 @@ packages:
     peerDependencies:
       eslint: ^9.39.2
 
-  '@pagopa/interop-outbound-models@1.8.25':
-    resolution: {integrity: sha512-snQ+T6OVErZVEPkS6RPc9envWsLmnofHjuGzLPIy9AZo/VhmIljAJG0SPF0Q5OriFYYq/eNg8bOAfcrkquwCDQ==}
-
-  '@pagopa/interop-outbound-models@1.8.27':
-    resolution: {integrity: sha512-NlAP9fHYvSo84J1uug1LYJ9arulFL6zI7Y13HjF1mOWlAwQheCO6/7ZlMA2ytGxXROZgdFcmfHeEehEtTHe2dg==}
+  '@pagopa/interop-outbound-models@2.0.0':
+    resolution: {integrity: sha512-q/8IA/lT/pG5fW51QowwewJ1Rmr7PaS/0EAE0gXEpgT3PBPn6WhMpnfTO+R6w5FnZ1ZOQCJ/pYgU4CewlBlu3Q==}
 
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
@@ -9848,6 +10043,9 @@ packages:
   '@types/mime@1.3.5':
     resolution: {integrity: sha512-/pyBZWSLD2n0dcHE3hq8s8ZvcETHtEuF+3E7XVt0Ig2nvsVQXdghHVcEkIWjy9A0wKfTn97a/PSDYohKIlnP/w==}
 
+  '@types/moo@0.5.10':
+    resolution: {integrity: sha512-W6KzyZjXUYpwQfLK1O1UDzqcqYlul+lO7Bt71luyIIyNlOZwJaNeWWdqFs1C/f2hohZvUFHMk6oFNe9Rg48DbA==}
+
   '@types/ms@2.1.0':
     resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
 
@@ -9933,6 +10131,9 @@ packages:
 
   '@types/uuid@9.0.8':
     resolution: {integrity: sha512-jg+97EGIcY9AGHJJRaaPVgetKDsrTgbRjQ5Msgjh/DQKEFl0DtyRr/VCOyD1T2R1MNeWPK/u7JoGhlDZnKBAfA==}
+
+  '@types/validator@13.15.10':
+    resolution: {integrity: sha512-T8L6i7wCuyoK8A/ZeLYt1+q0ty3Zb9+qbSSvrIVitzT3YjZqkTZ40IbRsPanlB4h1QB3JVL1SYCdR6ngtFYcuA==}
 
   '@types/yauzl@2.10.3':
     resolution: {integrity: sha512-oJoftv0LSuaDZE3Le4DbKX+KS9G36NzOeSap90UIK0yMA/NhKJhqlSGtNDORNRaIbQfzjXDrQa0ytJ6mNRGz/Q==}
@@ -12281,6 +12482,9 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
+  moo@0.5.3:
+    resolution: {integrity: sha512-m2fmM2dDm7GZQsY7KK2cme8agi+AAljILjQnof7p1ZMDe6dQ4bdnSMx0cPppudoeNv5hEFQirN6u+O4fDE0IWA==}
+
   ms@2.0.0:
     resolution: {integrity: sha512-Tpp60P6IUJDTuOq/5Z8cdskzJujfwqfOTkrwIwj7IRISpnkJnT6SyJ4PCPnGMoFjC9ddhal5KVIYtAt97ix05A==}
 
@@ -13725,6 +13929,10 @@ packages:
 
   validate-npm-package-name@3.0.0:
     resolution: {integrity: sha512-M6w37eVCMMouJ9V/sdPGnC5H4uDr73/+xdq0FBLO3TFFX1+7wiUY6Es328NN+y43tmY+doUdN9g9J21vqB7iLw==}
+
+  validator@13.15.35:
+    resolution: {integrity: sha512-TQ5pAGhd5whStmqWvYF4OjQROlmv9SMFVt37qoCBdqRffuuklWYQlCNnEs2ZaIBD1kZRNnikiZOS1eqgkar0iw==}
+    engines: {node: '>= 0.10'}
 
   vary@1.1.2:
     resolution: {integrity: sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg==}
@@ -16275,13 +16483,7 @@ snapshots:
       - supports-color
       - vitest
 
-  '@pagopa/interop-outbound-models@1.8.25':
-    dependencies:
-      '@protobuf-ts/runtime': 2.9.4
-      ts-pattern: 5.2.0
-      zod: 3.23.8
-
-  '@pagopa/interop-outbound-models@1.8.27':
+  '@pagopa/interop-outbound-models@2.0.0':
     dependencies:
       '@protobuf-ts/runtime': 2.9.4
       ts-pattern: 5.2.0
@@ -17885,6 +18087,8 @@ snapshots:
 
   '@types/mime@1.3.5': {}
 
+  '@types/moo@0.5.10': {}
+
   '@types/ms@2.1.0': {}
 
   '@types/multer@1.4.13':
@@ -17988,6 +18192,8 @@ snapshots:
   '@types/urijs@1.19.25': {}
 
   '@types/uuid@9.0.8': {}
+
+  '@types/validator@13.15.10': {}
 
   '@types/yauzl@2.10.3':
     dependencies:
@@ -20618,6 +20824,8 @@ snapshots:
       requirejs: 2.3.8
       requirejs-config-file: 4.0.0
 
+  moo@0.5.3: {}
+
   ms@2.0.0: {}
 
   ms@2.1.2: {}
@@ -22258,6 +22466,8 @@ snapshots:
   validate-npm-package-name@3.0.0:
     dependencies:
       builtins: 1.0.3
+
+  validator@13.15.35: {}
 
   vary@1.1.2: {}
 

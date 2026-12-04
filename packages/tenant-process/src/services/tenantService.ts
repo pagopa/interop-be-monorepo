@@ -3,6 +3,7 @@ import { bffApi, tenantApi } from "pagopa-interop-api-clients";
 import {
   DB,
   eventRepository,
+  getLatestEventAfterVersion,
   Logger,
   WithLogger,
   AppContext,
@@ -15,7 +16,13 @@ import {
   isUiAuthData,
   M2MAdminAuthData,
   validateNoHyperlinksSafe,
+  assertFeatureFlagEnabled,
 } from "pagopa-interop-commons";
+import {
+  ContactDBConnection,
+  insertContact,
+  readContactEmail,
+} from "pagopa-interop-contact-data-db-models";
 import {
   Attribute,
   AttributeId,
@@ -36,19 +43,25 @@ import {
   unsafeBrandId,
   TenantMail,
   TenantEvent,
-  tenantMailKind,
+  TenantEventV3,
+  fromTenantV3,
+  eventConflictError,
+  genericInternalError,
   TenantFeatureCertifier,
   CorrelationId,
   tenantKind,
+  tenantMailKind,
   AgreementId,
   Agreement,
   AgreementState,
   DelegationId,
   TenantRevoker,
+  ContactId,
 } from "pagopa-interop-models";
 import { ExternalId } from "pagopa-interop-models";
 import { match, P } from "ts-pattern";
 
+import { config } from "../config/config.js";
 import { fromApiTenantFeature } from "../model/domain/apiConverter.js";
 import {
   attributeAlreadyRevoked,
@@ -76,6 +89,8 @@ import {
   certifiedDiscreteAttributeAlreadyAssigned,
   tenantNotFoundByRemoteId,
   tenantUpdateVersionMismatch,
+  tenantContactNotFound,
+  tenantLegacyMailsNotMigrated,
 } from "../model/domain/errors.js";
 import { ApiGetTenantsFilters } from "../model/domain/models.js";
 import {
@@ -91,6 +106,8 @@ import {
   toCreateEventTenantCertifiedAttributeRevoked,
   toCreateEventTenantMailDeleted,
   toCreateEventTenantMailAdded,
+  toCreateEventTenantContactAdded,
+  toCreateEventTenantContactDeleted,
   toCreateEventTenantVerifiedAttributeAssigned,
   toCreateEventMaintenanceTenantPromotedToCertifier,
   toCreateEventTenantVerifiedAttributeRevoked,
@@ -120,6 +137,7 @@ import {
   assertTenantAllowedForDelegation,
   getTenantKind,
   isFeatureAssigned,
+  assertTenantMailsAllowed,
 } from "./validators.js";
 
 const retrieveTenant = async (
@@ -132,6 +150,40 @@ const retrieveTenant = async (
   }
   return tenant;
 };
+
+// The projection can still show "no contact" just after a successful POST,
+// or the previous contact just after a successful DELETE.
+async function retrieveTenantForContactRemoval(
+  tenantId: TenantId,
+  readModel: ReadModelServiceSQL,
+  eventStore: DB
+): Promise<WithMetadata<Tenant>> {
+  const projected = await retrieveTenant(tenantId, readModel);
+  const latest = await getLatestEventAfterVersion(
+    eventStore,
+    tenantId,
+    projected.metadata.version
+  );
+  if (!latest) {
+    return projected;
+  }
+  if (latest.event_version !== 3) {
+    throw eventConflictError(undefined, tenantId, projected.metadata.version);
+  }
+  const event = TenantEventV3.parse(latest);
+  if (event.type === "MaintenanceTenantDeleted") {
+    throw tenantNotFound(tenantId);
+  }
+  if (!event.data.tenant) {
+    throw genericInternalError(
+      `Missing tenant in ${event.type} event for ${tenantId}`
+    );
+  }
+  return {
+    data: fromTenantV3(event.data.tenant),
+    metadata: { version: Number(latest.version) },
+  };
+}
 
 const retrieveTenantByExternalId = async ({
   tenantOrigin,
@@ -260,7 +312,8 @@ function isActiveCertifiedDiscreteTenantAttribute(
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 export function tenantServiceBuilder(
   dbInstance: DB,
-  readModelService: ReadModelServiceSQL
+  readModelService: ReadModelServiceSQL,
+  contactDB: ContactDBConnection
 ) {
   const repository = eventRepository(dbInstance, tenantEventToBinaryData);
   return {
@@ -472,7 +525,7 @@ export function tenantServiceBuilder(
           attributes: [],
           externalId: tenantSeed.externalId,
           features: [],
-          mails: formatTenantMail(tenantSeed.digitalAddress),
+          mails: [],
           selfcareId: tenantSeed.selfcareId,
           onboardedAt: new Date(tenantSeed.onboardedAt),
           subUnitType: tenantSeed.subUnitType,
@@ -2050,6 +2103,20 @@ export function tenantServiceBuilder(
     ): Promise<void> {
       logger.info(`Maintenance update Tenant ${tenantId}`);
 
+      const {
+        features: apiFeatures,
+        contactId,
+        ...restTenantUpdate
+      } = tenantUpdate;
+
+      if (restTenantUpdate.mails.length > 0) {
+        assertTenantMailsAllowed(tenantId);
+      }
+
+      if (contactId !== undefined) {
+        assertFeatureFlagEnabled(config, "featureFlagTenantEventsV3");
+      }
+
       const tenant = await retrieveTenant(tenantId, readModelService);
 
       if (version !== tenant.metadata.version) {
@@ -2059,8 +2126,6 @@ export function tenantServiceBuilder(
           version
         );
       }
-
-      const { features: apiFeatures, ...restTenantUpdate } = tenantUpdate;
 
       const convertedTenantUpdate = {
         ...restTenantUpdate,
@@ -2078,6 +2143,9 @@ export function tenantServiceBuilder(
         selfcareInstitutionType: convertedTenantUpdate.selfcareInstitutionType,
         ...(apiFeatures !== undefined && {
           features: apiFeatures.map(fromApiTenantFeature),
+        }),
+        ...(contactId !== undefined && {
+          contactId: unsafeBrandId<ContactId>(contactId),
         }),
         updatedAt: new Date(),
       };
@@ -2102,6 +2170,8 @@ export function tenantServiceBuilder(
       { authData, logger, correlationId }: WithLogger<AppContext<UIAuthData>>
     ): Promise<void> {
       logger.info(`Deleting mail ${mailId} to Tenant ${tenantId}`);
+
+      assertTenantMailsAllowed(tenantId);
 
       await assertRequesterAllowed(tenantId, authData);
 
@@ -2138,6 +2208,8 @@ export function tenantServiceBuilder(
       { authData, logger, correlationId }: WithLogger<AppContext<UIAuthData>>
     ): Promise<void> {
       logger.info(`Adding mail of kind ${mailSeed.kind} to Tenant ${tenantId}`);
+
+      assertTenantMailsAllowed(tenantId);
 
       validateNoHyperlinksSafe(mailSeed.description);
 
@@ -2183,6 +2255,133 @@ export function tenantServiceBuilder(
           correlationId
         )
       );
+    },
+
+    async getTenantContact(
+      tenantId: TenantId,
+      { logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<tenantApi.TenantContactMail> {
+      const { data: tenant } = await retrieveTenant(tenantId, readModelService);
+      if (tenant.contactId) {
+        const address = await readContactEmail(
+          contactDB,
+          tenant.contactId
+        ).catch(() => {
+          throw genericInternalError(
+            `Unable to read contact ${tenant.contactId} for tenant ${tenantId}`
+          );
+        });
+        if (address !== undefined) {
+          return { address };
+        }
+        logger.warn(
+          `Missing contact ${tenant.contactId} for tenant ${tenantId}`
+        );
+      } else {
+        const mail = getLatestTenantMailOfKind(
+          tenant.mails,
+          tenantMailKind.ContactEmail
+        );
+        if (mail) {
+          return { address: mail.address, description: mail.description };
+        }
+      }
+      throw tenantContactNotFound(tenantId);
+    },
+
+    async addTenantContact(
+      {
+        tenantId,
+        address,
+      }: {
+        tenantId: TenantId;
+        address: string;
+      },
+      {
+        authData,
+        logger,
+        correlationId,
+      }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
+    ): Promise<WithMetadata<Tenant>> {
+      logger.info(`Setting contact for Tenant ${tenantId}`);
+
+      assertFeatureFlagEnabled(config, "featureFlagTenantEventsV3");
+
+      await assertRequesterAllowed(tenantId, authData);
+
+      const tenant = await retrieveTenant(tenantId, readModelService);
+
+      const contactId = generateId<ContactId>();
+      const updatedTenant: Tenant = {
+        ...tenant.data,
+        contactId,
+        updatedAt: new Date(),
+      };
+
+      const event = toCreateEventTenantContactAdded(
+        tenant.metadata.version,
+        updatedTenant,
+        contactId,
+        correlationId
+      );
+      // Persist the contact first. An uncertain event-store outcome must never
+      // trigger deletion of a contact that a committed event may reference.
+      await insertContact(contactDB, contactId, address);
+      const { newVersion } = await repository.createEvent(event);
+
+      return {
+        data: updatedTenant,
+        metadata: { version: newVersion },
+      };
+    },
+
+    async deleteTenantContact(
+      tenantId: TenantId,
+      {
+        authData,
+        logger,
+        correlationId,
+      }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
+    ): Promise<WithMetadata<Tenant>> {
+      logger.info(`Deleting current contact from Tenant ${tenantId}`);
+
+      assertFeatureFlagEnabled(config, "featureFlagTenantEventsV3");
+
+      await assertRequesterAllowed(tenantId, authData);
+
+      const tenant = await retrieveTenantForContactRemoval(
+        tenantId,
+        readModelService,
+        dbInstance
+      );
+
+      const { contactId } = tenant.data;
+      if (!contactId) {
+        if (tenant.data.mails.length > 0) {
+          throw tenantLegacyMailsNotMigrated(tenantId);
+        }
+        return tenant;
+      }
+
+      const updatedTenant: Tenant = {
+        ...tenant.data,
+        contactId: undefined,
+        updatedAt: new Date(),
+      };
+
+      const { newVersion } = await repository.createEvent(
+        toCreateEventTenantContactDeleted(
+          tenant.metadata.version,
+          updatedTenant,
+          contactId,
+          correlationId
+        )
+      );
+
+      return {
+        data: updatedTenant,
+        metadata: { version: newVersion },
+      };
     },
 
     async getProducers(
@@ -3192,24 +3391,6 @@ function validateAddress(address: string): string {
     throw notValidMailAddress();
   }
   return sanitizedMail;
-}
-
-function formatTenantMail(
-  digitalAddress: tenantApi.MailSeed | undefined
-): TenantMail[] {
-  if (!digitalAddress) {
-    return [];
-  }
-  const validatedAddress = validateAddress(digitalAddress.address);
-  return [
-    {
-      id: crypto.createHash("sha256").update(validatedAddress).digest("hex"),
-      kind: tenantMailKind.DigitalAddress,
-      address: validatedAddress,
-      description: digitalAddress.description,
-      createdAt: new Date(),
-    },
-  ];
 }
 
 export type TenantService = ReturnType<typeof tenantServiceBuilder>;
