@@ -141,12 +141,12 @@ catalogs:
     '@types/swagger-ui-express':
       specifier: 4.1.8
       version: 4.1.8
-    '@vitejs/plugin-react':
-      specifier: 4.7.0
-      version: 4.7.0
     '@types/validator':
       specifier: 13.15.10
       version: 13.15.10
+    '@vitejs/plugin-react':
+      specifier: 4.7.0
+      version: 4.7.0
     '@xmldom/xmldom':
       specifier: 0.9.12
       version: 0.9.12
@@ -384,12 +384,12 @@ catalogs:
     uuid:
       specifier: 14.0.0
       version: 14.0.0
-    vite:
-      specifier: 6.4.3
-      version: 6.4.3
     validator:
       specifier: 13.15.35
       version: 13.15.35
+    vite:
+      specifier: 6.4.3
+      version: 6.4.3
     vitest:
       specifier: 4.1.0
       version: 4.1.0
@@ -460,8 +460,8 @@ importers:
   packages/agreement-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 2.0.0-adeguamento.dpia.1
-        version: 2.0.0-adeguamento.dpia.1
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -1548,8 +1548,8 @@ importers:
   packages/catalog-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 2.0.0-adeguamento.dpia.1
-        version: 2.0.0-adeguamento.dpia.1
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -2633,8 +2633,8 @@ importers:
   packages/delegation-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 2.0.0-adeguamento.dpia.1
-        version: 2.0.0-adeguamento.dpia.1
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -3787,8 +3787,8 @@ importers:
   packages/eservice-template-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 2.0.0-adeguamento.dpia.1
-        version: 2.0.0-adeguamento.dpia.1
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -5964,8 +5964,8 @@ importers:
   packages/purpose-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 2.0.0-adeguamento.dpia.1
-        version: 2.0.0-adeguamento.dpia.1
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -6205,8 +6205,8 @@ importers:
   packages/purpose-template-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 2.0.0-adeguamento.dpia.1
-        version: 2.0.0-adeguamento.dpia.1
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -6912,8 +6912,8 @@ importers:
   packages/tenant-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 2.0.0-adeguamento.dpia.1
-        version: 2.0.0-adeguamento.dpia.1
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -8805,11 +8805,8 @@ packages:
     peerDependencies:
       eslint: ^9.39.2
 
-  '@pagopa/interop-outbound-models@2.0.0-adeguamento.dpia.1':
-    resolution: {integrity: sha512-fDxmf6bylZ75PL5lTSxgy7vW/C8WMsHaCSs8lmhiZsPak1CcT6K+eOGqZtNZCaywzeCNx38oKxvgCN6Lc1/3VQ==}
-
-  '@pagopa/interop-outbound-models@1.8.27':
-    resolution: {integrity: sha512-NlAP9fHYvSo84J1uug1LYJ9arulFL6zI7Y13HjF1mOWlAwQheCO6/7ZlMA2ytGxXROZgdFcmfHeEehEtTHe2dg==}
+  '@pagopa/interop-outbound-models@2.0.0':
+    resolution: {integrity: sha512-q/8IA/lT/pG5fW51QowwewJ1Rmr7PaS/0EAE0gXEpgT3PBPn6WhMpnfTO+R6w5FnZ1ZOQCJ/pYgU4CewlBlu3Q==}
 
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
@@ -16548,13 +16545,7 @@ snapshots:
       - supports-color
       - vitest
 
-  '@pagopa/interop-outbound-models@2.0.0-adeguamento.dpia.1':
-    dependencies:
-      '@protobuf-ts/runtime': 2.9.4
-      ts-pattern: 5.2.0
-      zod: 4.6.6
-
-  '@pagopa/interop-outbound-models@1.8.27':
+  '@pagopa/interop-outbound-models@2.0.0':
     dependencies:
       '@protobuf-ts/runtime': 2.9.4
       ts-pattern: 5.2.0
