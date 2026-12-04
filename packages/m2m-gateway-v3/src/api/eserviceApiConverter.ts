@@ -1,6 +1,53 @@
-import { catalogApi, m2mGatewayApiV3 } from "pagopa-interop-api-clients";
+import {
+  catalogApi,
+  m2mGatewayApiV3,
+  toCatalogPersonalDataRejectionProblem,
+} from "pagopa-interop-api-clients";
+import { catalogErrorCodes } from "pagopa-interop-commons";
+import {
+  emptyErrorMapper,
+  serviceErrorCode,
+  serviceName,
+} from "pagopa-interop-models";
 
+import { makeApiProblem } from "../model/errors.js";
 import { toM2MGatewayApiRiskAnalysisForm } from "./riskAnalysisFormApiConverter.js";
+
+const descriptionPublicFields = new Map([["description", "description"]]);
+const personalDataRejectedCode = `${serviceErrorCode[serviceName.CATALOG_PROCESS]}-${catalogErrorCodes.personalDataRejected}`;
+
+export function toM2MPersonalDataRejectionProblem(
+  error: unknown,
+  ctx: Parameters<typeof makeApiProblem>[2],
+  publicFields: ReadonlyMap<string, string> = descriptionPublicFields
+): m2mGatewayApiV3.Problem | undefined {
+  try {
+    const rejection = toCatalogPersonalDataRejectionProblem(
+      error,
+      publicFields,
+      personalDataRejectedCode
+    );
+    if (rejection === undefined) {
+      return undefined;
+    }
+    const problem = makeApiProblem(rejection.error, emptyErrorMapper, ctx);
+    const errors = rejection.errors?.map(({ code, detail }) => ({
+      code,
+      detail,
+    }));
+    return m2mGatewayApiV3.Problem.parse(
+      errors ? { ...problem, errors } : problem
+    );
+  } catch {
+    return m2mGatewayApiV3.Problem.parse(
+      makeApiProblem(
+        new Error("Invalid Catalog personal data rejection"),
+        emptyErrorMapper,
+        ctx
+      )
+    );
+  }
+}
 
 export function toGetEServicesQueryParams(
   params: m2mGatewayApiV3.GetEServicesQueryParams
