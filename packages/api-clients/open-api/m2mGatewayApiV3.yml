@@ -894,6 +894,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /consumerDelegations:
     get:
       tags:
@@ -16592,6 +16594,23 @@ components:
           $ref: "#/components/headers/IntegrityRest02AgidJwtSignatureHeader"
     Conflict:
       description: Conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      headers:
+        X-Rate-Limit-Limit:
+          $ref: "#/components/headers/RateLimitLimitHeader"
+        X-Rate-Limit-Remaining:
+          $ref: "#/components/headers/RateLimitRemainingHeader"
+        X-Rate-Limit-Interval:
+          $ref: "#/components/headers/RateLimitIntervalHeader"
+        Digest:
+          $ref: "#/components/headers/IntegrityRest02DigestHeader"
+        Agid-JWT-Signature:
+          $ref: "#/components/headers/IntegrityRest02AgidJwtSignatureHeader"
+    ServiceUnavailable:
+      description: Service Unavailable
       content:
         application/problem+json:
           schema:
