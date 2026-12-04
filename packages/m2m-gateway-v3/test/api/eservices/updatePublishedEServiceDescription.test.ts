@@ -533,11 +533,11 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
       const metadata = legacy
         ? {}
         : {
-          fieldId: "description",
-          detectedCategories: malformed
-            ? undefined
-            : ["IT_FISCAL_CODE", "EMAIL_ADDRESS", "EMAIL_ADDRESS"],
-        };
+            fieldId: "description",
+            detectedCategories: malformed
+              ? undefined
+              : ["IT_FISCAL_CODE", "EMAIL_ADDRESS", "EMAIL_ADDRESS"],
+          };
       const problem = {
         type: "about:blank",
         status: 400,
@@ -577,18 +577,18 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
             errors:
               legacy || malformed || httpStatus !== 400
                 ? [
-                  {
-                    code: "001-0079",
-                    detail: "The description contains personal data",
-                  },
-                ]
+                    {
+                      code: "001-0079",
+                      detail: "The description contains personal data",
+                    },
+                  ]
                 : [
-                  {
-                    code: "001-0079",
-                    detail:
-                      'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Edit the text and try again.',
-                  },
-                ],
+                    {
+                      code: "001-0079",
+                      detail:
+                        'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Edit the text and try again.',
+                    },
+                  ],
           });
           expect(Object.keys(res.body.errors[0]).sort()).toEqual([
             "code",
