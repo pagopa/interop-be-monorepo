@@ -1,6 +1,8 @@
 import {
   createPersonalDataPrevention,
   genericLogger,
+  readPersonalDataRejection,
+  personalDataRejected,
   InteropInternalToken,
   InteropTokenGenerator,
   RefreshableInteropToken,
@@ -203,6 +205,248 @@ describe("reusable personal data prevention", () => {
     ).resolves.toBeUndefined();
     expect(generate).toHaveBeenCalledTimes(1);
     expect(transport).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(warning);
+  });
+});
+
+describe("safe rejection metadata reader", () => {
+  it("projects valid metadata and copies categories in stable order", () => {
+    expect(typeof readPersonalDataRejection).toBe("function");
+    const categories = ["IT_PHONE_NUMBER", "EMAIL_ADDRESS"];
+    const payload = {
+      violations: [
+        { fieldId: "subject", detectedCategories: categories, text: "PRIVATE" },
+        { fieldId: "body", detectedCategories: ["IT_CIE"] },
+      ],
+      token: "PRIVATE",
+      cause: new Error("PRIVATE"),
+    };
+    const result = readPersonalDataRejection(payload);
+    expect(result).toEqual({
+      violations: [
+        { fieldId: "subject", detectedCategories: categories },
+        { fieldId: "body", detectedCategories: ["IT_CIE"] },
+      ],
+    });
+    expect(result?.violations).not.toBe(payload.violations);
+    expect(result?.violations[0]).not.toBe(payload.violations[0]);
+    expect(result?.violations[0].detectedCategories).not.toBe(categories);
+    categories.push("CHANGED");
+    expect(result?.violations[0].detectedCategories).toEqual([
+      "IT_PHONE_NUMBER",
+      "EMAIL_ADDRESS",
+    ]);
+  });
+});
+
+describe("untrusted rejection metadata", () => {
+  it.each(["FUTURE_CATEGORY", "PHONE_NUMBER", ""])(
+    "drops the entire enrichment for unknown category %j but keeps rejection blocking",
+    async (category) => {
+      const violations = [
+        { fieldId: "subject", detectedCategories: ["EMAIL_ADDRESS"] },
+        { fieldId: "body", detectedCategories: ["IT_CIE", category] },
+      ];
+      expect(readPersonalDataRejection({ violations })).toBeUndefined();
+      expect(personalDataRejected({ violations })).not.toHaveProperty(
+        "violations"
+      );
+      const warn = vi.spyOn(context.logger, "warn");
+      const error = await createPersonalDataPrevention({
+        transport: vi.fn().mockResolvedValue({ results: violations }),
+        ...manager(),
+      })
+        .assertAllowed(request, context)
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(InternalError);
+      expect(error).toMatchObject({
+        code: "PERSONAL_DATA_REJECTED",
+        detail: "Personal data rejected",
+      });
+      expect(error).not.toHaveProperty("violations");
+      expect(warn).not.toHaveBeenCalled();
+    }
+  );
+  it.each([
+    undefined,
+    null,
+    {},
+    { violations: [] },
+    { violations: [{ fieldId: "", detectedCategories: ["EMAIL_ADDRESS"] }] },
+    { violations: [{ fieldId: "subject", detectedCategories: [] }] },
+    { violations: [{ fieldId: 1, detectedCategories: [1] }] },
+  ])("returns no metadata for invalid payload %#", (payload) => {
+    expect(readPersonalDataRejection(payload)).toBeUndefined();
+  });
+  it.each(["violations", "fieldId", "detectedCategories", "category", "proxy"])(
+    "does not leak throwing %s access",
+    (property) => {
+      const categories = ["EMAIL_ADDRESS"];
+      const violation = { fieldId: "subject", detectedCategories: categories };
+      const payload = { violations: [violation] };
+      const fail = (): never => {
+        throw new Error("PRIVATE_GETTER");
+      };
+      if (property === "proxy") {
+        expect(
+          readPersonalDataRejection(new Proxy({}, { get: fail }))
+        ).toBeUndefined();
+      } else {
+        Object.defineProperty(
+          property === "violations"
+            ? payload
+            : property === "category"
+              ? categories
+              : violation,
+          property === "category" ? "0" : property,
+          { get: fail }
+        );
+        expect(readPersonalDataRejection(payload)).toBeUndefined();
+      }
+    }
+  );
+});
+
+describe("structured rejection factory", () => {
+  it("retains only validated copied metadata on a fresh InternalError", () => {
+    const payload = {
+      violations: [
+        {
+          fieldId: "subject",
+          detectedCategories: ["EMAIL_ADDRESS"],
+          text: "PRIVATE",
+        },
+      ],
+      token: "PRIVATE",
+    };
+    const error = personalDataRejected(payload);
+    expect(Object.getPrototypeOf(error)).toBe(InternalError.prototype);
+    expect(readPersonalDataRejection(error)).toEqual({
+      violations: [
+        { fieldId: "subject", detectedCategories: ["EMAIL_ADDRESS"] },
+      ],
+    });
+    payload.violations[0].detectedCategories.push("CHANGED");
+    expect(
+      readPersonalDataRejection(error)?.violations[0].detectedCategories
+    ).toEqual(["EMAIL_ADDRESS"]);
+    expect(
+      JSON.stringify(Object.getOwnPropertyDescriptors(error))
+    ).not.toContain("PRIVATE");
+  });
+  it.each([
+    undefined,
+    {},
+    { violations: [] },
+    {
+      get violations(): never {
+        throw new Error("PRIVATE");
+      },
+    },
+  ])("uses the generic sanitized fallback %#", (payload) => {
+    const error = personalDataRejected(payload);
+    expect(error).toBeInstanceOf(InternalError);
+    expect(error).toMatchObject({
+      code: "PERSONAL_DATA_REJECTED",
+      detail: "Personal data rejected",
+      message: "Personal data rejected",
+    });
+    expect(error).not.toHaveProperty("violations");
+    expect(error).not.toHaveProperty("cause");
+  });
+});
+
+describe("structured capability rejection", () => {
+  it("blocks a neutral subject/body batch with ordered copied metadata", async () => {
+    const categories = ["IT_PHONE_NUMBER", "EMAIL_ADDRESS"];
+    const response = {
+      results: [
+        { fieldId: "subject", detectedCategories: ["IT_CIE"] },
+        { fieldId: "summary", detectedCategories: [] },
+        { fieldId: "body", detectedCategories: categories },
+      ],
+    };
+    const input = {
+      fields: response.results.map(({ fieldId }) => ({
+        fieldId,
+        text: "PRIVATE_TEXT",
+      })),
+    };
+    const warn = vi.spyOn(context.logger, "warn");
+    const error = await createPersonalDataPrevention({
+      transport: vi.fn().mockResolvedValue(response),
+      ...manager(),
+    })
+      .assertAllowed(input, context)
+      .catch((caught: unknown) => caught);
+    expect(readPersonalDataRejection(error)).toEqual({
+      violations: [response.results[0], response.results[2]],
+    });
+    categories.push("CHANGED");
+    expect(
+      readPersonalDataRejection(error)?.violations[1].detectedCategories
+    ).toEqual(["IT_PHONE_NUMBER", "EMAIL_ADDRESS"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("recognized rejection fallback", () => {
+  it.each(["fieldId", "detectedCategories", "category", "invalid"])(
+    "keeps recognized PII blocking when %s enrichment fails",
+    async (property) => {
+      let reads = 0;
+      const categories = ["EMAIL_ADDRESS"];
+      const result = { fieldId: "subject", detectedCategories: categories };
+      if (property === "invalid") {
+        result.fieldId = "";
+      } else if (property === "category") {
+        Object.defineProperty(categories, "0", {
+          get: () => {
+            throw new Error("PRIVATE");
+          },
+        });
+      } else {
+        Object.defineProperty(result, property, {
+          get: () => {
+            if (property === "detectedCategories" && reads++ === 0) {
+              return categories;
+            }
+            throw new Error("PRIVATE");
+          },
+        });
+      }
+      const warn = vi.spyOn(context.logger, "warn");
+      const error = await createPersonalDataPrevention({
+        transport: vi.fn().mockResolvedValue({ results: [result] }),
+        ...manager(),
+      })
+        .assertAllowed(request, context)
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(InternalError);
+      expect(error).toMatchObject({
+        code: "PERSONAL_DATA_REJECTED",
+        message: "Personal data rejected",
+      });
+      expect(error).not.toHaveProperty("violations");
+      expect(error).not.toHaveProperty("cause");
+      expect(
+        JSON.stringify(Object.getOwnPropertyDescriptors(error))
+      ).not.toContain("PRIVATE");
+      expect(warn).not.toHaveBeenCalled();
+    }
+  );
+  it("fails open on malformed category lists before recognizing a rejection", async () => {
+    const warn = vi.spyOn(context.logger, "warn");
+    await expect(
+      createPersonalDataPrevention({
+        transport: vi.fn().mockResolvedValue({
+          results: [
+            { fieldId: "subject", detectedCategories: "EMAIL_ADDRESS" },
+          ],
+        }),
+        ...manager(),
+      }).assertAllowed(request, context)
+    ).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledExactlyOnceWith(warning);
   });
 });

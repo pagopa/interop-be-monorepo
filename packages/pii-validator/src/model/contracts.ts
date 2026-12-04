@@ -1,6 +1,6 @@
+import { PiiCategory } from "pagopa-interop-commons";
 import { z } from "zod";
 
-import { PiiCategory } from "./categories.js";
 import { invalidDetectionResponse } from "./errors.js";
 
 const DetectionField = z

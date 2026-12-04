@@ -1,7 +1,7 @@
 import { piiValidatorApi } from "pagopa-interop-api-clients";
+import { PiiCategory, piiCategories } from "pagopa-interop-commons";
 import { describe, expect, it } from "vitest";
 
-import { PiiCategory, piiCategories } from "../../src/model/categories.js";
 import { DetectionResponse } from "../../src/model/contracts.js";
 import { detectCategories } from "../../src/services/recognizers.js";
 
