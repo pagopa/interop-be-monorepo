@@ -14,6 +14,26 @@ export const errorMessages = [
   },
   {
     "process": "Delegation Process",
+    "error": "tenantNotAllowedToDelegation",
+    "errorCode": "010-0007",
+    "bffEndpoint": "POST /producers/delegations",
+    "copy": {
+      "it": "Non puoi scegliere questo ente per la delega all’erogazione perché non è più disponibile a riceverla. Scegli un altro ente.",
+      "en": "You can't select this party for the production delegation because it is no longer available to receive it. Select another party."
+    }
+  },
+  {
+    "process": "Delegation Process",
+    "error": "tenantNotAllowedToDelegation",
+    "errorCode": "010-0007",
+    "bffEndpoint": "POST /consumers/delegations",
+    "copy": {
+      "it": "Non puoi scegliere questo ente per la delega alla fruizione perché non è più disponibile a riceverla. Scegli un altro ente.",
+      "en": "You can't select this party for the consumption delegation because it is no longer available to receive it. Select another party."
+    }
+  },
+  {
+    "process": "Delegation Process",
     "error": "incorrectState",
     "errorCode": "010-0011",
     "bffEndpoint": "POST /producers/delegations/:delegationId/approve",
@@ -330,6 +350,16 @@ export const errorMessages = [
     "copy": {
       "it": "Non puoi inserire un link nel nome o nella descrizione della finalità. Rimuovi il link e riprova.",
       "en": "You can't include a link in the purpose name or description. Remove the link and try again."
+    }
+  },
+  {
+    "process": "Purpose Process",
+    "error": "riskAnalysisValidationFailed",
+    "errorCode": "004-0014",
+    "bffEndpoint": "POST /purposes/:purposeId",
+    "copy": {
+      "it": "Non puoi inserire un link in una risposta dell’analisi del rischio. Rimuovi il link e riprova.",
+      "en": "You can't include a link in a risk analysis answer. Remove the link and try again."
     }
   },
   {
@@ -933,6 +963,16 @@ export const errorMessages = [
     }
   },
   {
+    "process": "Catalog Process",
+    "error": "eServiceNameDuplicateForProducer",
+    "errorCode": "001-007",
+    "bffEndpoint": "PUT /eservices/:eServiceId",
+    "copy": {
+      "it": "Esiste già un e-service con lo stesso nome. Scegli un altro nome.",
+      "en": "There is already an e-service with the same name. Choose a different name."
+    }
+  },
+  {
     "process": "Attribute Registry Process",
     "error": "attributeDuplicate",
     "errorCode": "003-0002",
@@ -1214,6 +1254,16 @@ export const errorMessages = [
   },
   {
     "process": "Authorization Process",
+    "error": "tenantNotAllowedOnEService",
+    "errorCode": "006-0025",
+    "bffEndpoint": "POST /producerKeychains/:producerKeychainId/eservices",
+    "copy": {
+      "it": "Non puoi associare un portachiavi a questo e-service perché lo gestisci in delega. Può associarlo solo l'ente delegante.",
+      "en": "You can't associate a keychain with this e-service because you manage it as a delegate. Only the delegating party can associate it."
+    }
+  },
+  {
+    "process": "Authorization Process",
     "error": "eserviceInArchivedState",
     "errorCode": "006-0040",
     "bffEndpoint": "POST /producerKeychains/:producerKeychainId/eservices",
@@ -1340,6 +1390,16 @@ export const errorMessages = [
     "copy": {
       "it": "Non puoi inserire un link nel nome del documento. Rimuovi il link e riprova.",
       "en": "You can't include a link in the document name. Remove the link and try again."
+    }
+  },
+  {
+    "process": "EService Template Process",
+    "error": "eserviceTemplateVersionNotFound",
+    "errorCode": "011-0002",
+    "bffEndpoint": "POST /eservices/templates/:eServiceTemplateId/versions/:eServiceTemplateVersionId/documents",
+    "copy": {
+      "it": "Non puoi caricare il file perché questa bozza di versione del template e-service non è più disponibile.",
+      "en": "You can't upload the file because this draft e-service template version is no longer available."
     }
   },
   {
@@ -1578,8 +1638,8 @@ export const errorMessages = [
     "errorCode": "015-0013",
     "bffEndpoint": "POST /purposeTemplates/:purposeTemplateId/linkResource",
     "copy": {
-      "it": "Non puoi aggiungere questo e-service tra quelli suggeriti perché è stato creato da un template e-service.",
-      "en": "You can't add this e-service to the suggested e-services because it was created from an e-service template."
+      "it": "Non puoi selezionare questo e-service tra quelli suggeriti. Scegli un e-service che eroga dati, con una versione pubblicata e le stesse impostazioni sui dati personali del template finalità. Se l’e-service deriva da un template e-service, seleziona il template di origine, se disponibile.",
+      "en": "You can’t select this e-service to the suggested ones. Choose an e-service that delivers data, with a published version and the same personal data settings as the purpose template. If the e-service was created from an e-service template, select the source template, if available."
     }
   },
   {
@@ -1594,12 +1654,42 @@ export const errorMessages = [
   },
   {
     "process": "Purpose Template Process",
+    "error": "hyperlinkDetectionError",
+    "errorCode": "015-0021",
+    "bffEndpoint": "PUT /purposeTemplates/:purposeTemplateId",
+    "copy": {
+      "it": "Non puoi inserire un link nei campi di testo del template finalità. Rimuovi il link e riprova.",
+      "en": "You can't include a link in the purpose template text fields. Remove the link and try again."
+    }
+  },
+  {
+    "process": "Purpose Template Process",
+    "error": "riskAnalysisTemplateValidationFailed",
+    "errorCode": "015-0004",
+    "bffEndpoint": "PUT /purposeTemplates/:purposeTemplateId",
+    "copy": {
+      "it": "Non puoi inserire un link in una risposta dell’analisi del rischio. Rimuovi il link e riprova.",
+      "en": "You can't include a link in a risk analysis answer. Remove the link and try again."
+    }
+  },
+  {
+    "process": "Purpose Template Process",
     "error": "associationBetweenEServiceTemplateAndPurposeTemplateDoesNotExist",
     "errorCode": "015-0033",
     "bffEndpoint": "POST /purposeTemplates/:purposeTemplateId/unlinkResource",
     "copy": {
       "it": "Questo e-service non è più collegato al template finalità. Aggiorna la pagina.",
       "en": "This e-service is no longer linked to the purpose template. Refresh the page."
+    }
+  },
+  {
+    "process": "Purpose Template Process",
+    "error": "associationBetweenEServiceAndPurposeTemplateAlreadyExists",
+    "errorCode": "015-0014",
+    "bffEndpoint": "POST /purposeTemplates/:purposeTemplateId/linkResource",
+    "copy": {
+      "it": "Questo e-service è già tra quelli suggeriti per questo template finalità. Puoi proseguire senza aggiungerlo di nuovo.",
+      "en": "This e-service is already suggested for this purpose template. You can continue without adding it again."
     }
   },
   {
@@ -1658,8 +1748,8 @@ export const errorMessages = [
     "errorCode": "002-0004",
     "bffEndpoint": "POST /agreements/:agreementId/unsuspend",
     "copy": {
-      "it": "Non puoi riattivare questa richiesta di fruizione perché la versione dell’e-service è in fase di archiviazione o è archiviata. Aggiorna la pagina per vedere il suo stato attuale.",
-      "en": "You cannot reactivate this service request because its e-service version is being archived or has been archived. Refresh the page to see its current status."
+      "it": "Non puoi riattivare questa richiesta di fruizione perché la versione dell’e-service è archiviata. Aggiorna la pagina per vedere il suo stato attuale.",
+      "en": "You cannot reactivate this service request because its e-service version is being archived. Refresh the page to see its current status."
     }
   },
   {
@@ -1954,16 +2044,6 @@ export const errorMessages = [
   },
   {
     "process": "BFF Process",
-    "error": "invalidContentTypeDetected",
-    "errorCode": "008-10013",
-    "bffEndpoint": "POST /eservices/:eServiceId/descriptors/:descriptorId/documents",
-    "copy": {
-      "it": "Non puoi caricare il file perché non è stato possibile verificarne il formato. Scegli un file valido in uno dei formati indicati e riprova.",
-      "en": "You can't upload the file because its format could not be verified. Choose a valid file in one of the listed formats and try again."
-    }
-  },
-  {
-    "process": "BFF Process",
     "error": "interfaceExtractingSoapFieldValueError",
     "errorCode": "008-10017",
     "bffEndpoint": "POST /eservices/:eServiceId/descriptors/:descriptorId/documents",
@@ -1980,16 +2060,6 @@ export const errorMessages = [
     "copy": {
       "it": "Il file OpenAPI o WSDL contiene un URL del server non valido. Correggi l’URL nel file e caricalo di nuovo.",
       "en": "The OpenAPI or WSDL file contains an invalid server URL. Correct the URL in the file and upload it again."
-    }
-  },
-  {
-    "process": "BFF Process",
-    "error": "contentTooLargeError",
-    "errorCode": "008-10031",
-    "bffEndpoint": "POST /eservices/:eServiceId/descriptors/:descriptorId/documents",
-    "copy": {
-      "it": "Il file selezionato è troppo grande. Scegli un file di massimo 3 MB per un’interfaccia o di massimo 10 MB per un documento.",
-      "en": "The selected file is too large. Choose a file up to 3 MB for an interface or up to 10 MB for a document."
     }
   },
   {
@@ -2024,16 +2094,6 @@ export const errorMessages = [
   },
   {
     "process": "BFF Process",
-    "error": "invalidContentTypeDetected",
-    "errorCode": "008-10013",
-    "bffEndpoint": "POST /eservices/templates/:eServiceTemplateId/versions/:eServiceTemplateVersionId/documents",
-    "copy": {
-      "it": "Non puoi caricare questo file perché non è stato possibile verificarne il formato.",
-      "en": "You can't upload this file because its format could not be verified."
-    }
-  },
-  {
-    "process": "BFF Process",
     "error": "interfaceExtractingSoapFieldValueError",
     "errorCode": "008-10017",
     "bffEndpoint": "POST /eservices/templates/:eServiceTemplateId/versions/:eServiceTemplateVersionId/documents",
@@ -2054,32 +2114,12 @@ export const errorMessages = [
   },
   {
     "process": "BFF Process",
-    "error": "contentTooLargeError",
-    "errorCode": "008-10031",
-    "bffEndpoint": "POST /eservices/templates/:eServiceTemplateId/versions/:eServiceTemplateVersionId/documents",
-    "copy": {
-      "it": "Il file selezionato supera la dimensione massima consentita. Scegli un file di massimo 3 MB se stai caricando un’interfaccia, o di massimo 10 MB se stai caricando un documento.",
-      "en": "The selected file exceeds the maximum allowed size. Choose a file up to 3 MB if you're uploading an interface, or up to 10 MB if you're uploading a document."
-    }
-  },
-  {
-    "process": "BFF Process",
     "error": "invalidFileUploadError",
     "errorCode": "008-10033",
     "bffEndpoint": "POST /eservices/templates/:eServiceTemplateId/versions/:eServiceTemplateVersionId/documents",
     "copy": {
       "it": "Il formato del file non è supportato o il contenuto non è valido. Controlla e riprova usando uno dei formati indicati.",
       "en": "The file format is not supported or the content is invalid. Check the file and try again using one of the supported formats."
-    }
-  },
-  {
-    "process": "BFF Process",
-    "error": "invalidContentTypeDetected",
-    "errorCode": "008-10013",
-    "bffEndpoint": "POST /purposeTemplates/:purposeTemplateId/riskAnalysis/answers/:answerId/annotation/documents",
-    "copy": {
-      "it": "Non è stato possibile caricare il file. Puoi caricare solo file in formato PDF.",
-      "en": "The file could not be uploaded. You can only upload PDF files."
     }
   },
   {

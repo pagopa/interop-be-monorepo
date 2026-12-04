@@ -248,6 +248,21 @@ export type FeatureFlagAooUoAttributesConfig = z.infer<
   typeof FeatureFlagAooUoAttributesConfig
 >;
 
+export const FeatureFlagProducerDashboardConfig = z
+  .object({
+    FEATURE_FLAG_PRODUCER_DASHBOARD: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true")
+      .optional(),
+  })
+  .transform((c) => ({
+    featureFlagProducerDashboard: c.FEATURE_FLAG_PRODUCER_DASHBOARD ?? false,
+  }));
+export type FeatureFlagProducerDashboardConfig = z.infer<
+  typeof FeatureFlagProducerDashboardConfig
+>;
+
 type FeatureFlags = FeatureFlagAgreementApprovalPolicyUpdateConfig &
   FeatureFlagApplicationAuditStrictConfig &
   FeatureFlagImprovedProducerVerificationClaimsConfig &
@@ -262,7 +277,8 @@ type FeatureFlags = FeatureFlagAgreementApprovalPolicyUpdateConfig &
   FeatureFlagAttributeCertifiedDiscreteConfig &
   FeatureFlagTenantKindInRiskAnalysisConfig &
   FeatureFlagNewOperatorsConfig &
-  FeatureFlagAooUoAttributesConfig;
+  FeatureFlagAooUoAttributesConfig &
+  FeatureFlagProducerDashboardConfig;
 
 export type FeatureFlagKeys = keyof FeatureFlags & `featureFlag${string}`;
 
