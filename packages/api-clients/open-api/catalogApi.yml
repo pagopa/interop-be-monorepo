@@ -321,7 +321,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/EService"
         "400":
-          $ref: "#/components/responses/EservicePatchBadRequest"
+          $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -2292,7 +2292,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "400":
-          $ref: "#/components/responses/EserviceDescriptionBadRequest"
+          $ref: "#/components/responses/BadRequest"
   /eservices/{eServiceId}/delegationFlags/update:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -3110,19 +3110,7 @@ paths:
 components:
   responses:
     BadRequest:
-      description: Bad Request
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
-    EservicePatchBadRequest:
-      description: Bad Request, including a supplied name or description containing personal data
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
-    EserviceDescriptionBadRequest:
-      description: Bad Request, including a description containing personal data
+      description: Invalid request, including personal data rejected where prevention is enabled.
       content:
         application/problem+json:
           schema:
