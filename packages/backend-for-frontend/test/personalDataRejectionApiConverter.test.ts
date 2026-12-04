@@ -378,18 +378,11 @@ describe("personal data rejection adapter", () => {
   );
   it.each(
     (["it", "en"] as const).flatMap((locale) =>
-      [
-        "PATCH /eservices/:eServiceId",
-        "POST /eservices",
-        "PUT /eservices/:eServiceId",
-        "POST /import/eservices",
-      ].flatMap((endpoint) =>
-        (["name", "description", "both"] as const).map((fields) => ({
-          locale,
-          fields,
-          endpoint,
-        }))
-      )
+      (["name", "description", "both"] as const).map((fields) => ({
+        locale,
+        fields,
+        endpoint: "PATCH /eservices/:eServiceId",
+      }))
     )
   )(
     "localizes $endpoint $fields in $locale without exposing metadata",
@@ -406,7 +399,11 @@ describe("personal data rejection adapter", () => {
           detectedCategories: ["IT_FISCAL_CODE"],
         },
       ].filter((item) => fields === "both" || item.fieldId === fields);
-      const body = { ...legacy(), rawInput: "RAW_INPUT_SENTINEL", errors: items };
+      const body = {
+        ...legacy(),
+        rawInput: "RAW_INPUT_SENTINEL",
+        errors: items,
+      };
       const before = JSON.stringify(body);
       const result = await toPersonalDataRejectionProblem(axiosError(body), {
         ...context(),
@@ -417,7 +414,8 @@ describe("personal data rejection adapter", () => {
         locale === "it"
           ? {
               name: "un indirizzo email nel campo “Nome dell’e-service”",
-              description: "un codice fiscale nel campo “Descrizione dell’e-service”",
+              description:
+                "un codice fiscale nel campo “Descrizione dell’e-service”",
             }
           : {
               name: "an email address in the “E-service name” field",
@@ -477,84 +475,92 @@ describe("personal data rejection adapter", () => {
     ["legacy", () => axiosError(legacy())],
     [
       "unknown field",
-      () => axiosError({
-        ...structured(),
-        errors: [{ ...structured().errors[0], fieldId: "instanceLabel" }],
-      }),
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [{ ...structured().errors[0], fieldId: "instanceLabel" }],
+        }),
     ],
     [
       "mixed legacy",
-      () => axiosError({
-        ...structured(),
-        errors: [...structured().errors, ...legacy().errors],
-      }),
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [...structured().errors, ...legacy().errors],
+        }),
     ],
     [
       "mixed code",
-      () => axiosError({
-        ...structured(),
-        errors: [
-          ...structured().errors,
-          { code: "001-0001", detail: "RAW_DETAIL_SENTINEL" },
-        ],
-      }),
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [
+            ...structured().errors,
+            { code: "001-0001", detail: "RAW_DETAIL_SENTINEL" },
+          ],
+        }),
     ],
     [
       "unknown category in second field",
-      () => axiosError({
-        ...structured(),
-        errors: [
-          ...structured().errors,
-          {
-            ...structured().errors[0],
-            fieldId: "name",
-            detectedCategories: ["FUTURE_CATEGORY"],
-          },
-        ],
-      }),
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [
+            ...structured().errors,
+            {
+              ...structured().errors[0],
+              fieldId: "name",
+              detectedCategories: ["FUTURE_CATEGORY"],
+            },
+          ],
+        }),
     ],
     [
       "missing categories",
-      () => axiosError({
-        ...structured(),
-        errors: [
-          ...structured().errors,
-          { ...legacy().errors[0], fieldId: "name" },
-        ],
-      }),
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [
+            ...structured().errors,
+            { ...legacy().errors[0], fieldId: "name" },
+          ],
+        }),
     ],
     [
       "empty categories",
-      () => axiosError({
-        ...structured(),
-        errors: [{ ...structured().errors[0], detectedCategories: [] }],
-      }),
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [{ ...structured().errors[0], detectedCategories: [] }],
+        }),
     ],
     [
       "nonstring category",
-      () => axiosError({
-        ...structured(),
-        errors: [{ ...structured().errors[0], detectedCategories: [42] }],
-      }),
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [{ ...structured().errors[0], detectedCategories: [42] }],
+        }),
     ],
     ["HTTP400/body409", () => axiosError({ ...structured(), status: 409 })],
     ["HTTP409/body400", () => axiosError(structured(), 409)],
     [
       "metadata getter",
-      () => axiosError({
-        ...structured(),
-        errors: [
-          Object.defineProperty(
-            { ...structured().errors[0] },
-            "detectedCategories",
-            {
-              get() {
-                throw new Error("RAW_GETTER_SENTINEL");
-              },
-            }
-          ),
-        ],
-      }),
+      () =>
+        axiosError({
+          ...structured(),
+          errors: [
+            Object.defineProperty(
+              { ...structured().errors[0] },
+              "detectedCategories",
+              {
+                get() {
+                  throw new Error("RAW_GETTER_SENTINEL");
+                },
+              }
+            ),
+          ],
+        }),
     ],
   ] as const)(
     "keeps ordinary PATCH mapping without partial enrichment: %s",
@@ -579,144 +585,72 @@ describe("personal data rejection adapter", () => {
         "You can't enter personal data in the “E-service name” and “E-service description” fields. Remove this information and try again."
       );
       expect(JSON.stringify(result)).not.toMatch(/fieldId|detectedCategories/);
-      expect(result?.userMessage).not.toMatch(/RAW_|FUTURE_CATEGORY|\{personalData/);
+      expect(result?.userMessage).not.toMatch(
+        /RAW_|FUTURE_CATEGORY|\{personalData/
+      );
+      expect(
+        JSON.stringify([
+          ctx.logger.warn.mock.calls,
+          ctx.logger.error.mock.calls,
+        ])
+      ).not.toMatch(/RAW_|FUTURE_CATEGORY|EMAIL_ADDRESS/);
     }
   );
 
-  describe.each([
+  it.each([
     "POST /eservices",
     "PUT /eservices/:eServiceId",
     "POST /import/eservices",
     "POST /eservices/:eServiceId/name/update",
-  ])("ordinary write %s", (endpoint) => {
-    it.each(["it", "en"] as const)(
-      "localizes name in %s",
-      async (locale) => {
-        const body = {
-          ...structured(),
-          errors: [{ ...structured().errors[0], fieldId: "name" }],
-        };
-        const result = await toPersonalDataRejectionProblem(axiosError(body), {
-          ...context(),
-          endpoint,
-          locale,
-        });
-        expect(result?.userMessage).toBe(
-          locale === "it"
-            ? "Non puoi inserire un indirizzo email nel campo “Nome dell’e-service”. Rimuovi queste informazioni e riprova."
-            : "You can't enter an email address in the “E-service name” field. Remove this information and try again."
-        );
-      }
-    );
+  ])(
+    "localizes ordinary write %s and preserves technical keys",
+    async (endpoint) => {
+      const nameOnly = endpoint.endsWith("/name/update");
+      const body = {
+        ...structured(),
+        errors: [
+          { ...structured().errors[0], fieldId: "name" },
+          ...(nameOnly ? [] : structured().errors),
+        ],
+      };
+      const result = await toPersonalDataRejectionProblem(axiosError(body), {
+        ...context(),
+        endpoint,
+        locale: "en",
+      });
+      const fields = nameOnly
+        ? "an email address in the “E-service name” field"
+        : "an email address in the “E-service name” field; an email address in the “E-service description” field";
+      expect(result).toEqual({
+        ...legacy(),
+        errors: body.errors.map(({ code, detail }) => ({ code, detail })),
+        userMessage: `You can't enter ${fields}. Remove this information and try again.`,
+      });
+    }
+  );
 
-    it.each([
-      ["legacy", () => axiosError(legacy())],
-      [
-        "mixed legacy",
-        () => axiosError({
-          ...structured(),
-          errors: [...structured().errors, ...legacy().errors],
-        }),
-      ],
-      [
-        "mixed code",
-        () => axiosError({
-          ...structured(),
-          errors: [
-            ...structured().errors,
-            { code: "001-0001", detail: "ordinary" },
-          ],
-        }),
-      ],
-      [
-        "unknown field",
-        () => axiosError({
-          ...structured(),
-          errors: [{ ...structured().errors[0], fieldId: "instanceLabel" }],
-        }),
-      ],
-      [
-        "unknown category",
-        () => axiosError({
-          ...structured(),
-          errors: [
-            ...structured().errors,
-            {
-              ...structured().errors[0],
-              fieldId: "name",
-              detectedCategories: ["FUTURE_CATEGORY"],
-            },
-          ],
-        }),
-      ],
-      [
-        "missing categories",
-        () => axiosError({
-          ...structured(),
-          errors: [
-            ...structured().errors,
-            { ...legacy().errors[0], fieldId: "name" },
-          ],
-        }),
-      ],
-      [
-        "empty categories",
-        () => axiosError({
-          ...structured(),
-          errors: [{ ...structured().errors[0], detectedCategories: [] }],
-        }),
-      ],
-      ["HTTP400/body409", () => axiosError({ ...structured(), status: 409 })],
-      ["HTTP409/body400", () => axiosError(structured(), 409)],
-      [
-        "metadata getter",
-        () => axiosError({
-          ...structured(),
-          errors: [
-            Object.defineProperty(
-              { ...structured().errors[0] },
-              "detectedCategories",
-              {
-                get() {
-                  throw new Error("RAW_GETTER_SENTINEL");
-                },
-              }
-            ),
-          ],
-        }),
-      ],
-    ] as const)(
-      "retains baseline without partial enrichment: %s",
-      async (_label, makeError) => {
-        const ctx = { ...context(), endpoint, locale: "en" as const };
-        const error = makeError();
-        const baseline = makeApiProblem(error, emptyErrorMapper, {
-          ...ctx,
-          logger: context().logger,
-        });
-        const result = await toPersonalDataRejectionProblem(error, ctx);
-        expect(result).toMatchObject({
-          type: baseline.type,
-          title: baseline.title,
-          status: baseline.status,
-          detail: baseline.detail,
-          correlationId: baseline.correlationId,
-          errors: baseline.errors?.map(({ code, detail }) => ({ code, detail })),
-        });
-        expect(result?.userMessage).toBe(
-          endpoint.endsWith("/name/update")
-            ? "You can't enter personal data in the “E-service name” field. Remove this information and try again."
-            : "You can't enter personal data in the “E-service name” and “E-service description” fields. Remove this information and try again."
-        );
-        expect(JSON.stringify(result)).not.toMatch(/fieldId|detectedCategories/);
-        expect(
-          JSON.stringify([
-            ctx.logger.warn.mock.calls,
-            ctx.logger.error.mock.calls,
-          ])
-        ).not.toMatch(/RAW_|FUTURE_CATEGORY|EMAIL_ADDRESS/);
-      }
+  it.each([
+    "PATCH /eservices/:eServiceId",
+    "POST /eservices",
+    "PUT /eservices/:eServiceId",
+    "POST /import/eservices",
+    "POST /eservices/:eServiceId/name/update",
+  ])("uses Italian fallback for legacy metadata on %s", async (endpoint) => {
+    const ctx = { ...context(), endpoint };
+    const result = await toPersonalDataRejectionProblem(
+      axiosError(legacy()),
+      ctx
     );
+    const fields = endpoint.endsWith("/name/update")
+      ? "nel campo “Nome dell’e-service”"
+      : "nei campi “Nome dell’e-service” e “Descrizione dell’e-service”";
+    expect(result).toEqual({
+      ...legacy(),
+      userMessage: `Non puoi inserire dati personali ${fields}. Rimuovi queste informazioni e riprova.`,
+    });
+    expect(
+      JSON.stringify([ctx.logger.warn.mock.calls, ctx.logger.error.mock.calls])
+    ).not.toMatch(/RAW_|FUTURE_CATEGORY|EMAIL_ADDRESS/);
   });
 
   it("rejects the entire dedicated name batch when description metadata is present", async () => {

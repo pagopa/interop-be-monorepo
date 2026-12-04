@@ -183,13 +183,19 @@ describe("API PATCH /eservices/:eServiceId", () => {
       clients.catalogProcessClient.patchUpdateDraftEServiceById = vi
         .fn()
         .mockRejectedValue(
-          new AxiosError("RAW_CAUSE_SENTINEL", undefined, undefined, undefined, {
-            status: 400,
-            data: problem,
-            statusText: "Failure",
-            config: {} as InternalAxiosRequestConfig,
-            headers: {},
-          })
+          new AxiosError(
+            "RAW_CAUSE_SENTINEL",
+            undefined,
+            undefined,
+            undefined,
+            {
+              status: 400,
+              data: problem,
+              statusText: "Failure",
+              config: {} as InternalAxiosRequestConfig,
+              headers: {},
+            }
+          )
         );
       const req = request(api)
         .patch(`${appBasePath}/eservices/${eservice.id}`)
@@ -242,13 +248,19 @@ describe("API PATCH /eservices/:eServiceId", () => {
       clients.catalogProcessClient.patchUpdateDraftEServiceById = vi
         .fn()
         .mockRejectedValue(
-          new AxiosError("Catalog request failed", undefined, undefined, undefined, {
-            status: 400,
-            data: problem,
-            statusText: "Failure",
-            config: {} as InternalAxiosRequestConfig,
-            headers: {},
-          })
+          new AxiosError(
+            "Catalog request failed",
+            undefined,
+            undefined,
+            undefined,
+            {
+              status: 400,
+              data: problem,
+              statusText: "Failure",
+              config: {} as InternalAxiosRequestConfig,
+              headers: {},
+            }
+          )
         );
       const res = await makeRequest();
       expect(res.status).toBe(400);

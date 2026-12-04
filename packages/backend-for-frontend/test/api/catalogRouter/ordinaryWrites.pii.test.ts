@@ -78,7 +78,8 @@ describe.each(routes)(
             config,
           })
         );
-        const res = await request(api)[method](`${appBasePath}${path}`)
+        const res = await request(api)
+          [method](`${appBasePath}${path}`)
           .set("Authorization", `Bearer ${generateToken(authRole.ADMIN_ROLE)}`)
           .set("X-Correlation-Id", generateId())
           .set("Accept-Language", locale)

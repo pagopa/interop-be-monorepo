@@ -58,7 +58,10 @@ function formatCategories(
 }
 
 const fieldLabels = {
-  it: { name: "Nome dell’e-service", description: "Descrizione dell’e-service" },
+  it: {
+    name: "Nome dell’e-service",
+    description: "Descrizione dell’e-service",
+  },
   en: { name: "E-service name", description: "E-service description" },
 };
 
@@ -132,7 +135,9 @@ export async function toPersonalDataRejectionProblem(
 
   // Status/base Problem mapping stays with the ordinary builder. Metadata only
   // selects presentation copy; invalid metadata must not change that mapping.
-  const acceptedFields = ctx.endpoint ? fieldsByEndpoint[ctx.endpoint] : undefined;
+  const acceptedFields = ctx.endpoint
+    ? fieldsByEndpoint[ctx.endpoint]
+    : undefined;
   let problem: UserFacingProblem;
   let categories: piiValidatorApi.PiiCategory[] = [];
   const categoriesByField = new Map<
@@ -181,7 +186,9 @@ export async function toPersonalDataRejectionProblem(
       if (response?.status === 400 && parsed.success) {
         if (
           acceptedFields &&
-          parsed.data.errors.every((item) => acceptedFields.includes(item.fieldId))
+          parsed.data.errors.every((item) =>
+            acceptedFields.includes(item.fieldId)
+          )
         ) {
           // Validate the entire batch before composing any field-specific copy.
           // Map insertion order and Set order preserve first upstream occurrence.
