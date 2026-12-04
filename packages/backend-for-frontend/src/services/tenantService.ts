@@ -191,6 +191,7 @@ export function tenantServiceBuilder(
           name: t.name,
           subUnitType: t.subUnitType,
           parentTenants: toBffApiParentTenants(t.parentTenants),
+          selfcareId: t.selfcareId,
         })),
         pagination: {
           offset,
@@ -224,6 +225,7 @@ export function tenantServiceBuilder(
           name: t.name,
           subUnitType: t.subUnitType,
           parentTenants: toBffApiParentTenants(t.parentTenants),
+          selfcareId: t.selfcareId,
         })),
         pagination: {
           offset,

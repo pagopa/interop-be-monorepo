@@ -18,6 +18,7 @@ export function toBffCompactOrganization(
     hasUnreadNotifications: hasNotifications || false,
     subUnitType: organization.subUnitType,
     parentTenants: toBffApiParentTenants(organization.parentTenants),
+    selfcareId: organization.selfcareId,
   };
 }
 

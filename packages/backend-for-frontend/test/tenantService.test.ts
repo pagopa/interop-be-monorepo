@@ -597,7 +597,7 @@ describe("tenant certified attribute subunit propagation", () => {
 });
 
 describe("tenantServiceBuilder.getProducers", () => {
-  it("should preserve producer hierarchy from tenant-process", async () => {
+  it("should preserve producer hierarchy and selfcareId from tenant-process", async () => {
     const producerId = generateId<TenantId>();
     const parentTenantId = generateId<TenantId>();
     const rootTenantId = generateId<TenantId>();
@@ -605,6 +605,7 @@ describe("tenantServiceBuilder.getProducers", () => {
       ...getMockedApiTenant(),
       id: producerId,
       name: "Tenant UO",
+      selfcareId: generateId(),
       subUnitType: tenantUnitType.UO,
       parentTenants: [
         {
@@ -652,13 +653,14 @@ describe("tenantServiceBuilder.getProducers", () => {
           },
           { id: rootTenantId, name: "Tenant root" },
         ],
+        selfcareId: producer.selfcareId,
       },
     ]);
   });
 });
 
 describe("tenantServiceBuilder.getConsumers", () => {
-  it("should preserve consumer hierarchy from tenant-process", async () => {
+  it("should preserve consumer hierarchy and selfcareId from tenant-process", async () => {
     const consumerId = generateId<TenantId>();
     const parentTenantId = generateId<TenantId>();
     const rootTenantId = generateId<TenantId>();
@@ -666,6 +668,7 @@ describe("tenantServiceBuilder.getConsumers", () => {
       ...getMockedApiTenant(),
       id: consumerId,
       name: "Tenant UO",
+      selfcareId: generateId(),
       subUnitType: tenantUnitType.UO,
       parentTenants: [
         {
@@ -717,6 +720,7 @@ describe("tenantServiceBuilder.getConsumers", () => {
           },
           { id: rootTenantId, name: "Tenant root" },
         ],
+        selfcareId: consumer.selfcareId,
       },
     ]);
   });
