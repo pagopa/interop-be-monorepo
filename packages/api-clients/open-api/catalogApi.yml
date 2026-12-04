@@ -2293,8 +2293,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "400":
           $ref: "#/components/responses/EserviceDescriptionBadRequest"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
   /eservices/{eServiceId}/delegationFlags/update:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -3125,12 +3123,6 @@ components:
             $ref: "#/components/schemas/Problem"
     EserviceDescriptionBadRequest:
       description: Bad Request, including a description containing personal data
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
-    InternalServerError:
-      description: Internal Server Error
       content:
         application/problem+json:
           schema:
