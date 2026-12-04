@@ -23,7 +23,6 @@ import type {
 } from "../src/clients/clientsProvider.js";
 
 import { purposeServiceBuilder } from "../src/services/purposeService.js";
-import { mockTenantContacts } from "./mockTenantContacts.js";
 import { fileManager, getBffMockContext } from "./utils.js";
 
 describe("getPurpose — reviewer enrichment", () => {
@@ -113,11 +112,16 @@ describe("getPurpose — reviewer enrichment", () => {
   const mockGetPurposes = vi.fn();
   const mockGetEServiceById = vi.fn();
   const mockGetTenant = vi.fn();
+  const mockGetTenantContact = vi.fn();
+  const mockGetDelegation = vi.fn();
   const mockGetAgreements = vi.fn();
   const mockGetUserInfoUsingGET = vi.fn();
 
   const mockTenantProcessClient = {
-    tenant: { getTenant: mockGetTenant },
+    tenant: {
+      getTenant: mockGetTenant,
+      getTenantContact: mockGetTenantContact,
+    },
   } as unknown as TenantProcessClient;
 
   const mockAuthorizationClient = {
@@ -125,7 +129,7 @@ describe("getPurpose — reviewer enrichment", () => {
   } as unknown as AuthorizationProcessClient;
 
   const mockDelegationProcessClient = {
-    delegation: {},
+    delegation: { getDelegation: mockGetDelegation },
   } as unknown as DelegationProcessClient;
 
   const purposeService = purposeServiceBuilder(
@@ -143,11 +147,11 @@ describe("getPurpose — reviewer enrichment", () => {
         filterUnreadNotifications: vi.fn().mockResolvedValue([]),
       },
     } as unknown as PagoPAInteropBeClients,
-    fileManager,
-    mockTenantContacts
+    fileManager
   );
 
   beforeEach(() => {
+    mockGetTenantContact.mockClear();
     mockGetPurpose.mockReset();
     mockGetPurposes.mockReset();
     mockGetEServiceById.mockReset();
@@ -164,6 +168,37 @@ describe("getPurpose — reviewer enrichment", () => {
         params.id === consumerId ? consumer : producer
     );
     mockGetAgreements.mockResolvedValue({ results: [agreement] });
+  });
+
+  it("returns the consumer and delegation members without looking up their contacts", async () => {
+    const delegationId = generateId();
+    mockGetPurpose.mockResolvedValue({
+      data: { ...basePurpose, delegationId, reviewerWorkflow: undefined },
+      metadata: purposeMetadata,
+    });
+    mockGetDelegation.mockResolvedValue({
+      delegateId: producerId,
+      delegatorId: consumerId,
+    });
+    const ctx = getBffMockContext(
+      getMockContext({ authData: getMockAuthData(consumerId) })
+    );
+    const result = await purposeService.getPurpose(mockPurposeId, ctx);
+    expect(result.data.consumer).not.toHaveProperty("contactMail");
+    expect(result.data.delegation).toEqual({
+      id: delegationId,
+      delegate: {
+        id: producerId,
+        name: producer.name,
+        kind: producer.kind,
+      },
+      delegator: {
+        id: consumerId,
+        name: consumer.name,
+        kind: consumer.kind,
+      },
+    });
+    expect(mockGetTenantContact).not.toHaveBeenCalled();
   });
 
   it.each([userRole.ADMIN_ROLE, userRole.VIEWER_ROLE, userRole.REVIEWER_ROLE])(
@@ -448,6 +483,7 @@ describe("getPurpose — reviewer enrichment", () => {
 
         const result = await retrieve({}, 0, 10, ctx);
 
+        expect(mockGetTenantContact).not.toHaveBeenCalled();
         expect(result.results[0]?.currentVersion).toBeUndefined();
         expect(result.results[0]?.waitingForApprovalVersion).toMatchObject(
           expectedWaitingVersion
