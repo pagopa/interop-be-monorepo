@@ -17933,6 +17933,9 @@ components:
         creationTime:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - id
         - description
@@ -18459,6 +18462,9 @@ components:
         revocationTimestamp:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - kind
         - id
@@ -18490,6 +18496,9 @@ components:
           format: int32
           minimum: 1
           maximum: 1000000000
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - kind
         - id
