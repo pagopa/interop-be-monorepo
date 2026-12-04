@@ -144,24 +144,39 @@ describe("ReadModelService - getVerifiedAssignedAttributes", () => {
   });
 
   describe("Ordering", () => {
-    test("should order results by verification date ascending", async () => {
+    test("should order results by verification date descending", async () => {
       // Create multiple verified attributes with different dates
       const verifierId = generateId<TenantId>();
       const tenantId = generateId<TenantId>();
 
       // First attribute verified 5 days ago
-      await createVerifiedAttributeScenario({
+      const { tenant: olderTenant } = await createVerifiedAttributeScenario({
         tenantId,
         verifierId,
         attributeName: "Older Attribute",
         verificationDaysAgo: TEST_TIME_WINDOWS.FIVE_DAYS_AGO,
       });
 
+      // Second attribute verified 3 days ago
+      const { tenant: newerTenant } = await createVerifiedAttributeScenario({
+        tenantId,
+        verifierId,
+        attributeName: "Newer Attribute",
+        verificationDaysAgo: TEST_TIME_WINDOWS.THREE_DAYS_AGO,
+      });
+
+      await addOneTenant({
+        ...olderTenant,
+        attributes: [...olderTenant.attributes, ...newerTenant.attributes],
+      });
+
       const result =
         await readModelService.getVerifiedAssignedAttributes(tenantId);
 
-      // Results should be ordered by verification date ascending (oldest first)
+      // Results should be ordered by verification date descending (newest first)
       expect(result.length).toBeGreaterThanOrEqual(1);
+      expect(result[0].attributeName).toBe("Newer Attribute");
+      expect(result[1].attributeName).toBe("Older Attribute");
     });
   });
 
@@ -205,6 +220,7 @@ describe("ReadModelService - getVerifiedAssignedAttributes", () => {
         attributeName: expect.any(String),
         state: "assigned",
         actionPerformer: expect.any(String),
+        actionDate: expect.any(String),
         totalCount: expect.any(Number),
       });
 
@@ -310,11 +326,11 @@ describe("ReadModelService - getVerifiedRevokedAttributes", () => {
   });
 
   describe("Ordering", () => {
-    test("should order results by revocation date ascending", async () => {
+    test("should order results by revocation date descending", async () => {
       const revokerId = generateId<TenantId>();
       const tenantId = generateId<TenantId>();
 
-      await createRevokedAttributeScenario({
+      const { tenant: olderTenant } = await createRevokedAttributeScenario({
         tenantId,
         revokerId,
         attributeName: "Older Revocation",
@@ -322,11 +338,26 @@ describe("ReadModelService - getVerifiedRevokedAttributes", () => {
         revocationDaysAgo: TEST_TIME_WINDOWS.FIVE_DAYS_AGO,
       });
 
+      const { tenant: newerTenant } = await createRevokedAttributeScenario({
+        tenantId,
+        revokerId,
+        attributeName: "Newer Revocation",
+        verificationDaysAgo: TEST_TIME_WINDOWS.FIVE_DAYS_AGO + 2,
+        revocationDaysAgo: TEST_TIME_WINDOWS.THREE_DAYS_AGO,
+      });
+
+      await addOneTenant({
+        ...olderTenant,
+        attributes: [...olderTenant.attributes, ...newerTenant.attributes],
+      });
+
       const result =
         await readModelService.getVerifiedRevokedAttributes(tenantId);
 
-      // Results should be ordered by revocation date ascending (oldest first)
+      // Results should be ordered by revocation date descending (newest first)
       expect(result.length).toBeGreaterThanOrEqual(1);
+      expect(result[0].attributeName).toBe("Newer Revocation");
+      expect(result[1].attributeName).toBe("Older Revocation");
     });
   });
 
@@ -371,6 +402,7 @@ describe("ReadModelService - getVerifiedRevokedAttributes", () => {
         attributeName: expect.any(String),
         state: "revoked",
         actionPerformer: expect.any(String),
+        actionDate: expect.any(String),
         totalCount: expect.any(Number),
       });
 
@@ -484,6 +516,7 @@ describe("ReadModelService - getCertifiedAssignedAttributes", () => {
           attributeName: attribute.name,
           certifierName: certifier.name,
           state: "assigned",
+          actionDate: expect.any(String),
           totalCount: 1,
         },
       ]);
@@ -566,6 +599,7 @@ describe("ReadModelService - getCertifiedAssignedAttributes", () => {
         attributeName: expect.any(String),
         certifierName: expect.any(String),
         state: "assigned",
+        actionDate: expect.any(String),
         totalCount: expect.any(Number),
       });
 
@@ -628,6 +662,7 @@ describe("ReadModelService - getCertifiedRevokedAttributes", () => {
           attributeName: attribute.name,
           certifierName: certifier.name,
           state: "revoked",
+          actionDate: expect.any(String),
           totalCount: 1,
         },
       ]);
@@ -713,6 +748,7 @@ describe("ReadModelService - getCertifiedRevokedAttributes", () => {
         attributeName: expect.any(String),
         certifierName: expect.any(String),
         state: "revoked",
+        actionDate: expect.any(String),
         totalCount: expect.any(Number),
       });
 
