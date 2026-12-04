@@ -69,7 +69,7 @@ describe("Catalog personal data rejection public projection", () => {
           code: item.code,
           fieldId: "description",
           detectedCategories: [category],
-          detail: `The field "description" contains personal data: ${category}. Remove this information and retry.`,
+          detail: `The field "description" contains personal data: ${category}. Edit the text and try again.`,
         },
       ]);
       expect(JSON.stringify(result)).not.toContain("PRIVATE_");
@@ -256,14 +256,14 @@ describe("Catalog personal data rejection public projection", () => {
             "IT_PHONE_NUMBER",
           ],
           detail:
-            'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE, IT_PHONE_NUMBER. Remove this information and retry.',
+            'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE, IT_PHONE_NUMBER. Edit the text and try again.',
         },
         {
           code: item.code,
           fieldId: "publicSynthetic",
           detectedCategories: ["IT_IBAN_CODE"],
           detail:
-            'The field "publicSynthetic" contains personal data: IT_IBAN_CODE. Remove this information and retry.',
+            'The field "publicSynthetic" contains personal data: IT_IBAN_CODE. Edit the text and try again.',
         },
       ],
     });

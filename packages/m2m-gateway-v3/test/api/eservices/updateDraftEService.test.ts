@@ -105,7 +105,7 @@ describe("PATCH /eservices/:eserviceId router test", () => {
         correlationId: "catalog-patch-correlation",
         errors: fields.map((fieldId) => ({
           code: "001-0079",
-          detail: `The field "${fieldId}" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.`,
+          detail: `The field "${fieldId}" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Edit the text and try again.`,
         })),
       });
       expect(m2mGatewayApiV3.Problem.safeParse(res.body).success).toBe(true);

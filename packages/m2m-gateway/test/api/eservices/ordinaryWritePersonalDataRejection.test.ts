@@ -124,13 +124,13 @@ describe.each(routes)("$operation personal data rejection", (route) => {
         correlationId: problem.correlationId,
         errors: allowed
           ? fields.map((fieldId) => ({
-              code: "001-0079",
-              detail: `The field "${fieldId}" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.`,
-            }))
+            code: "001-0079",
+            detail: `The field "${fieldId}" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Edit the text and try again.`,
+          }))
           : problem.errors.map(() => ({
-              code: "001-0079",
-              detail: problem.detail,
-            })),
+            code: "001-0079",
+            detail: problem.detail,
+          })),
       });
       expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
       expect(JSON.stringify(res.body)).not.toContain("RAW_PII_SENTINEL");
