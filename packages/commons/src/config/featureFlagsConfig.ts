@@ -262,8 +262,22 @@ export type FeatureFlagPersonalDataPreventionConfig = z.infer<
   typeof FeatureFlagPersonalDataPreventionConfig
 >;
 
-type FeatureFlags = FeatureFlagPersonalDataPreventionConfig &
-  FeatureFlagAgreementApprovalPolicyUpdateConfig &
+export const FeatureFlagProducerDashboardConfig = z
+  .object({
+    FEATURE_FLAG_PRODUCER_DASHBOARD: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true")
+      .optional(),
+  })
+  .transform((c) => ({
+    featureFlagProducerDashboard: c.FEATURE_FLAG_PRODUCER_DASHBOARD ?? false,
+  }));
+export type FeatureFlagProducerDashboardConfig = z.infer<
+  typeof FeatureFlagProducerDashboardConfig
+>;
+
+type FeatureFlags = FeatureFlagAgreementApprovalPolicyUpdateConfig &
   FeatureFlagApplicationAuditStrictConfig &
   FeatureFlagImprovedProducerVerificationClaimsConfig &
   FeatureFlagClientAssertionStrictClaimsValidationConfig &
@@ -277,7 +291,9 @@ type FeatureFlags = FeatureFlagPersonalDataPreventionConfig &
   FeatureFlagAttributeCertifiedDiscreteConfig &
   FeatureFlagTenantKindInRiskAnalysisConfig &
   FeatureFlagNewOperatorsConfig &
-  FeatureFlagTenantEventsV3Config;
+  FeatureFlagTenantEventsV3Config &
+  FeatureFlagPersonalDataPreventionConfig &
+  FeatureFlagProducerDashboardConfig;
 
 export type FeatureFlagKeys = keyof FeatureFlags & `featureFlag${string}`;
 

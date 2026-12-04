@@ -2,7 +2,6 @@ import { tenantErrorCodes } from "pagopa-interop-commons";
 import {
   ApiError,
   AttributeId,
-  ContactId,
   DelegationId,
   EServiceId,
   TenantId,
@@ -357,14 +356,13 @@ export function tenantUpdateVersionMismatch(
   });
 }
 
-export function tenantContactAlreadyAssigned(
-  tenantId: TenantId,
-  contactId: ContactId
+export function tenantContactNotFound(
+  tenantId: TenantId
 ): ApiError<ErrorCodes> {
   return new ApiError({
-    detail: `Contact ${contactId} is already assigned to tenant ${tenantId}`,
-    code: "tenantContactAlreadyAssigned",
-    title: "Tenant contact already assigned",
+    detail: `No contact found for tenant ${tenantId}`,
+    code: "tenantContactNotFound",
+    title: "Tenant contact not found",
   });
 }
 
