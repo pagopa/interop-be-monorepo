@@ -233,7 +233,7 @@ export async function toPersonalDataRejectionProblem(
               formatCategories(value, categoryLabels.it, "e", "dati personali")
             )
             .replace("{personalDataCategoriesEn}", () =>
-              formatCategories(value, categoryLabels.en, "or", "personal data")
+              formatCategories(value, categoryLabels.en, "and", "personal data")
             )
             .replace("{personalDataFieldsIt}", () =>
               formatFields(categoriesByField, "it", acceptedFields)

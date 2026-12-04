@@ -425,14 +425,14 @@ describe("personal data rejection adapter", () => {
       const clauses =
         locale === "it"
           ? {
-              name: "un indirizzo email nel campo “Nome dell’e-service”",
-              description:
-                "un codice fiscale nel campo “Descrizione dell’e-service”",
-            }
+            name: "un indirizzo email nel campo “Nome dell’e-service”",
+            description:
+              "un codice fiscale nel campo “Descrizione dell’e-service”",
+          }
           : {
-              name: "an email address in the “E-service name” field",
-              description: "a tax code in the “E-service description” field",
-            };
+            name: "an email address in the “E-service name” field",
+            description: "a tax code in the “E-service description” field",
+          };
       const joined =
         fields === "both"
           ? `${clauses.name}; ${clauses.description}`
@@ -476,7 +476,7 @@ describe("personal data rejection adapter", () => {
       locale: "en",
     });
     expect(result?.userMessage).toBe(
-      "You can't enter a tax code, an email address or an electronic identity card number in the “E-service description” field; an email address in the “E-service name” field. Remove this information and try again."
+      "You can't enter a tax code, an email address and an electronic identity card number in the “E-service description” field; an email address in the “E-service name” field. Edit the text and try again."
     );
     expect(result?.errors).toEqual(
       body.errors.map(({ code, detail }) => ({ code, detail }))
@@ -583,7 +583,10 @@ describe("personal data rejection adapter", () => {
         locale: "en" as const,
       };
       const error = makeError();
-      const baseline = makeApiProblem(error, emptyErrorMapper, ctx);
+      const baseline = makeApiProblem(error, emptyErrorMapper, {
+        ...ctx,
+        logger: context().logger,
+      });
       const result = await toPersonalDataRejectionProblem(error, ctx);
       expect(result).toMatchObject({
         type: baseline.type,
@@ -594,7 +597,7 @@ describe("personal data rejection adapter", () => {
         errors: baseline.errors?.map(({ code, detail }) => ({ code, detail })),
       });
       expect(result?.userMessage).toBe(
-        "You can't enter personal data in the “E-service name” and “E-service description” fields. Remove this information and try again."
+        "You can't enter personal data in the “E-service name” and “E-service description” fields. Edit the text and try again."
       );
       expect(JSON.stringify(result)).not.toMatch(/fieldId|detectedCategories/);
       expect(result?.userMessage).not.toMatch(
@@ -605,7 +608,9 @@ describe("personal data rejection adapter", () => {
           ctx.logger.warn.mock.calls,
           ctx.logger.error.mock.calls,
         ])
-      ).not.toMatch(/RAW_|FUTURE_CATEGORY|EMAIL_ADDRESS/);
+      ).not.toMatch(
+        /RAW_(?:CAUSE|GETTER|INPUT)_|FUTURE_CATEGORY|EMAIL_ADDRESS|fieldId|detectedCategories/
+      );
     }
   );
 
@@ -636,7 +641,7 @@ describe("personal data rejection adapter", () => {
       expect(result).toEqual({
         ...legacy(),
         errors: body.errors.map(({ code, detail }) => ({ code, detail })),
-        userMessage: `You can't enter ${fields}. Remove this information and try again.`,
+        userMessage: `You can't enter ${fields}. Edit the text and try again.`,
       });
     }
   );
@@ -679,7 +684,7 @@ describe("personal data rejection adapter", () => {
       locale: "en",
     });
     expect(result?.userMessage).toBe(
-      "You can't enter personal data in the “E-service name” field. Remove this information and try again."
+      "You can't enter personal data in the “E-service name” field. Edit the text and try again."
     );
     expect(result?.errors).toEqual(
       body.errors.map(({ code, detail }) => ({ code, detail }))

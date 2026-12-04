@@ -129,7 +129,7 @@ export const errorMessages = [
     "bffEndpoint": "POST /tenants/:tenantId/attributes/verified/:attributeId",
     "copy": {
       "it": "La data di scadenza deve essere successiva a oggi. Seleziona una data futura.",
-      "en": "The expiration date must be later than today. Select a future date.\n"
+      "en": "The expiration date must be later than today. Select a future date.\r\n"
     }
   },
   {
@@ -2198,8 +2198,58 @@ export const errorMessages = [
     "errorCode": "001-0079",
     "bffEndpoint": "POST /eservices/:eServiceId/description/update",
     "copy": {
-      "it": "Non puoi inserire {personalDataCategoriesIt} nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
+      "it": "Non puoi inserire {personalDataCategoriesIt} nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.",
       "en": "You can't enter {personalDataCategoriesEn} in the “E-service description” field. Remove this information and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "PATCH /eservices/:eServiceId",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Remove this information and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Remove this information and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "PUT /eservices/:eServiceId",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Remove this information and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/name/update",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Remove this information and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /import/eservices",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Remove this information and try again."
     }
   }
 ] as const satisfies readonly ErrorMessage[];

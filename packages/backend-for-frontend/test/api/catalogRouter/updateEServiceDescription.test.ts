@@ -120,7 +120,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
       correlationId: "catalog-correlation",
       errors: [{ code: "001-0079", detail }],
       userMessage:
-        "You can't enter an email address in the “E-service description” field. Remove this information and try again.",
+        "You can't enter an email address in the “E-service description” field. Edit the text and try again.",
     });
     expect(JSON.stringify(body)).toBe(before);
   });
@@ -132,12 +132,12 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
     [
       "it",
       ["IT_FISCAL_CODE", "IT_VAT_CODE"],
-      "un codice fiscale o una partita IVA",
+      "un codice fiscale e una partita IVA",
     ],
     [
       "en",
       ["IT_CIE", "EMAIL_ADDRESS", "IT_FISCAL_CODE", "IT_CIE"],
-      "an electronic identity card number, an email address or a tax code",
+      "an electronic identity card number, an email address and a tax code",
     ],
     ["en", ["FUTURE_CATEGORY"], "personal data"],
     ["it", ["EMAIL_ADDRESS", "FUTURE_CATEGORY"], "dati personali"],
@@ -160,9 +160,9 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
             detail,
             ...(categories
               ? {
-                  fieldId: "description",
-                  detectedCategories: [...categories],
-                }
+                fieldId: "description",
+                detectedCategories: [...categories],
+              }
               : {}),
           },
         ],
