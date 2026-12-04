@@ -77,9 +77,12 @@
     >
       <!-- Body 1 Desktop (from MUI Italia)-->
       <p>
-        L'ente certificatore {{ certifierName }} ha conferito al tuo ente
+        {{#if isIPACertifiedAttribute}}Al tuo ente è stato conferito
         l'attributo certificato "{{ attributeName }}". Puoi ora utilizzarlo
-        nelle richieste di fruizione.
+        nelle richieste di fruizione.{{else}}L'ente certificatore
+        {{ certifierName }} ha conferito al tuo ente l'attributo certificato
+        "{{ attributeName }}". Puoi ora utilizzarlo nelle richieste di
+        fruizione.{{/if}}
       </p>
     </div>
   </td>
