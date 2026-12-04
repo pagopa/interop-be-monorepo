@@ -41,9 +41,9 @@ import {
 import { getLatestActiveDescriptor } from "../model/modelMappingUtils.js";
 import { BffAppContext, Headers } from "../utilities/context.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
+import { getOptionalTenantContact } from "../utilities/tenantContact.js";
 import { getAllBulkAttributes } from "./attributeService.js";
 import { getTenantById } from "./delegationService.js";
-import { TenantContactService } from "./tenantContactService.js";
 import { enhanceTenantAttributes } from "./tenantService.js";
 import { isAgreementUpgradable } from "./validators.js";
 
@@ -68,8 +68,7 @@ export async function getAllAgreements(
 
 export function agreementServiceBuilder(
   clients: PagoPAInteropBeClients,
-  fileManager: FileManager,
-  tenantContacts: TenantContactService
+  fileManager: FileManager
 ) {
   const { agreementProcessClient } = clients;
   return {
@@ -122,12 +121,7 @@ export function agreementServiceBuilder(
           headers: ctx.headers,
         });
 
-      const agreements = await enrichAgreementListEntry(
-        results,
-        clients,
-        tenantContacts,
-        ctx
-      );
+      const agreements = await enrichAgreementListEntry(results, clients, ctx);
       return {
         pagination: {
           limit,
@@ -173,12 +167,7 @@ export function agreementServiceBuilder(
           headers: ctx.headers,
         });
 
-      const agreements = await enrichAgreementListEntry(
-        results,
-        clients,
-        tenantContacts,
-        ctx
-      );
+      const agreements = await enrichAgreementListEntry(results, clients, ctx);
 
       return {
         pagination: {
@@ -200,7 +189,7 @@ export function agreementServiceBuilder(
         headers: ctx.headers,
       });
 
-      return enrichAgreement(agreement, clients, tenantContacts, ctx);
+      return enrichAgreement(agreement, clients, ctx);
     },
 
     async addAgreementConsumerDocument(
@@ -365,7 +354,7 @@ export function agreementServiceBuilder(
         headers: ctx.headers,
       });
 
-      return enrichAgreement(agreement, clients, tenantContacts, ctx);
+      return enrichAgreement(agreement, clients, ctx);
     },
 
     async suspendAgreement(
@@ -386,7 +375,7 @@ export function agreementServiceBuilder(
         }
       );
 
-      return enrichAgreement(agreement, clients, tenantContacts, ctx);
+      return enrichAgreement(agreement, clients, ctx);
     },
 
     async rejectAgreement(
@@ -400,7 +389,7 @@ export function agreementServiceBuilder(
         headers: ctx.headers,
       });
 
-      return enrichAgreement(agreement, clients, tenantContacts, ctx);
+      return enrichAgreement(agreement, clients, ctx);
     },
 
     async archiveAgreement(
@@ -425,7 +414,7 @@ export function agreementServiceBuilder(
         headers: ctx.headers,
       });
 
-      return enrichAgreement(agreement, clients, tenantContacts, ctx);
+      return enrichAgreement(agreement, clients, ctx);
     },
 
     async upgradeAgreement(
@@ -440,7 +429,7 @@ export function agreementServiceBuilder(
           headers: ctx.headers,
         }
       );
-      return enrichAgreement(agreement, clients, tenantContacts, ctx);
+      return enrichAgreement(agreement, clients, ctx);
     },
 
     async deleteAgreement(
@@ -471,7 +460,7 @@ export function agreementServiceBuilder(
           headers: ctx.headers,
         }
       );
-      return enrichAgreement(agreement, clients, tenantContacts, ctx);
+      return enrichAgreement(agreement, clients, ctx);
     },
     async unsuspendAgreement(
       agreementId: string,
@@ -490,7 +479,7 @@ export function agreementServiceBuilder(
           headers: ctx.headers,
         }
       );
-      return enrichAgreement(agreement, clients, tenantContacts, ctx);
+      return enrichAgreement(agreement, clients, ctx);
     },
 
     async cloneAgreement(
@@ -771,10 +760,29 @@ export const getLatestAgreement = async (
 async function enrichAgreementListEntry(
   agreements: agreementApi.Agreement[],
   clients: PagoPAInteropBeClients,
-  tenantContacts: TenantContactService,
   ctx: WithLogger<BffAppContext>
 ): Promise<bffApi.AgreementListEntry[]> {
   const cachedTenants = new Map<string, tenantApi.Tenant>();
+  // The same tenant can appear on several agreements of the page: look up each contact once.
+  const cachedContacts = new Map<
+    string,
+    Promise<tenantApi.TenantContactMail | undefined>
+  >();
+  const getContactMail = (
+    tenantId: string
+  ): Promise<tenantApi.TenantContactMail | undefined> => {
+    const cached = cachedContacts.get(tenantId);
+    if (cached) {
+      return cached;
+    }
+    const contactMail = getOptionalTenantContact(
+      clients.tenantProcessClient,
+      tenantId,
+      ctx
+    );
+    cachedContacts.set(tenantId, contactMail);
+    return contactMail;
+  };
 
   const notificationsPromise: Promise<string[]> = filterUnreadNotifications(
     clients.inAppNotificationManagerClient,
@@ -808,8 +816,8 @@ async function enrichAgreementListEntry(
     const [delegateContactMail, consumerContactMail] =
       delegation && delegate
         ? await Promise.all([
-            tenantContacts.resolve(delegate, ctx.correlationId),
-            tenantContacts.resolve(consumer, ctx.correlationId),
+            getContactMail(delegate.id),
+            getContactMail(consumer.id),
           ])
         : [];
     agreementsResult.push({
@@ -857,7 +865,6 @@ async function enrichAgreementListEntry(
 export async function enrichAgreement(
   agreement: agreementApi.Agreement,
   clients: PagoPAInteropBeClients,
-  tenantContacts: TenantContactService,
   ctx: WithLogger<BffAppContext>
 ): Promise<bffApi.Agreement> {
   const { consumer, producer, eservice, delegation } =
@@ -908,9 +915,10 @@ export async function enrichAgreement(
         headers: ctx.headers,
       });
 
-      const tenantContactMail = await tenantContacts.resolve(
-        tenant,
-        ctx.correlationId
+      const tenantContactMail = await getOptionalTenantContact(
+        clients.tenantProcessClient,
+        tenant.id,
+        ctx
       );
       return {
         id: delegation.id,
@@ -923,10 +931,11 @@ export async function enrichAgreement(
       };
     });
 
-  const [producerContactMail, consumerContactMail] = await Promise.all([
-    tenantContacts.resolve(producer, ctx.correlationId),
-    tenantContacts.resolve(consumer, ctx.correlationId),
-  ]);
+  const [producerContactMail, consumerContactMail] = await Promise.all(
+    [producer, consumer].map(({ id: tenantId }) =>
+      getOptionalTenantContact(clients.tenantProcessClient, tenantId, ctx)
+    )
+  );
   return {
     id: agreement.id,
     descriptorId: agreement.descriptorId,
