@@ -132,7 +132,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
     [
       "it",
       ["IT_FISCAL_CODE", "IT_VAT_CODE"],
-      "un codice fiscale o una partita IVA",
+      "un codice fiscale e una partita IVA",
     ],
     [
       "en",

@@ -588,7 +588,10 @@ describe("personal data rejection adapter", () => {
         locale: "en" as const,
       };
       const error = makeError();
-      const baseline = makeApiProblem(error, emptyErrorMapper, ctx);
+      const baseline = makeApiProblem(error, emptyErrorMapper, {
+        ...ctx,
+        logger: context().logger,
+      });
       const result = await toPersonalDataRejectionProblem(error, ctx);
       expect(result).toMatchObject({
         type: baseline.type,
@@ -610,7 +613,9 @@ describe("personal data rejection adapter", () => {
           ctx.logger.warn.mock.calls,
           ctx.logger.error.mock.calls,
         ])
-      ).not.toMatch(/RAW_|FUTURE_CATEGORY|EMAIL_ADDRESS/);
+      ).not.toMatch(
+        /RAW_(?:CAUSE|GETTER|INPUT)_|FUTURE_CATEGORY|EMAIL_ADDRESS|fieldId|detectedCategories/
+      );
     }
   );
 
