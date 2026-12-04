@@ -20,6 +20,7 @@ import {
   TenantId,
   Attribute,
   tenantAttributeType,
+  tenantUnitType,
   ProblemSchema,
   PUBLIC_ADMINISTRATIONS_IDENTIFIER,
   PUBLIC_SERVICES_MANAGERS,
@@ -36,6 +37,7 @@ import {
   toTenantKey,
 } from "../utils/tenantAndAttributeKeySerialization.js";
 import { getAooUoAttributes } from "./aooUoAttributeService.js";
+import { Institution } from "./openDataExtractor.js";
 import {
   RegistryData,
   InternalCertifiedAttribute,
@@ -162,11 +164,218 @@ async function checkAttributesPresence(
   return missingAttributes.length === 0;
 }
 
+function getIpaAooSubunitCodes(registryData: RegistryData): Set<string> {
+  return new Set(
+    registryData.institutions
+      .filter((i) => i.classification === tenantUnitType.AOO && i.subUnit)
+      .map((i) => i.originId)
+  );
+}
+
+function subunitHasNoAooOrReferencesAooInIpa(
+  subUnit: NonNullable<Institution["subUnit"]>,
+  ipaAooSubunitCodes: Set<string>
+): boolean {
+  return !subUnit.aooCode || ipaAooSubunitCodes.has(subUnit.aooCode);
+}
+
+function getEntityCodesWithOnboardedSubUnits(
+  registryData: RegistryData,
+  platformTenants: Tenant[]
+): Set<string> {
+  const platformTenantsIndex = new Set(
+    platformTenants.map((t) => toTenantKey(t.externalId))
+  );
+  const ipaAooSubunitCodes = getIpaAooSubunitCodes(registryData);
+
+  return new Set(
+    registryData.institutions.flatMap((institution) => {
+      const subunit = institution.subUnit;
+      const institutionHasSubunit = !!subunit;
+      if (!institutionHasSubunit) {
+        return [];
+      }
+
+      const institutionIsAooOrUo =
+        institution.classification === tenantUnitType.AOO ||
+        institution.classification === tenantUnitType.UO;
+      const institutionIsNotEconomicAccountCompany =
+        institution.category !==
+        ECONOMIC_ACCOUNT_COMPANIES_PUBLIC_SERVICE_IDENTIFIER;
+      const institutionHasNoAooCodeOrReferencesAooInIpa =
+        subunitHasNoAooOrReferencesAooInIpa(subunit, ipaAooSubunitCodes);
+      const subunitIsOnboarded = platformTenantsIndex.has(
+        toTenantKey({ origin: institution.origin, value: institution.originId })
+      );
+
+      return institutionIsAooOrUo &&
+        institutionIsNotEconomicAccountCompany &&
+        institutionHasNoAooCodeOrReferencesAooInIpa &&
+        subunitIsOnboarded
+        ? [subunit.entityIpaCode]
+        : [];
+    })
+  );
+}
+
+/**
+ * Enables subunit propagation on the IPA attributes of main entities with
+ * onboarded, non-SCEC AOO/UO, provided any referenced AOO exists in IPA.
+ * Does not assign or revoke attributes.
+ *
+ * Returns:
+ * - Attributes read from the read model, used to calculate the expected assignments.
+ * - IDs of attributes whose update failed or was not confirmed after polling,
+ *   excluded from assignments and revocations in the current run.
+ * - Failure count, used to mark the job as failed.
+ */
+export async function enableSubunitPropagationOnMainEntityAttributes(
+  registryData: RegistryData,
+  platformTenants: Tenant[],
+  platformAttributes: Attribute[],
+  readModelService: ReadModelServiceSQL,
+  headers: InteropHeaders,
+  loggerInstance: Logger,
+  attributeRegistryUrl: string,
+  pollingConfig: PollingConfig
+): Promise<{
+  attributes: Attribute[];
+  attributeIdsExcludedFromAssignmentAndRevocation: Set<string>;
+  failures: number;
+}> {
+  const mainEntityIpaCodesWithOnboardedSubunits =
+    getEntityCodesWithOnboardedSubUnits(registryData, platformTenants);
+
+  let currentAttributes = platformAttributes;
+
+  const attributesToEnableSubunitPropagation = currentAttributes.filter(
+    (attribute) => {
+      const attributeIsCertified = attribute.kind === attributeKind.certified;
+      const attributeIsFromIpa =
+        attribute.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER;
+      const attributeIdentifiesMainEntityWithOnboardedSubunits =
+        attribute.code !== undefined &&
+        mainEntityIpaCodesWithOnboardedSubunits.has(attribute.code);
+      const subunitPropagationFlagIsNotEnabled =
+        attribute.subunitPropagationEnabled !== true;
+
+      return (
+        attributeIsCertified &&
+        attributeIsFromIpa &&
+        attributeIdentifiesMainEntityWithOnboardedSubunits &&
+        subunitPropagationFlagIsNotEnabled
+      );
+    }
+  );
+
+  if (attributesToEnableSubunitPropagation.length === 0) {
+    loggerInstance.info(
+      "No main entity IPA attributes require enabling propagation to subunits (AOO/UO)"
+    );
+    return {
+      attributes: currentAttributes,
+      attributeIdsExcludedFromAssignmentAndRevocation: new Set(),
+      failures: 0,
+    };
+  }
+
+  const client =
+    attributeRegistryApi.createAttributeApiClient(attributeRegistryUrl);
+
+  const attributesWithPropagationEnableRequested: Attribute[] = [];
+  const attributeIdsExcludedFromAssignmentAndRevocation = new Set<string>();
+
+  for (const attribute of attributesToEnableSubunitPropagation) {
+    loggerInstance.info(
+      `Enabling subunit propagation of attribute ${attribute.origin}/${attribute.code}`
+    );
+    try {
+      await client.internalUpdateAttributeSubunitPropagationFlag(
+        { subunitPropagationEnabled: true },
+        {
+          params: { attributeId: attribute.id },
+          headers,
+        }
+      );
+      attributesWithPropagationEnableRequested.push(attribute);
+    } catch (error: unknown) {
+      loggerInstance.error(
+        `Failed to enable subunit propagation of attribute ${attribute.origin}/${attribute.code}. Suspending it for this run. ${describeHttpError(error)}`
+      );
+      attributeIdsExcludedFromAssignmentAndRevocation.add(attribute.id);
+    }
+  }
+
+  let attributesWithPropagationNotConfirmed =
+    attributesWithPropagationEnableRequested;
+
+  for (
+    let attempt = 0;
+    attributesWithPropagationNotConfirmed.length > 0 &&
+    attempt < pollingConfig.defaultPollingMaxRetries;
+    attempt++
+  ) {
+    await delay(pollingConfig.defaultPollingRetryDelay);
+    currentAttributes = await readModelService.getAttributes();
+    const enabledIds = new Set(
+      currentAttributes
+        .filter((a) => a.subunitPropagationEnabled === true)
+        .map((a) => a.id)
+    );
+    attributesWithPropagationNotConfirmed =
+      attributesWithPropagationNotConfirmed.filter(
+        (a) => !enabledIds.has(a.id)
+      );
+  }
+
+  for (const attribute of attributesWithPropagationNotConfirmed) {
+    loggerInstance.error(
+      `Subunit propagation enablement for attribute ${attribute.origin}/${attribute.code} was not reflected in the read model after polling. Skipping assignments and revocations for this attribute in the current run`
+    );
+    attributeIdsExcludedFromAssignmentAndRevocation.add(attribute.id);
+  }
+
+  return {
+    attributes: currentAttributes,
+    attributeIdsExcludedFromAssignmentAndRevocation,
+    failures: attributeIdsExcludedFromAssignmentAndRevocation.size,
+  };
+}
+
 export function getTenantUpsertData(
   registryData: RegistryData,
   platformTenants: Tenant[],
-  economicAccountCompaniesAllowlist: string[]
+  economicAccountCompaniesAllowlist: string[],
+  platformAttributes: Attribute[] = [],
+  attributeIdsExcludedFromAssignmentAndRevocation: Set<string> = new Set()
 ): TenantSeed[] {
+  const aooUoAttributesEnabled = isFeatureFlagEnabled(
+    config,
+    "featureFlagAooUoAttributes"
+  );
+  const ipaAooSubunitCodes = getIpaAooSubunitCodes(registryData);
+
+  // Codes of the main entity attributes whose propagation to subunits is enabled
+  const mainEntityIpaCodesWithSubunitPropagationEnabled = new Set(
+    platformAttributes
+      .filter((a) => {
+        const isMainEntityAttribute =
+          a.kind === attributeKind.certified &&
+          a.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER &&
+          a.code !== undefined;
+        const isPropagationEnabled = a.subunitPropagationEnabled === true;
+        const isExcludedFromAssignmentAndRevocation =
+          attributeIdsExcludedFromAssignmentAndRevocation.has(a.id);
+
+        return (
+          isMainEntityAttribute &&
+          isPropagationEnabled &&
+          !isExcludedFromAssignmentAndRevocation
+        );
+      })
+      .map((a) => a.code)
+  );
+
   // Create a set of all existing tenant external IDs for quick lookup.
   // This is used to filter out institutions from the registry that don't
   // have a corresponding tenant in the platform.
@@ -183,6 +392,27 @@ export function getTenantUpsertData(
         toTenantKey({ origin: i.origin, value: i.originId })
       )
   );
+
+  const getSubUnitAttributes = (
+    i: Institution
+  ): Array<{ origin: string; code: string }> => {
+    if (
+      !aooUoAttributesEnabled ||
+      !i.subUnit ||
+      !subunitHasNoAooOrReferencesAooInIpa(i.subUnit, ipaAooSubunitCodes)
+    ) {
+      return [];
+    }
+
+    return [
+      ...(mainEntityIpaCodesWithSubunitPropagationEnabled.has(
+        i.subUnit.entityIpaCode
+      )
+        ? [{ origin: i.origin, code: i.subUnit.entityIpaCode }]
+        : []),
+      { origin: i.origin, code: i.originId },
+    ];
+  };
 
   // Map each institution to a "TenantSeed" object, which contains all the attributes
   // that should be assigned to the corresponding tenant in the platform.
@@ -220,12 +450,14 @@ export function getTenantUpsertData(
           code: i.originId,
         },
       ])
-      // AOO/UO -> Assign category attribute only
+      // AOO/UO -> Assign category attribute, plus the subunit attribute and the
+      // main entity attribute (if propagated) when the feature flag is enabled
       .otherwise(() => [
         {
           origin: i.origin,
           code: i.category,
         },
+        ...getSubUnitAttributes(i),
       ]);
 
     // This block handles the assignment of the "Gestore di Pubblico Servizio" (GPS) attribute (L37).
@@ -508,7 +740,8 @@ export async function assignNewAttributes(
 export async function getAttributesToRevoke(
   tenantSeeds: TenantSeed[],
   platformTenants: Tenant[],
-  platformAttributes: Attribute[]
+  platformAttributes: Attribute[],
+  attributeIdsExcludedFromAssignmentAndRevocation: Set<string> = new Set()
 ): Promise<
   Array<{
     tOrigin: string;
@@ -569,6 +802,7 @@ export async function getAttributesToRevoke(
         (a): a is NonNullable<typeof a & { origin: string; code: string }> =>
           a?.origin !== undefined && a?.code !== undefined
       )
+      .filter((a) => !attributeIdsExcludedFromAssignmentAndRevocation.has(a.id))
       .filter((a) =>
         canBeRevoked(
           {
