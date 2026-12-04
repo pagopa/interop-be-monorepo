@@ -5,6 +5,7 @@ import {
   FeatureFlagAgreementApprovalPolicyUpdateConfig,
   FeatureFlagAsyncExchangeConfig,
   FeatureFlagAttributeCertifiedDiscreteConfig,
+  FeatureFlagPersonalDataPreventionConfig,
   FeatureFlagTenantKindInRiskAnalysisConfig,
   FeatureFlagProducerDashboardConfig,
   FileManagerConfig,
@@ -32,6 +33,7 @@ const CatalogProcessConfig = CommonHTTPServiceConfig.and(ReadModelSQLDbConfig)
   .and(FeatureFlagAgreementApprovalPolicyUpdateConfig)
   .and(FeatureFlagAttributeCertifiedDiscreteConfig)
   .and(TenantKindHistoryDBConfig)
+  .and(FeatureFlagPersonalDataPreventionConfig)
   .and(FeatureFlagTenantKindInRiskAnalysisConfig)
   .and(
     z
