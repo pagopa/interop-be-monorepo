@@ -73,7 +73,7 @@ export function producerKeychainServiceBuilder(
     },
     async updateProducerKeychain(
       keychainId: ProducerKeychainId,
-      seed: m2mGatewayApiV3.ProducerKeychainUpdateSeed,
+      seed: m2mGatewayApiV3.PatchUpdateProducerKeychainSeed,
       { logger, headers }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApiV3.ProducerKeychain> {
       logger.info(`Updating producer keychain with id ${keychainId}`);

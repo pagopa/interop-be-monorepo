@@ -138,7 +138,7 @@ describe("API /producerKeychains/{producerKeychainId}/eservices authorization te
     },
     {
       error: eserviceInArchivedState(mockArchivedEService.id),
-      expectedStatus: 403,
+      expectedStatus: 409,
     },
     {
       error: tenantNotAllowedOnEService(generateId(), mockEService.id),
