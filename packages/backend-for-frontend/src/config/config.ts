@@ -11,6 +11,7 @@ import {
   FeatureFlagDpopClientAssertionDebuggerConfig,
   FeatureFlagUseSignedDocumentConfig,
   FeatureFlagNewOperatorsConfig,
+  FeatureFlagProducerDashboardConfig,
   FileManagerConfig,
   RedisRateLimiterConfig,
   SelfCareClientConfig,
@@ -24,11 +25,9 @@ import { TokenGenerationValidationConfig } from "./tokenGenerationValidationConf
 const TenantProcessServerConfig = z
   .object({
     TENANT_PROCESS_URL: APIEndpoint,
-    CONTACT_DATA_MANAGER_URL: APIEndpoint,
   })
   .transform((c) => ({
     tenantProcessUrl: c.TENANT_PROCESS_URL,
-    contactDataManagerUrl: c.CONTACT_DATA_MANAGER_URL,
   }));
 type TenantProcessServerConfig = z.infer<typeof TenantProcessServerConfig>;
 
@@ -367,6 +366,7 @@ const BffProcessConfig = CommonHTTPServiceConfig.and(TenantProcessServerConfig)
   .and(FeatureFlagDelegationConstraintSkipConfig)
   .and(FeatureFlagAttributeCertifiedDiscreteConfig)
   .and(FeatureFlagNewOperatorsConfig)
+  .and(FeatureFlagProducerDashboardConfig)
   .and(
     z
       .object({

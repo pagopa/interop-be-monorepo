@@ -88,6 +88,7 @@ import {
   createDescriptorDocumentZipFile,
 } from "../utilities/fileUtils.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
+import { getOptionalTenantContact } from "../utilities/tenantContact.js";
 import { getUseCases } from "../utilities/useCasesUtils.js";
 import {
   getAllAgreements,
@@ -99,7 +100,6 @@ import {
   getTenantsFromDelegation,
 } from "./delegationService.js";
 import { retrieveEServiceTemplate } from "./eserviceTemplateService.js";
-import { TenantContactService } from "./tenantContactService.js";
 import {
   assertEServiceNotTemplateInstance,
   assertNotDelegatedEservice,
@@ -250,8 +250,8 @@ const checkNewTemplateVersionAvailable = (
 };
 
 const enhanceProducerEService = async (
-  tenantContacts: TenantContactService,
-  correlationId: BffAppContext["correlationId"],
+  tenantProcessClient: TenantProcessClient,
+  { headers, logger }: WithLogger<BffAppContext>,
   eservice: catalogApi.EService,
   requesterId: TenantId,
   delegations: delegationApi.Delegation[],
@@ -280,10 +280,14 @@ const enhanceProducerEService = async (
 
   const [delegatorContactMail, delegateContactMail] =
     delegation && delegator && delegate
-      ? await Promise.all([
-          tenantContacts.resolve(delegator, correlationId),
-          tenantContacts.resolve(delegate, correlationId),
-        ])
+      ? await Promise.all(
+          [delegator, delegate].map(({ id: tenantId }) =>
+            getOptionalTenantContact(tenantProcessClient, tenantId, {
+              headers,
+              logger,
+            })
+          )
+        )
       : [];
   return {
     id: eservice.id,
@@ -403,7 +407,6 @@ const getProducerKeychainFlagsByEService = async (
   });
 
 export function catalogServiceBuilder(
-  tenantContacts: TenantContactService,
   catalogProcessClient: catalogApi.CatalogProcessClient,
   tenantProcessClient: TenantProcessClient,
   agreementProcessClient: agreementApi.AgreementProcessClient,
@@ -649,7 +652,7 @@ export function catalogServiceBuilder(
     getProducerEServiceDescriptor: async (
       eserviceId: EServiceId,
       descriptorId: DescriptorId,
-      { authData, headers, logger, correlationId }: WithLogger<BffAppContext>
+      { authData, headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.ProducerEServiceDescriptor> => {
       logger.info(
         `Retrieving producer EService Descriptor for eserviceId = ${eserviceId}, descriptorId = ${descriptorId}`
@@ -743,8 +746,15 @@ export function catalogServiceBuilder(
 
       const [producerTenantContactMail, delegateContactMail] =
         await Promise.all([
-          tenantContacts.resolve(producerTenant, correlationId),
-          delegate && tenantContacts.resolve(delegate, correlationId),
+          getOptionalTenantContact(tenantProcessClient, producerTenant.id, {
+            headers,
+            logger,
+          }),
+          delegate &&
+            getOptionalTenantContact(tenantProcessClient, delegate.id, {
+              headers,
+              logger,
+            }),
         ]);
       const producerDescriptorEService =
         await enhanceEServiceToBffCatalogApiProducerDescriptorEService(
@@ -1203,8 +1213,8 @@ export function catalogServiceBuilder(
         results: await Promise.all(
           results.map((result) =>
             enhanceProducerEService(
-              tenantContacts,
-              ctx.correlationId,
+              tenantProcessClient,
+              ctx,
               result,
               requesterId,
               delegations,
@@ -1224,7 +1234,7 @@ export function catalogServiceBuilder(
     getCatalogEServiceDescriptor: async (
       eserviceId: EServiceId,
       descriptorId: DescriptorId,
-      { authData, headers, logger, correlationId }: WithLogger<BffAppContext>
+      { authData, headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.CatalogEServiceDescriptor> => {
       logger.info(
         `Retrieving Descriptor ${descriptorId} of EService ${eserviceId}`
@@ -1312,9 +1322,10 @@ export function catalogServiceBuilder(
         headers
       );
 
-      const producerTenantContactMail = await tenantContacts.resolve(
-        producerTenant,
-        correlationId
+      const producerTenantContactMail = await getOptionalTenantContact(
+        tenantProcessClient,
+        producerTenant.id,
+        { headers, logger }
       );
       return {
         id: descriptor.id,
