@@ -1,4 +1,4 @@
-import { AxiosError, InternalAxiosRequestConfig } from "axios";
+import { AxiosError, AxiosHeaders, InternalAxiosRequestConfig } from "axios";
 import { m2mGatewayApiV3 } from "pagopa-interop-api-clients";
 import {
   getMockedApiEservice,
@@ -56,6 +56,58 @@ describe("updateDraftEService", () => {
     mockPatchUpdateEService.mockClear();
     mockGetEService.mockClear();
   });
+
+  it.each([
+    { fields: ["name"] },
+    { fields: ["description"] },
+    { fields: ["name", "description"] },
+  ])(
+    "propagates Catalog PATCH rejection for $fields without polling",
+    async ({ fields }) => {
+      const detail = "Technical Catalog detail";
+      const problem = {
+        type: "about:blank",
+        status: 400,
+        title: "Personal data rejected",
+        detail,
+        correlationId: "catalog-patch-correlation",
+        errors: fields.map((fieldId) => ({
+          code: "001-0079",
+          detail,
+          fieldId,
+          detectedCategories: ["EMAIL_ADDRESS"],
+        })),
+      };
+      const original = structuredClone(problem);
+      const config = { headers: new AxiosHeaders() };
+      const error = new AxiosError(
+        "Catalog request failed",
+        undefined,
+        config,
+        undefined,
+        { data: problem, status: 400, statusText: "Failure", headers: {}, config }
+      );
+      mockPatchUpdateEService.mockRejectedValueOnce(error);
+
+      await expect(
+        eserviceService.updateDraftEService(
+          unsafeBrandId(mockEService.id),
+          mockEServiceSeed,
+          getMockM2MAdminAppContext()
+        )
+      ).rejects.toBe(error);
+
+      expect(mockPatchUpdateEService).toHaveBeenCalledOnce();
+      expectApiClientPostToHaveBeenCalledWith({
+        mockPost: mockPatchUpdateEService,
+        params: { eServiceId: mockEService.id },
+        body: mockEServiceSeed,
+      });
+      expect(mockGetEService).not.toHaveBeenCalled();
+      expect(problem).toEqual(original);
+      expect(error.response?.data).toBe(problem);
+    }
+  );
 
   it("Should succeed and perform service calls", async () => {
     const result = await eserviceService.updateDraftEService(

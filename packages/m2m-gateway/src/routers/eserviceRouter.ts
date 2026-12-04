@@ -114,6 +114,17 @@ const eserviceRouter = (
 
         return res.status(200).send(m2mGatewayApi.EService.parse(eservice));
       } catch (error) {
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          new Map([
+            ["name", "name"],
+            ["description", "description"],
+          ])
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,

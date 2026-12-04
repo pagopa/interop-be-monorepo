@@ -18,12 +18,13 @@ const personalDataRejectedCode = `${serviceErrorCode[serviceName.CATALOG_PROCESS
 
 export function toM2MPersonalDataRejectionProblem(
   error: unknown,
-  ctx: Parameters<typeof makeApiProblem>[2]
+  ctx: Parameters<typeof makeApiProblem>[2],
+  publicFields: ReadonlyMap<string, string> = descriptionPublicFields
 ): m2mGatewayApi.Problem | undefined {
   try {
     const rejection = toCatalogPersonalDataRejectionProblem(
       error,
-      descriptionPublicFields,
+      publicFields,
       personalDataRejectedCode
     );
     if (rejection === undefined) {
