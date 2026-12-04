@@ -1,0 +1,23 @@
+meta {
+  name: Get Producer Dashboard Consumers
+  type: http
+  seq: 28
+}
+
+get {
+  url: {{host-purpose}}/producers/dashboard/consumers?offset=0&limit=10&sortBy=NAME_ASC
+  body: none
+  auth: none
+}
+
+params:query {
+  offset: 0
+  limit: 10
+  sortBy: NAME_ASC
+  ~q: 
+}
+
+headers {
+  Authorization: {{JWT}}
+  X-Correlation-Id: {{correlation-id}}
+}
