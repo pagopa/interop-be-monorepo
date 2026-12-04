@@ -23014,20 +23014,6 @@ components:
           maxLength: 4096
           pattern: "^.{0,1024}$"
           type: string
-        fieldId:
-          type: string
-          description: >-
-            Identifier of the rejected field. Emitted only for validated personal
-            data prevention rejections on flows that apply prevention; omitted
-            from ordinary errors and metadata fallback responses.
-        detectedCategories:
-          type: array
-          items:
-            type: string
-          description: >-
-            Personal data categories detected in the rejected field. Emitted only
-            for validated personal data prevention rejections on flows that apply
-            prevention; omitted from ordinary errors and metadata fallback responses.
       required:
         - code
         - detail

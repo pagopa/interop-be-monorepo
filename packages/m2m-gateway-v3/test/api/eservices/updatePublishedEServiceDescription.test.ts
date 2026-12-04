@@ -145,17 +145,10 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
           code: "001-0079",
           detail:
             'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.',
-          fieldId: "description",
-          detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
         },
       ],
     });
-    expect(Object.keys(res.body.errors[0]).sort()).toEqual([
-      "code",
-      "detail",
-      "detectedCategories",
-      "fieldId",
-    ]);
+    expect(Object.keys(res.body.errors[0]).sort()).toEqual(["code", "detail"]);
     expect(m2mGatewayApiV3.Problem.safeParse(res.body).success).toBe(true);
     expect(problem).toEqual(original);
     expect(error.response?.data).toBe(problem);
@@ -594,22 +587,15 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
                       code: "001-0079",
                       detail:
                         'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.',
-                      fieldId: "description",
-                      detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
                     },
                   ],
           });
-          if (legacy || malformed || httpStatus !== 400) {
-            expect(res.body.errors[0]).not.toHaveProperty("fieldId");
-            expect(res.body.errors[0]).not.toHaveProperty("detectedCategories");
-          } else {
-            expect(Object.keys(res.body.errors[0]).sort()).toEqual([
-              "code",
-              "detail",
-              "detectedCategories",
-              "fieldId",
-            ]);
-          }
+          expect(Object.keys(res.body.errors[0]).sort()).toEqual([
+            "code",
+            "detail",
+          ]);
+          expect(res.body.errors[0]).not.toHaveProperty("fieldId");
+          expect(res.body.errors[0]).not.toHaveProperty("detectedCategories");
         } else {
           expect(res.body).toMatchObject({
             title: "Unexpected error",

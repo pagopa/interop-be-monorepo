@@ -82,9 +82,17 @@ describe("PATCH /eservices/:eserviceId router test", () => {
         undefined,
         config,
         undefined,
-        { data: problem, status: 400, statusText: "Failure", headers: {}, config }
+        {
+          data: problem,
+          status: 400,
+          statusText: "Failure",
+          headers: {},
+          config,
+        }
       );
-      mockEserviceService.updateDraftEService = vi.fn().mockRejectedValue(error);
+      mockEserviceService.updateDraftEService = vi
+        .fn()
+        .mockRejectedValue(error);
 
       const res = await makeRequest(generateToken(authRole.M2M_ADMIN_ROLE));
 
@@ -98,18 +106,11 @@ describe("PATCH /eservices/:eserviceId router test", () => {
         errors: fields.map((fieldId) => ({
           code: "001-0079",
           detail: `The field "${fieldId}" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.`,
-          fieldId,
-          detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
         })),
       });
       expect(m2mGatewayApiV3.Problem.safeParse(res.body).success).toBe(true);
       for (const item of res.body.errors) {
-        expect(Object.keys(item).sort()).toEqual([
-          "code",
-          "detail",
-          "detectedCategories",
-          "fieldId",
-        ]);
+        expect(Object.keys(item).sort()).toEqual(["code", "detail"]);
       }
       expect(JSON.stringify(res.body)).not.toContain("RAW_PII_SENTINEL");
       expect(problem).toEqual(original);
@@ -135,7 +136,10 @@ describe("PATCH /eservices/:eserviceId router test", () => {
     {
       label: "HTTP400/body409",
       bodyStatus: 409,
-      metadata: { fieldId: "description", detectedCategories: ["EMAIL_ADDRESS"] },
+      metadata: {
+        fieldId: "description",
+        detectedCategories: ["EMAIL_ADDRESS"],
+      },
     },
   ])("preserves ordinary PATCH mapping for $label", async (testCase) => {
     const detail = "Technical Catalog detail";
@@ -147,7 +151,12 @@ describe("PATCH /eservices/:eserviceId router test", () => {
       detail,
       correlationId: "catalog-patch-correlation",
       errors: [
-        { code: "001-0079", detail, ...testCase.metadata, raw: "RAW_PII_SENTINEL" },
+        {
+          code: "001-0079",
+          detail,
+          ...testCase.metadata,
+          raw: "RAW_PII_SENTINEL",
+        },
       ],
     };
     const original = structuredClone(problem);

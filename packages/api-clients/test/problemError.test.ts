@@ -69,75 +69,75 @@ describe.each([
   });
 });
 
-describe.each([
-  ["Catalog", catalogApi],
-  ["M2M v2", m2mGatewayApi],
-  ["M2M v3", m2mGatewayApiV3],
-])("%s generated ProblemError metadata", (_name, api) => {
-  it.each([
-    ...metadataCases,
-    ["empty categories", { ...legacyError, detectedCategories: [] }],
-    [
-      "future category",
-      { ...problemError, detectedCategories: ["FUTURE_CATEGORY"] },
-    ],
-    [
-      "duplicate categories",
-      {
-        ...problemError,
-        detectedCategories: ["EMAIL_ADDRESS", "EMAIL_ADDRESS"],
-      },
-    ],
-    ["empty field identifier", { ...legacyError, fieldId: "" }],
-  ])("preserves %s without adding defaults", (_case, payload) => {
-    expect(api.ProblemError.parse(payload)).toEqual(payload);
-  });
-
-  it.each([
-    ["numeric field", { ...problemError, fieldId: 1 }],
-    ["null field", { ...problemError, fieldId: null }],
-    [
-      "string categories",
-      { ...problemError, detectedCategories: "EMAIL_ADDRESS" },
-    ],
-    ["null categories", { ...problemError, detectedCategories: null }],
-    ["numeric category", { ...problemError, detectedCategories: [1] }],
-    ["null category", { ...problemError, detectedCategories: [null] }],
-    ["object category", { ...problemError, detectedCategories: [{}] }],
-    ["extra property", { ...problemError, text: "SYNTHETIC_PRIVATE_TEXT" }],
-  ])("rejects %s", (_case, payload) => {
-    expect(api.ProblemError.safeParse(payload).success).toBe(false);
-  });
-
-  it.each(metadataCases)(
-    "preserves %s through a serialized Problem roundtrip",
-    (_case, error) => {
-      const problem = toProblem(error);
-      const parsed = api.Problem.parse(JSON.parse(JSON.stringify(problem)));
-      expect(parsed).toEqual(problem);
-      expect(JSON.parse(JSON.stringify(parsed))).toEqual(problem);
-    }
-  );
-});
-
-describe.each([["BFF", bffApi]])(
-  "%s generated public ProblemError",
+describe.each([["Catalog", catalogApi]])(
+  "%s generated ProblemError metadata",
   (_name, api) => {
-    it.each(metadataCases)(
-      "rejects internal metadata: %s",
-      (_case, payload) => {
-        expect(api.ProblemError.safeParse(payload).success).toBe(false);
-      }
-    );
+    it.each([
+      ...metadataCases,
+      ["empty categories", { ...legacyError, detectedCategories: [] }],
+      [
+        "future category",
+        { ...problemError, detectedCategories: ["FUTURE_CATEGORY"] },
+      ],
+      [
+        "duplicate categories",
+        {
+          ...problemError,
+          detectedCategories: ["EMAIL_ADDRESS", "EMAIL_ADDRESS"],
+        },
+      ],
+      ["empty field identifier", { ...legacyError, fieldId: "" }],
+    ])("preserves %s without adding defaults", (_case, payload) => {
+      expect(api.ProblemError.parse(payload)).toEqual(payload);
+    });
+
+    it.each([
+      ["numeric field", { ...problemError, fieldId: 1 }],
+      ["null field", { ...problemError, fieldId: null }],
+      [
+        "string categories",
+        { ...problemError, detectedCategories: "EMAIL_ADDRESS" },
+      ],
+      ["null categories", { ...problemError, detectedCategories: null }],
+      ["numeric category", { ...problemError, detectedCategories: [1] }],
+      ["null category", { ...problemError, detectedCategories: [null] }],
+      ["object category", { ...problemError, detectedCategories: [{}] }],
+      ["extra property", { ...problemError, text: "SYNTHETIC_PRIVATE_TEXT" }],
+    ])("rejects %s", (_case, payload) => {
+      expect(api.ProblemError.safeParse(payload).success).toBe(false);
+    });
 
     it.each(metadataCases)(
-      "rejects internal metadata in a serialized Problem: %s",
+      "preserves %s through a serialized Problem roundtrip",
       (_case, error) => {
         const problem = toProblem(error);
-        expect(
-          api.Problem.safeParse(JSON.parse(JSON.stringify(problem))).success
-        ).toBe(false);
+        const parsed = api.Problem.parse(JSON.parse(JSON.stringify(problem)));
+        expect(parsed).toEqual(problem);
+        expect(JSON.parse(JSON.stringify(parsed))).toEqual(problem);
       }
     );
   }
 );
+
+describe.each([
+  ["BFF", bffApi],
+  ["M2M v2", m2mGatewayApi],
+  ["M2M v3", m2mGatewayApiV3],
+])("%s generated public ProblemError", (_name, api) => {
+  it.each(metadataCases)(
+    "rejects internal metadata: %s",
+    (_case, payload) => {
+      expect(api.ProblemError.safeParse(payload).success).toBe(false);
+    }
+  );
+
+  it.each(metadataCases)(
+    "rejects internal metadata in a serialized Problem: %s",
+    (_case, error) => {
+      const problem = toProblem(error);
+      expect(
+        api.Problem.safeParse(JSON.parse(JSON.stringify(problem))).success
+      ).toBe(false);
+    }
+  );
+});

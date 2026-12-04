@@ -101,7 +101,8 @@ describe.each(routes)("$operation personal data rejection", (route) => {
   it.each(["name", "description", "both"])(
     "enriches only allowed fields: %s",
     async (selection) => {
-      const fields = selection === "both" ? ["name", "description"] : [selection];
+      const fields =
+        selection === "both" ? ["name", "description"] : [selection];
       const { problem, error } = mockRejection(
         fields.flatMap((fieldId) => [
           rejection(fieldId),
@@ -125,8 +126,6 @@ describe.each(routes)("$operation personal data rejection", (route) => {
           ? fields.map((fieldId) => ({
               code: "001-0079",
               detail: `The field "${fieldId}" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.`,
-              fieldId,
-              detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
             }))
           : problem.errors.map(() => ({
               code: "001-0079",
@@ -136,11 +135,7 @@ describe.each(routes)("$operation personal data rejection", (route) => {
       expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
       expect(JSON.stringify(res.body)).not.toContain("RAW_PII_SENTINEL");
       for (const item of res.body.errors) {
-        expect(Object.keys(item).sort()).toEqual(
-          allowed
-            ? ["code", "detail", "detectedCategories", "fieldId"]
-            : ["code", "detail"]
-        );
+        expect(Object.keys(item).sort()).toEqual(["code", "detail"]);
       }
       expect(problem).toEqual(original);
       expect(error.response?.data).toBe(problem);
@@ -203,7 +198,11 @@ describe.each(routes)("$operation personal data rejection", (route) => {
   it("preserves mixed error codes without enrichment or extra properties", async () => {
     const { problem } = mockRejection([
       rejection("name"),
-      { code: "001-0001", detail: "Other domain error", raw: "RAW_PII_SENTINEL" },
+      {
+        code: "001-0001",
+        detail: "Other domain error",
+        raw: "RAW_PII_SENTINEL",
+      },
     ]);
     const original = structuredClone(problem);
     const res = await makeRequest();

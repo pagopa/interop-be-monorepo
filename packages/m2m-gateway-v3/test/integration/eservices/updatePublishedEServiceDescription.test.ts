@@ -52,19 +52,19 @@ describe("updatePublishedEServiceDescription", () => {
   });
 
   it.each([400, 500])(
-    "does not poll after Catalog prevention failure %s",
+    "propagates a synthetic Catalog upstream failure %s without polling",
     async (status) => {
       const config = { headers: new AxiosHeaders() };
       const detail =
         status === 400
           ? "The description contains personal data"
-          : "Personal data prevention is unavailable";
+          : "Synthetic upstream failure";
       const problem = {
         type: "about:blank",
         status,
-        title: "Prevention failure",
+        title: "Catalog upstream failure",
         detail,
-        errors: [{ code: status === 400 ? "001-0079" : "001-0079", detail }],
+        errors: [{ code: "001-0079", detail }],
       };
       const error = new AxiosError(
         "Catalog request failed",
