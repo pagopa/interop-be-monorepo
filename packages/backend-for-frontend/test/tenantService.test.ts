@@ -27,7 +27,9 @@ describe("tenantServiceBuilder.getTenant", () => {
   it("should merge certified and certified discrete attributes into the certified attributes", async () => {
     const tenantId = generateId<TenantId>();
     const certifiedAttributeId = generateId<AttributeId>();
+    const certifiedAttributeWithFlagDisabledId = generateId<AttributeId>();
     const certifiedDiscreteAttributeId = generateId<AttributeId>();
+    const certifiedAttributeWithoutFlagId = generateId<AttributeId>();
     const parentTenantId = generateId<TenantId>();
     const rootTenantId = generateId<TenantId>();
     const assignmentTimestamp = new Date().toISOString();
@@ -42,10 +44,22 @@ describe("tenantServiceBuilder.getTenant", () => {
             },
           },
           {
+            certified: {
+              id: certifiedAttributeWithFlagDisabledId,
+              assignmentTimestamp,
+            },
+          },
+          {
             certifiedDiscrete: {
               id: certifiedDiscreteAttributeId,
               assignmentTimestamp,
               discreteValue: 42,
+            },
+          },
+          {
+            certified: {
+              id: certifiedAttributeWithoutFlagId,
+              assignmentTimestamp,
             },
           },
         ],
@@ -72,6 +86,7 @@ describe("tenantServiceBuilder.getTenant", () => {
         name: "tenant certified",
         description: "tenant certified description",
       }),
+      subunitPropagationEnabled: true,
       id: certifiedAttributeId,
     };
     const registryCertifiedDiscreteAttribute: attributeRegistryApi.Attribute = {
@@ -82,6 +97,25 @@ describe("tenantServiceBuilder.getTenant", () => {
       }),
       id: certifiedDiscreteAttributeId,
     };
+    const registryCertifiedAttributeWithFlagDisabled: attributeRegistryApi.Attribute =
+      {
+        ...getMockedApiAttribute({
+          kind: attributeRegistryApi.AttributeKind.Values.CERTIFIED,
+          name: "tenant certified with propagation disabled",
+          description: "tenant certified description",
+        }),
+        subunitPropagationEnabled: false,
+        id: certifiedAttributeWithFlagDisabledId,
+      };
+    const registryCertifiedAttributeWithoutFlag: attributeRegistryApi.Attribute =
+      {
+        ...getMockedApiAttribute({
+          kind: attributeRegistryApi.AttributeKind.Values.CERTIFIED,
+          name: "tenant certified without propagation flag",
+          description: "tenant certified description",
+        }),
+        id: certifiedAttributeWithoutFlagId,
+      };
 
     const tenantProcessClient = {
       tenant: {
@@ -94,9 +128,11 @@ describe("tenantServiceBuilder.getTenant", () => {
         Promise.resolve({
           results: [
             registryCertifiedAttribute,
+            registryCertifiedAttributeWithFlagDisabled,
             registryCertifiedDiscreteAttribute,
+            registryCertifiedAttributeWithoutFlag,
           ].filter((attribute) => attributeIds.includes(attribute.id)),
-          totalCount: attributeIds.length,
+          totalCount: 4,
         })
       ),
     };
@@ -135,6 +171,25 @@ describe("tenantServiceBuilder.getTenant", () => {
         description: registryCertifiedAttribute.description,
         assignmentTimestamp,
         revocationTimestamp: undefined,
+        subunitPropagationEnabled: true,
+      },
+      {
+        kind: tenantAttributeKind.certified,
+        id: certifiedAttributeWithFlagDisabledId,
+        name: registryCertifiedAttributeWithFlagDisabled.name,
+        description: registryCertifiedAttributeWithFlagDisabled.description,
+        assignmentTimestamp,
+        revocationTimestamp: undefined,
+        subunitPropagationEnabled: false,
+      },
+      {
+        kind: tenantAttributeKind.certified,
+        id: certifiedAttributeWithoutFlagId,
+        name: registryCertifiedAttributeWithoutFlag.name,
+        description: registryCertifiedAttributeWithoutFlag.description,
+        assignmentTimestamp,
+        revocationTimestamp: undefined,
+        subunitPropagationEnabled: undefined,
       },
       {
         kind: tenantAttributeKind.certifiedDiscrete,
@@ -144,8 +199,10 @@ describe("tenantServiceBuilder.getTenant", () => {
         assignmentTimestamp,
         revocationTimestamp: undefined,
         discreteValue: 42,
+        subunitPropagationEnabled: undefined,
       },
     ]);
+    bffApi.Tenant.parse(result);
     expect(result.attributes).not.toHaveProperty("certifiedDiscrete");
   });
 
@@ -312,7 +369,9 @@ describe("tenantServiceBuilder.getCertifiedAttributes", () => {
   it("should return certified and certified discrete attributes with their kind discriminator", async () => {
     const tenantId = generateId<TenantId>();
     const certifiedAttributeId = generateId<AttributeId>();
+    const certifiedAttributeWithFlagDisabledId = generateId<AttributeId>();
     const certifiedDiscreteAttributeId = generateId<AttributeId>();
+    const certifiedAttributeWithoutFlagId = generateId<AttributeId>();
     const assignmentTimestamp = new Date().toISOString();
 
     const tenant: tenantApi.Tenant = {
@@ -325,10 +384,22 @@ describe("tenantServiceBuilder.getCertifiedAttributes", () => {
             },
           },
           {
+            certified: {
+              id: certifiedAttributeWithFlagDisabledId,
+              assignmentTimestamp,
+            },
+          },
+          {
             certifiedDiscrete: {
               id: certifiedDiscreteAttributeId,
               assignmentTimestamp,
               discreteValue: 42,
+            },
+          },
+          {
+            certified: {
+              id: certifiedAttributeWithoutFlagId,
+              assignmentTimestamp,
             },
           },
         ],
@@ -342,6 +413,7 @@ describe("tenantServiceBuilder.getCertifiedAttributes", () => {
       ...getMockedApiAttribute({
         kind: attributeRegistryApi.AttributeKind.Values.CERTIFIED,
       }),
+      subunitPropagationEnabled: true,
       id: certifiedAttributeId,
     };
     const registryCertifiedDiscreteAttribute: attributeRegistryApi.Attribute = {
@@ -350,6 +422,21 @@ describe("tenantServiceBuilder.getCertifiedAttributes", () => {
       }),
       id: certifiedDiscreteAttributeId,
     };
+    const registryCertifiedAttributeWithFlagDisabled: attributeRegistryApi.Attribute =
+      {
+        ...getMockedApiAttribute({
+          kind: attributeRegistryApi.AttributeKind.Values.CERTIFIED,
+        }),
+        subunitPropagationEnabled: false,
+        id: certifiedAttributeWithFlagDisabledId,
+      };
+    const registryCertifiedAttributeWithoutFlag: attributeRegistryApi.Attribute =
+      {
+        ...getMockedApiAttribute({
+          kind: attributeRegistryApi.AttributeKind.Values.CERTIFIED,
+        }),
+        id: certifiedAttributeWithoutFlagId,
+      };
 
     const service = tenantServiceBuilder(
       {
@@ -361,9 +448,11 @@ describe("tenantServiceBuilder.getCertifiedAttributes", () => {
         getBulkedAttributes: vi.fn().mockResolvedValue({
           results: [
             registryCertifiedAttribute,
+            registryCertifiedAttributeWithFlagDisabled,
             registryCertifiedDiscreteAttribute,
+            registryCertifiedAttributeWithoutFlag,
           ],
-          totalCount: 2,
+          totalCount: 4,
         }),
       } as never,
       {} as never
@@ -386,14 +475,125 @@ describe("tenantServiceBuilder.getCertifiedAttributes", () => {
       expect.objectContaining({
         id: certifiedAttributeId,
         kind: tenantAttributeKind.certified,
+        subunitPropagationEnabled: true,
+      }),
+      expect.objectContaining({
+        id: certifiedAttributeWithFlagDisabledId,
+        kind: tenantAttributeKind.certified,
+        subunitPropagationEnabled: false,
+      }),
+      expect.objectContaining({
+        id: certifiedAttributeWithoutFlagId,
+        kind: tenantAttributeKind.certified,
+        subunitPropagationEnabled: undefined,
       }),
       expect.objectContaining({
         id: certifiedDiscreteAttributeId,
         kind: tenantAttributeKind.certifiedDiscrete,
         discreteValue: 42,
+        subunitPropagationEnabled: undefined,
       }),
     ]);
   });
+});
+
+describe("tenant certified attribute subunit propagation", () => {
+  it.each([
+    { value: true, expected: true },
+    { value: false, expected: false },
+    { value: undefined, expected: undefined },
+  ])(
+    "returns $expected when the registry flag is $value",
+    async ({ value, expected }) => {
+      const tenantId = generateId<TenantId>();
+      const certifiedId = generateId<AttributeId>();
+      const certifiedDiscreteId = generateId<AttributeId>();
+      const assignmentTimestamp = new Date().toISOString();
+      const tenant: tenantApi.Tenant = {
+        ...getMockedApiTenant({
+          attributes: [
+            { certified: { id: certifiedId, assignmentTimestamp } },
+            {
+              certifiedDiscrete: {
+                id: certifiedDiscreteId,
+                assignmentTimestamp,
+                discreteValue: 42,
+              },
+            },
+          ],
+        }),
+        id: tenantId,
+        mails: [],
+        features: [],
+      };
+      const registryAttributes: attributeRegistryApi.Attribute[] = [
+        {
+          ...getMockedApiAttribute({
+            kind: attributeRegistryApi.AttributeKind.Values.CERTIFIED,
+          }),
+          id: certifiedId,
+          ...(value !== undefined ? { subunitPropagationEnabled: value } : {}),
+        },
+        {
+          ...getMockedApiAttribute({
+            kind: attributeRegistryApi.AttributeKind.Values.CERTIFIED_DISCRETE,
+          }),
+          id: certifiedDiscreteId,
+          ...(value !== undefined ? { subunitPropagationEnabled: value } : {}),
+        },
+      ];
+      const service = tenantServiceBuilder(
+        { tenant: { getTenant: vi.fn().mockResolvedValue(tenant) } } as never,
+        {
+          getBulkedAttributes: vi.fn().mockResolvedValue({
+            results: registryAttributes,
+            totalCount: registryAttributes.length,
+          }),
+        } as never,
+        {} as never
+      );
+      const ctx = {
+        authData: { organizationId: tenantId },
+        headers: {
+          "X-Correlation-Id": generateId(),
+          Authorization: "authorization",
+          "X-Forwarded-For": "x-forwarded-for",
+        },
+        logger: genericLogger,
+      } as WithLogger<BffAppContext>;
+
+      const tenantResult = await service.getTenant(tenantId, ctx);
+      const certifiedResult = await service.getCertifiedAttributes(
+        tenantId,
+        ctx
+      );
+      const expectedAttributes = [
+        expect.objectContaining({
+          id: certifiedId,
+          subunitPropagationEnabled: expected,
+        }),
+        expect.objectContaining({
+          id: certifiedDiscreteId,
+          subunitPropagationEnabled: expected,
+        }),
+      ];
+
+      expect(tenantResult.attributes.certified).toEqual(expectedAttributes);
+      expect(certifiedResult.attributes).toEqual(expectedAttributes);
+      bffApi.Tenant.parse(tenantResult);
+      bffApi.CertifiedAttributesResponse.parse(certifiedResult);
+      if (value === undefined) {
+        for (const attribute of [
+          ...tenantResult.attributes.certified,
+          ...certifiedResult.attributes,
+        ]) {
+          expect(JSON.parse(JSON.stringify(attribute))).not.toHaveProperty(
+            "subunitPropagationEnabled"
+          );
+        }
+      }
+    }
+  );
 });
 
 describe("tenantServiceBuilder.getProducers", () => {
