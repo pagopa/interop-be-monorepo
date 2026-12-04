@@ -197,7 +197,7 @@ describe("PII rejection through real Catalog HTTP, service and event store", () 
         expect(catalogApi.Problem.parse(res.body).errors).toEqual([
           {
             code: "001-0079",
-            detail: "The description contains personal data",
+            detail: "The submitted text contains personal data",
           },
         ]);
         expect(await countEserviceEvents(eservice.id)).toBe(1);
@@ -208,7 +208,7 @@ describe("PII rejection through real Catalog HTTP, service and event store", () 
         const diagnostics = JSON.stringify(
           logs.flatMap((log) => log.mock.calls)
         );
-        expect(diagnostics).toContain("The description contains personal data");
+        expect(diagnostics).toContain("The submitted text contains personal data");
         for (const sentinel of [
           "getter-private-sentinel",
           "submitted-private-sentinel",
@@ -259,7 +259,7 @@ describe("PII rejection through real Catalog HTTP, service and event store", () 
         .send({ description: "synthetic private input" });
       expect(res.status).toBe(400);
       const diagnostics = JSON.stringify(logs.flatMap((log) => log.mock.calls));
-      expect(diagnostics).toContain("The description contains personal data");
+      expect(diagnostics).toContain("The submitted text contains personal data");
       for (const sentinel of [
         ...detectedCategories,
         "synthetic private input",
@@ -273,7 +273,7 @@ describe("PII rejection through real Catalog HTTP, service and event store", () 
       expect(catalogApi.Problem.parse(res.body).errors).toEqual([
         {
           code: "001-0079",
-          detail: "The description contains personal data",
+          detail: "The submitted text contains personal data",
           fieldId: "description",
           detectedCategories,
         },

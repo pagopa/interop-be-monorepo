@@ -31,11 +31,11 @@ export function personalDataRejected(
   return new ApiError({
     code: "personalDataRejected",
     title: "Personal data rejected",
-    detail: "The description contains personal data",
+    detail: "The submitted text contains personal data",
     ...(rejection && {
       problemErrors: rejection.violations.map((violation) => ({
         code: "personalDataRejected" as const,
-        detail: "The description contains personal data",
+        detail: "The submitted text contains personal data",
         fieldId: violation.fieldId,
         detectedCategories: [...violation.detectedCategories],
       })),

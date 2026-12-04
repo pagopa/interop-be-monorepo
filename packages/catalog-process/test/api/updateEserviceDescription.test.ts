@@ -128,7 +128,7 @@ describe("API /eservices/{eServiceId}/description/update authorization test", ()
     expect(error.errors).toEqual(
       rejection.violations.map(({ fieldId, detectedCategories }) => ({
         code: "personalDataRejected",
-        detail: "The description contains personal data",
+        detail: "The submitted text contains personal data",
         fieldId,
         detectedCategories,
       }))
@@ -137,7 +137,7 @@ describe("API /eservices/{eServiceId}/description/update authorization test", ()
     rejection.violations[0].fieldId = "mutated";
     expect(error.errors[0]).toEqual({
       code: "personalDataRejected",
-      detail: "The description contains personal data",
+      detail: "The submitted text contains personal data",
       fieldId: "description",
       detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
     });

@@ -29,6 +29,7 @@ export const createEServiceErrorMapper = (
       "invalidDelegationFlags",
       "asyncExchangeNotAllowedForReceiveMode",
       "inconsistentDailyCalls",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with(
@@ -83,16 +84,12 @@ export const updateEServiceErrorMapper = (
       "invalidDelegationFlags",
       "templateInstanceNotAllowed",
       "asyncExchangeNotAllowedForReceiveMode",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
-export const patchUpdateEServiceErrorMapper = (
-  error: ApiError<ErrorCodes>
-): number =>
-  match(error.code)
-    .with("personalDataRejected", () => HTTP_STATUS_BAD_REQUEST)
-    .otherwise(() => updateEServiceErrorMapper(error));
+export const patchUpdateEServiceErrorMapper = updateEServiceErrorMapper;
 
 export const updateEServiceTemplateInstanceErrorMapper = (
   error: ApiError<ErrorCodes>
@@ -491,7 +488,11 @@ export const updateEServiceNameErrorMapper = (
 ): number =>
   match(error.code)
     .with("eServiceNotFound", () => HTTP_STATUS_NOT_FOUND)
-    .with("templateInstanceNotAllowed", () => HTTP_STATUS_BAD_REQUEST)
+    .with(
+      "templateInstanceNotAllowed",
+      "personalDataRejected",
+      () => HTTP_STATUS_BAD_REQUEST
+    )
     .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
     .with(
       "eserviceWithoutValidDescriptors",

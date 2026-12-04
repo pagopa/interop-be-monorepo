@@ -29,9 +29,18 @@ import {
   personalDataRejected,
   templateInstanceNotAllowed,
 } from "../../src/model/domain/errors.js";
+import {
+  patchUpdateEServiceErrorMapper,
+  updateEServiceErrorMapper,
+} from "../../src/utilities/errorMappers.js";
 import { api, catalogService } from "../vitest.api.setup.js";
 
 describe("PATCH /eservices/{eServiceId} router test", () => {
+  it("shares the draft update mapper including personal data rejection", () => {
+    expect(patchUpdateEServiceErrorMapper).toBe(updateEServiceErrorMapper);
+    expect(patchUpdateEServiceErrorMapper(personalDataRejected())).toBe(400);
+  });
+
   const descriptor: Descriptor = {
     ...getMockDescriptor(),
     state: descriptorState.draft,
