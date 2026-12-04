@@ -22999,21 +22999,7 @@ components:
         - status
         - title
     ProblemError:
-      description: |
-        Generic error shape. Personal data rejection errors may additionally identify
-        the public input field and detected category presence (not counts or confidence).
-        PII metadata is emitted together, with nonempty, deduplicated current categories
-        and one error per rejected field. No matched values, snippets or offsets are exposed.
-        New readers accept legacy errors; legacy strict readers may reject enriched errors.
       properties:
-        fieldId:
-          type: string
-          description: Public input field rejected by personal data validation (currently description).
-        detectedCategories:
-          type: array
-          description: Detected personal data category identifiers, without matched values.
-          items:
-            type: string
         code:
           description: Internal code of the error
           example: 123-4567
