@@ -1301,11 +1301,41 @@ export function catalogServiceBuilder(
         readModelService
       );
 
-      if (isDraft) {
-        const updatedEservice = prepareDraftEServiceUpdate(eservice.data, {
-          type: "patch",
-          seed: eserviceSeed,
-        });
+      const updatedDraftEservice = isDraft
+        ? prepareDraftEServiceUpdate(eservice.data, {
+            type: "patch",
+            seed: eserviceSeed,
+          })
+        : undefined;
+
+      const fields = [
+        ...(name !== undefined ? [{ fieldId: "name", text: name }] : []),
+        ...(description !== undefined
+          ? [{ fieldId: "description", text: description }]
+          : []),
+      ];
+      if (
+        fields.length > 0 &&
+        isFeatureFlagEnabled(config, "featureFlagPersonalDataPrevention")
+      ) {
+        try {
+          await personalDataPrevention.assertAllowed(
+            { fields },
+            { correlationId: ctx.correlationId, logger: ctx.logger }
+          );
+        } catch (error) {
+          if (
+            error instanceof InternalError &&
+            error.code === "PERSONAL_DATA_REJECTED"
+          ) {
+            throw personalDataRejected(readPersonalDataRejection(error));
+          }
+          throw error;
+        }
+      }
+
+      if (updatedDraftEservice !== undefined) {
+        const updatedEservice = updatedDraftEservice;
 
         await deleteEServiceInterfacesOnTechnologyChange(
           eservice.data,

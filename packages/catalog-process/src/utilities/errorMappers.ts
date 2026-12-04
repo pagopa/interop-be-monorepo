@@ -87,8 +87,12 @@ export const updateEServiceErrorMapper = (
     )
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
-/** @alias */
-export const patchUpdateEServiceErrorMapper = updateEServiceErrorMapper;
+export const patchUpdateEServiceErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("personalDataRejected", () => HTTP_STATUS_BAD_REQUEST)
+    .otherwise(() => updateEServiceErrorMapper(error));
 
 export const updateEServiceTemplateInstanceErrorMapper = (
   error: ApiError<ErrorCodes>
