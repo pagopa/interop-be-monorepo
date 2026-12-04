@@ -425,14 +425,14 @@ describe("personal data rejection adapter", () => {
       const clauses =
         locale === "it"
           ? {
-            name: "un indirizzo email nel campo “Nome dell’e-service”",
-            description:
-              "un codice fiscale nel campo “Descrizione dell’e-service”",
-          }
+              name: "un indirizzo email nel campo “Nome dell’e-service”",
+              description:
+                "un codice fiscale nel campo “Descrizione dell’e-service”",
+            }
           : {
-            name: "an email address in the “E-service name” field",
-            description: "a tax code in the “E-service description” field",
-          };
+              name: "an email address in the “E-service name” field",
+              description: "a tax code in the “E-service description” field",
+            };
       const joined =
         fields === "both"
           ? `${clauses.name}; ${clauses.description}`

@@ -160,9 +160,9 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
             detail,
             ...(categories
               ? {
-                fieldId: "description",
-                detectedCategories: [...categories],
-              }
+                  fieldId: "description",
+                  detectedCategories: [...categories],
+                }
               : {}),
           },
         ],

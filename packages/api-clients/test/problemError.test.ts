@@ -124,12 +124,9 @@ describe.each([
   ["M2M v2", m2mGatewayApi],
   ["M2M v3", m2mGatewayApiV3],
 ])("%s generated public ProblemError", (_name, api) => {
-  it.each(metadataCases)(
-    "rejects internal metadata: %s",
-    (_case, payload) => {
-      expect(api.ProblemError.safeParse(payload).success).toBe(false);
-    }
-  );
+  it.each(metadataCases)("rejects internal metadata: %s", (_case, payload) => {
+    expect(api.ProblemError.safeParse(payload).success).toBe(false);
+  });
 
   it.each(metadataCases)(
     "rejects internal metadata in a serialized Problem: %s",
