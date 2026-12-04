@@ -94,7 +94,7 @@ describe.each(routes)(
           errors: [{ code: "001-0079", detail }],
           userMessage:
             locale === "it"
-              ? "Non puoi inserire un indirizzo email nel campo “Nome dell’e-service”. Rimuovi queste informazioni e riprova."
+              ? "Non puoi inserire un indirizzo email nel campo “Nome dell’e-service”. Modifica il testo e riprova."
               : "You can't enter an email address in the “E-service name” field. Remove this information and try again.",
         });
         expect(JSON.stringify(res.body)).not.toMatch(

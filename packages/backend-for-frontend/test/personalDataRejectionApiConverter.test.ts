@@ -62,7 +62,7 @@ describe("personal data rejection adapter", () => {
     const ctx = context();
     const result = await toPersonalDataRejectionProblem(axiosError(body), ctx);
     const detail =
-      "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.";
+      "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.";
     expect(result).toMatchObject({
       status: 400,
       detail: legacy().detail,
@@ -116,7 +116,7 @@ describe("personal data rejection adapter", () => {
       const detail =
         locale === "en"
           ? `You can't enter ${label} in the “E-service description” field. Remove this information and try again.`
-          : `Non puoi inserire ${label} nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.`;
+          : `Non puoi inserire ${label} nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.`;
       expect(bffApi.Problem.parse(result)).toMatchObject({
         status: 400,
         correlationId: "upstream-correlation",
@@ -133,29 +133,40 @@ describe("personal data rejection adapter", () => {
       expect(JSON.stringify(body)).toBe(before);
     }
   );
-  it.each([
-    [
-      "it",
-      "Non puoi inserire un numero di carta d’identità elettronica, un indirizzo email o un codice fiscale nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
-    ],
-    [
-      "en",
-      "You can't enter an electronic identity card number, an email address or a tax code in the “E-service description” field. Remove this information and try again.",
-    ],
-  ] as const)(
-    "joins three categories in %s in stable order without mutating upstream",
-    async (locale, expected) => {
+  it.each(
+    (
+      [
+        [
+          "it",
+          ["IT_CIE", "EMAIL_ADDRESS", "IT_CIE", "IT_FISCAL_CODE"],
+          "Non puoi inserire un numero di carta d’identità elettronica, un indirizzo email e un codice fiscale nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.",
+        ],
+        [
+          "en",
+          ["IT_CIE", "EMAIL_ADDRESS", "IT_CIE", "IT_FISCAL_CODE"],
+          "You can't enter an electronic identity card number, an email address or a tax code in the “E-service description” field. Remove this information and try again.",
+        ],
+        [
+          "it",
+          ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
+          "Non puoi inserire un indirizzo email e un codice fiscale nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.",
+        ],
+      ] as const
+    ).flatMap(([locale, categories, expected]) =>
+      [
+        "POST /eservices/:eServiceId/description/update",
+        "PATCH /eservices/:eServiceId",
+      ].map((endpoint) => ({ locale, categories, expected, endpoint }))
+    )
+  )(
+    "joins $categories in $locale on $endpoint in stable order without mutating upstream",
+    async ({ locale, categories, expected, endpoint }) => {
       const body = {
         ...structured(),
         errors: [
           {
             ...structured().errors[0],
-            detectedCategories: [
-              "IT_CIE",
-              "EMAIL_ADDRESS",
-              "IT_CIE",
-              "IT_FISCAL_CODE",
-            ],
+            detectedCategories: [...categories],
           },
         ],
       };
@@ -164,6 +175,7 @@ describe("personal data rejection adapter", () => {
         (
           await toPersonalDataRejectionProblem(axiosError(body), {
             ...context(),
+            endpoint,
             locale,
           })
         )?.userMessage
@@ -430,7 +442,7 @@ describe("personal data rejection adapter", () => {
         errors: items.map(({ code, detail }) => ({ code, detail })),
         userMessage:
           locale === "it"
-            ? `Non puoi inserire ${joined}. Rimuovi queste informazioni e riprova.`
+            ? `Non puoi inserire ${joined}. Modifica il testo e riprova.`
             : `You can't enter ${joined}. Remove this information and try again.`,
       });
       expect(JSON.stringify(result?.userMessage)).not.toMatch(
@@ -646,7 +658,7 @@ describe("personal data rejection adapter", () => {
       : "nei campi “Nome dell’e-service” e “Descrizione dell’e-service”";
     expect(result).toEqual({
       ...legacy(),
-      userMessage: `Non puoi inserire dati personali ${fields}. Rimuovi queste informazioni e riprova.`,
+      userMessage: `Non puoi inserire dati personali ${fields}. Modifica il testo e riprova.`,
     });
     expect(
       JSON.stringify([ctx.logger.warn.mock.calls, ctx.logger.error.mock.calls])
@@ -687,7 +699,7 @@ describe("personal data rejection adapter", () => {
     expect(bffApi.Problem.parse(result)).toEqual({
       ...legacy(),
       userMessage:
-        "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
+        "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.",
     });
     expect(JSON.stringify(ctx.logger.warn.mock.calls)).not.toContain("RAW_");
     expect(JSON.stringify(error)).toBe(before);

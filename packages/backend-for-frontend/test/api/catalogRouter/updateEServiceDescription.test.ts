@@ -69,7 +69,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
     expect(res.body).toEqual({
       ...problem,
       userMessage:
-        "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.",
+        "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.",
     });
   });
 
@@ -147,7 +147,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
     "localizes %s categories %j",
     async (locale, categories, labels) => {
       const detail =
-        "Non puoi inserire {personalDataCategoriesIt} nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.";
+        "Non puoi inserire {personalDataCategoriesIt} nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.";
       const body = {
         type: "about:blank",
         status: 400,
@@ -200,7 +200,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
         userMessage:
           locale === "en"
             ? `You can't enter ${labels} in the “E-service description” field. Remove this information and try again.`
-            : `Non puoi inserire ${labels} nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova.`,
+            : `Non puoi inserire ${labels} nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.`,
       });
       expect(JSON.stringify(body)).toBe(before);
     }
@@ -260,7 +260,7 @@ describe("API POST /eservices/:eServiceId/description/update", () => {
         .send(mockEServiceDescriptionUpdateSeed);
       expect(res.status).toBe(400);
       expect(res.body.userMessage).toBe(
-        "Non puoi inserire un indirizzo email o un codice fiscale nel campo “Descrizione dell’e-service”. Rimuovi queste informazioni e riprova."
+        "Non puoi inserire un indirizzo email e un codice fiscale nel campo “Descrizione dell’e-service”. Modifica il testo e riprova."
       );
       expect(res.body.detail).toBe("Technical");
     } finally {
