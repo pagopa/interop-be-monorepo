@@ -16,7 +16,6 @@ import { describe, expect, it, vi } from "vitest";
 import { tenantAttributeKind } from "../src/api/tenantApiConverter.js";
 import { PagoPAInteropBeClients } from "../src/clients/clientsProvider.js";
 import { enrichAgreement } from "../src/services/agreementService.js";
-import { tenantContactServiceBuilder } from "../src/services/tenantContactService.js";
 import { BffAppContext } from "../src/utilities/context.js";
 import {
   getMockCatalogApiEService,
@@ -142,9 +141,18 @@ describe("enrichAgreement", () => {
       descriptors: [descriptor],
     };
 
+    const getTenantContact = vi.fn(
+      async ({ params }: { params: { tenantId: string } }) => ({
+        address:
+          params.tenantId === consumerId
+            ? "consumer@example.org"
+            : "producer@example.org",
+      })
+    );
     const clients = {
       tenantProcessClient: {
         tenant: {
+          getTenantContact,
           getTenant: vi.fn(({ params }: { params: { id: string } }) =>
             params.id === consumerId
               ? Promise.resolve(consumer)
@@ -171,19 +179,6 @@ describe("enrichAgreement", () => {
       },
     } as unknown as PagoPAInteropBeClients;
 
-    const tenantContacts = tenantContactServiceBuilder(
-      {
-        createContact: vi.fn(),
-        getContact: vi.fn(async ({ params }) => {
-          if (params.contactId === producer.contactId) {
-            throw { isAxiosError: true, response: { status: 404 } };
-          }
-          return { id: params.contactId, email: "consumer@example.org" };
-        }),
-      },
-      { get: vi.fn().mockResolvedValue({ serialized: "internal" }) }
-    );
-
     const correlationId = generateId<CorrelationId>();
     const ctx: WithLogger<BffAppContext> = {
       correlationId,
@@ -196,14 +191,20 @@ describe("enrichAgreement", () => {
       logger: genericLogger,
     } as WithLogger<BffAppContext>;
 
-    const actualAgreement = await enrichAgreement(
-      agreement,
-      clients,
-      tenantContacts,
-      ctx
-    );
+    const actualAgreement = await enrichAgreement(agreement, clients, ctx);
 
-    expect(actualAgreement.producer.contactMail).toBeUndefined();
+    expect(getTenantContact).toHaveBeenCalledTimes(2);
+    expect(getTenantContact).toHaveBeenCalledWith({
+      params: { tenantId: producerId },
+      headers: ctx.headers,
+    });
+    expect(getTenantContact).toHaveBeenCalledWith({
+      params: { tenantId: consumerId },
+      headers: ctx.headers,
+    });
+    expect(actualAgreement.producer.contactMail).toEqual({
+      address: "producer@example.org",
+    });
     expect(actualAgreement.consumer.contactMail).toEqual({
       address: "consumer@example.org",
     });
