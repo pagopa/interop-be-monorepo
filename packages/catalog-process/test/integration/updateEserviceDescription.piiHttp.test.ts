@@ -208,7 +208,9 @@ describe("PII rejection through real Catalog HTTP, service and event store", () 
         const diagnostics = JSON.stringify(
           logs.flatMap((log) => log.mock.calls)
         );
-        expect(diagnostics).toContain("The submitted text contains personal data");
+        expect(diagnostics).toContain(
+          "The submitted text contains personal data"
+        );
         for (const sentinel of [
           "getter-private-sentinel",
           "submitted-private-sentinel",
@@ -226,7 +228,6 @@ describe("PII rejection through real Catalog HTTP, service and event store", () 
     }
   );
   it.each([
-    ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
     [
       "EMAIL_ADDRESS",
       "IT_FISCAL_CODE",
@@ -259,7 +260,9 @@ describe("PII rejection through real Catalog HTTP, service and event store", () 
         .send({ description: "synthetic private input" });
       expect(res.status).toBe(400);
       const diagnostics = JSON.stringify(logs.flatMap((log) => log.mock.calls));
-      expect(diagnostics).toContain("The submitted text contains personal data");
+      expect(diagnostics).toContain(
+        "The submitted text contains personal data"
+      );
       for (const sentinel of [
         ...detectedCategories,
         "synthetic private input",

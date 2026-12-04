@@ -7,6 +7,7 @@ import {
   getMockEService,
 } from "pagopa-interop-commons-test";
 import {
+  DescriptorId,
   descriptorState,
   EService,
   EServiceTemplateId,
@@ -202,7 +203,9 @@ describe.each(["create", "put", "name"] as const)(
         return verdict;
       });
       const before = await eventCount();
-      const deletion = vi.spyOn(fileManager, "delete").mockResolvedValue(undefined);
+      const deletion = vi
+        .spyOn(fileManager, "delete")
+        .mockResolvedValue(undefined);
       const pending = invoke();
       try {
         await started;
@@ -216,7 +219,9 @@ describe.each(["create", "put", "name"] as const)(
           deletion.mockRestore();
         }
       }
-      expect(await eventCount()).toBe(before + (operation === "create" ? 2 : 1));
+      expect(await eventCount()).toBe(
+        before + (operation === "create" ? 2 : 1)
+      );
     });
 
     it("preserves domain errors before invoking prevention", async () => {
@@ -267,13 +272,21 @@ describe.each(["create", "put", "name"] as const)(
         const templateInstance: EService = {
           ...eservice,
           id: generateId(),
+          descriptors: eservice.descriptors.map((descriptor) => ({
+            ...descriptor,
+            id: generateId<DescriptorId>(),
+          })),
           templateId: generateId<EServiceTemplateId>(),
         };
         await addOneEService(templateInstance);
         const pending =
           operation === "put"
             ? catalogService.updateEService(templateInstance.id, seed, ctx)
-            : catalogService.updateEServiceName(templateInstance.id, seed.name, ctx);
+            : catalogService.updateEServiceName(
+                templateInstance.id,
+                seed.name,
+                ctx
+              );
         await expect(pending).rejects.toMatchObject({
           code: "templateInstanceNotAllowed",
         });

@@ -156,9 +156,9 @@ describe("patch personal data prevention", () => {
         expect(events).toHaveLength(
           state === descriptorState.draft ? 1 : Object.keys(seed).length
         );
-        expect(decodeEServicePatchEvent(events[events.length - 1])).toMatchObject(
-          seed
-        );
+        expect(
+          decodeEServicePatchEvent(events[events.length - 1])
+        ).toMatchObject(seed);
       });
 
       it.each(["name", "description", "both"])(
@@ -282,7 +282,10 @@ describe("patch personal data prevention", () => {
           descriptors: [getMockDescriptor(state)],
         };
         await addOneEService(eservice);
-        const seed = { name: "Updated name", description: "Updated description" };
+        const seed = {
+          name: "Updated name",
+          description: "Updated description",
+        };
         const result = await catalogService.patchUpdateEService(
           eservice.id,
           seed,
@@ -300,7 +303,9 @@ describe("patch personal data prevention", () => {
           descriptors: [getMockDescriptor(state)],
         };
         await addOneEService(eservice);
-        detectionTransport.mockRejectedValueOnce(new Error("synthetic failure"));
+        detectionTransport.mockRejectedValueOnce(
+          new Error("synthetic failure")
+        );
         await expect(
           catalogService.patchUpdateEService(
             eservice.id,

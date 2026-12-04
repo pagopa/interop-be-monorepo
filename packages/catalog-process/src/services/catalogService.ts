@@ -6256,9 +6256,15 @@ async function assertEserviceTextAllowed(
     return;
   }
   try {
-    await personalDataPrevention.assertAllowed(request, { correlationId, logger });
+    await personalDataPrevention.assertAllowed(request, {
+      correlationId,
+      logger,
+    });
   } catch (error) {
-    if (error instanceof InternalError && error.code === "PERSONAL_DATA_REJECTED") {
+    if (
+      error instanceof InternalError &&
+      error.code === "PERSONAL_DATA_REJECTED"
+    ) {
       throw personalDataRejected(readPersonalDataRejection(error));
     }
     throw error;
