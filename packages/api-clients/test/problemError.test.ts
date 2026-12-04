@@ -69,9 +69,11 @@ describe.each([
   });
 });
 
-describe.each([["Catalog", catalogApi]])(
-  "%s generated ProblemError metadata",
-  (_name, api) => {
+describe.each([
+  ["Catalog", catalogApi],
+  ["M2M v2", m2mGatewayApi],
+  ["M2M v3", m2mGatewayApiV3],
+])("%s generated ProblemError metadata", (_name, api) => {
   it.each([
     ...metadataCases,
     ["empty categories", { ...legacyError, detectedCategories: [] }],
@@ -116,14 +118,9 @@ describe.each([["Catalog", catalogApi]])(
       expect(JSON.parse(JSON.stringify(parsed))).toEqual(problem);
     }
   );
-  }
-);
+});
 
-describe.each([
-  ["BFF", bffApi],
-  ["M2M v2", m2mGatewayApi],
-  ["M2M v3", m2mGatewayApiV3],
-])(
+describe.each([["BFF", bffApi]])(
   "%s generated public ProblemError",
   (_name, api) => {
     it.each(metadataCases)(

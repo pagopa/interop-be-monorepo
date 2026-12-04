@@ -31,12 +31,8 @@ export function toM2MPersonalDataRejectionProblem(
       return undefined;
     }
     const problem = makeApiProblem(rejection.error, emptyErrorMapper, ctx);
-    const publicErrors = rejection.errors?.map(({ code, detail }) => ({
-      code,
-      detail,
-    }));
     return m2mGatewayApiV3.Problem.parse(
-      publicErrors ? { ...problem, errors: publicErrors } : problem
+      rejection.errors ? { ...problem, errors: rejection.errors } : problem
     );
   } catch {
     return m2mGatewayApiV3.Problem.parse(

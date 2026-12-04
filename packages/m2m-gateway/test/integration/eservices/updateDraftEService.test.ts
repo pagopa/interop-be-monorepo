@@ -106,6 +106,14 @@ describe("updateDraftEService", () => {
       expect(mockGetEService).not.toHaveBeenCalled();
       expect(problem).toEqual(original);
       expect(error.response?.data).toBe(problem);
+      expect(problem.errors).toEqual(
+        fields.map((fieldId) => ({
+          code: "001-0079",
+          detail: "Technical Catalog detail",
+          fieldId,
+          detectedCategories: ["EMAIL_ADDRESS"],
+        }))
+      );
     }
   );
 

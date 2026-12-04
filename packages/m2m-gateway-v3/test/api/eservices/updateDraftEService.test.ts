@@ -98,12 +98,18 @@ describe("PATCH /eservices/:eserviceId router test", () => {
         errors: fields.map((fieldId) => ({
           code: "001-0079",
           detail: `The field "${fieldId}" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.`,
+          fieldId,
+          detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
         })),
       });
       expect(m2mGatewayApiV3.Problem.safeParse(res.body).success).toBe(true);
       for (const item of res.body.errors) {
-        expect(item).not.toHaveProperty("fieldId");
-        expect(item).not.toHaveProperty("detectedCategories");
+        expect(Object.keys(item).sort()).toEqual([
+          "code",
+          "detail",
+          "detectedCategories",
+          "fieldId",
+        ]);
       }
       expect(JSON.stringify(res.body)).not.toContain("RAW_PII_SENTINEL");
       expect(problem).toEqual(original);

@@ -157,11 +157,17 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
           code: "001-0079",
           detail:
             'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.',
+          fieldId: "description",
+          detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
         },
       ],
     });
-    expect(res.body.errors[0]).not.toHaveProperty("fieldId");
-    expect(res.body.errors[0]).not.toHaveProperty("detectedCategories");
+    expect(Object.keys(res.body.errors[0]).sort()).toEqual([
+      "code",
+      "detail",
+      "detectedCategories",
+      "fieldId",
+    ]);
     expect(m2mGatewayApi.Problem.safeParse(res.body).success).toBe(true);
     expect(problem).toEqual(original);
     expect(error.response?.data).toBe(problem);
@@ -600,11 +606,22 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
                       code: "001-0079",
                       detail:
                         'The field "description" contains personal data: EMAIL_ADDRESS, IT_FISCAL_CODE. Remove this information and retry.',
+                      fieldId: "description",
+                      detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
                     },
                   ],
           });
-          expect(res.body.errors[0]).not.toHaveProperty("fieldId");
-          expect(res.body.errors[0]).not.toHaveProperty("detectedCategories");
+          if (legacy || malformed || httpStatus !== 400) {
+            expect(res.body.errors[0]).not.toHaveProperty("fieldId");
+            expect(res.body.errors[0]).not.toHaveProperty("detectedCategories");
+          } else {
+            expect(Object.keys(res.body.errors[0]).sort()).toEqual([
+              "code",
+              "detail",
+              "detectedCategories",
+              "fieldId",
+            ]);
+          }
         } else {
           expect(res.body).toMatchObject({
             title: "Unexpected error",

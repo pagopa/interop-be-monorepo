@@ -122,6 +122,14 @@ describe("updatePublishedEServiceDescription", () => {
     expect(mockUpdateEServiceDescription).toHaveBeenCalledOnce();
     expect(mockGetEService).not.toHaveBeenCalled();
     expect(problem).toEqual(original);
+    expect(problem.errors).toEqual([
+      {
+        code: "001-0079",
+        detail: "The description contains personal data",
+        fieldId: "description",
+        detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
+      },
+    ]);
   });
 
   it("Should succeed and perform service calls", async () => {
