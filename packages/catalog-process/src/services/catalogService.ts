@@ -1436,7 +1436,7 @@ export function catalogServiceBuilder(
       seed: catalogApi.EServiceSeed,
       ctx: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<EService>> {
-      ctx.logger.info(`Creating EService with name ${seed.name}`);
+      ctx.logger.info(`Creating EService`);
 
       await assertEServiceNameAvailableForProducer(
         seed.name,
