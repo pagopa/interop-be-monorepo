@@ -3367,7 +3367,7 @@ paths:
 components:
   responses:
     BadRequest:
-      description: Invalid request, including personal data rejected where prevention is enabled.
+      description: Bad Request
       content:
         application/problem+json:
           schema:

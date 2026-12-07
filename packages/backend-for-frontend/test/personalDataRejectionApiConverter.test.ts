@@ -691,7 +691,7 @@ describe("personal data rejection adapter", () => {
     );
   });
 
-  it("projects legacy envelopes without leaking extras or logging upstream details", async () => {
+  it("logs the route message without leaking upstream extras or the raw error", async () => {
     const body = {
       ...legacy(),
       rawInput: "RAW_INPUT_SENTINEL",
@@ -700,12 +700,14 @@ describe("personal data rejection adapter", () => {
     const error = axiosError(body);
     const before = JSON.stringify(error);
     const ctx = context();
-    const result = await toPersonalDataRejectionProblem(error, ctx);
+    const logMessage = `Error updating description of eservice with Id: ${generateId()}`;
+    const result = await toPersonalDataRejectionProblem(error, ctx, logMessage);
     expect(bffApi.Problem.parse(result)).toEqual({
       ...legacy(),
       userMessage:
         "Non puoi inserire dati personali nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.",
     });
+    expect(ctx.logger.warn).toHaveBeenCalledWith(logMessage);
     expect(JSON.stringify(ctx.logger.warn.mock.calls)).not.toContain("RAW_");
     expect(JSON.stringify(error)).toBe(before);
   });
