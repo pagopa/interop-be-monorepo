@@ -286,10 +286,10 @@ describe.each(["create", "put", "name"] as const)(
           operation === "put"
             ? catalogService.updateEService(templateInstance.id, seed, ctx)
             : catalogService.updateEServiceName(
-              templateInstance.id,
-              seed.name,
-              ctx
-            );
+                templateInstance.id,
+                seed.name,
+                ctx
+              );
         await expect(pending).rejects.toMatchObject({
           code: "templateInstanceNotAllowed",
         });
