@@ -19,6 +19,7 @@ const personalDataRejectedCode = `${serviceErrorCode[serviceName.CATALOG_PROCESS
 export function toM2MPersonalDataRejectionProblem(
   error: unknown,
   ctx: Parameters<typeof makeApiProblem>[2],
+  operationalLogMessage: string,
   publicFields: ReadonlyMap<string, string> = descriptionPublicFields
 ): m2mGatewayApiV3.Problem | undefined {
   try {
@@ -35,15 +36,18 @@ export function toM2MPersonalDataRejectionProblem(
       code,
       detail,
     }));
-    return m2mGatewayApiV3.Problem.parse(
+    const projectedProblem = m2mGatewayApiV3.Problem.parse(
       errors ? { ...problem, errors } : problem
     );
+    ctx.logger.warn(operationalLogMessage);
+    return projectedProblem;
   } catch {
     return m2mGatewayApiV3.Problem.parse(
       makeApiProblem(
         new Error("Invalid Catalog personal data rejection"),
         emptyErrorMapper,
-        ctx
+        ctx,
+        operationalLogMessage
       )
     );
   }

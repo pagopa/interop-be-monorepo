@@ -156,6 +156,9 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
       ...logCapture.mock.calls,
       ...errorCapture.mock.calls,
     ]);
+    expect(logs).toContain(
+      `Error updating description of eservice with id ${mockEService.id}`
+    );
     for (const sentinel of [
       "RAW_PII_SENTINEL",
       "EMAIL_ADDRESS",

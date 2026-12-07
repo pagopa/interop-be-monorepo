@@ -74,9 +74,11 @@ const eserviceRouter = (
 
         return res.status(201).send(m2mGatewayApiV3.EService.parse(eservice));
       } catch (error) {
+        const logMessage = "Error creating eservice";
         const projectedProblem = toM2MPersonalDataRejectionProblem(
           error,
           ctx,
+          logMessage,
           new Map([
             ["name", "name"],
             ["description", "description"],
@@ -89,7 +91,7 @@ const eserviceRouter = (
           error,
           emptyErrorMapper,
           ctx,
-          `Error creating eservice`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -130,9 +132,11 @@ const eserviceRouter = (
 
         return res.status(200).send(m2mGatewayApiV3.EService.parse(eservice));
       } catch (error) {
+        const logMessage = `Error updating eservice with id ${req.params.eserviceId}`;
         const projectedProblem = toM2MPersonalDataRejectionProblem(
           error,
           ctx,
+          logMessage,
           new Map([
             ["name", "name"],
             ["description", "description"],
@@ -145,7 +149,7 @@ const eserviceRouter = (
           error,
           emptyErrorMapper,
           ctx,
-          `Error updating eservice with id ${req.params.eserviceId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -445,7 +449,12 @@ const eserviceRouter = (
 
         return res.status(200).send(m2mGatewayApiV3.EService.parse(eservice));
       } catch (error) {
-        const projectedProblem = toM2MPersonalDataRejectionProblem(error, ctx);
+        const logMessage = `Error updating description of eservice with id ${req.params.eserviceId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage
+        );
         if (projectedProblem) {
           return res.status(projectedProblem.status).send(projectedProblem);
         }
@@ -453,7 +462,7 @@ const eserviceRouter = (
           error,
           emptyErrorMapper,
           ctx,
-          `Error updating description of eservice with id ${req.params.eserviceId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -472,9 +481,11 @@ const eserviceRouter = (
 
         return res.status(200).send(m2mGatewayApiV3.EService.parse(eservice));
       } catch (error) {
+        const logMessage = `Error updating name of eservice with id ${req.params.eserviceId}`;
         const projectedProblem = toM2MPersonalDataRejectionProblem(
           error,
           ctx,
+          logMessage,
           new Map([["name", "name"]])
         );
         if (projectedProblem) {
@@ -484,7 +495,7 @@ const eserviceRouter = (
           error,
           emptyErrorMapper,
           ctx,
-          `Error updating name of eservice with id ${req.params.eserviceId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
