@@ -65,6 +65,21 @@ const fieldLabels = {
   en: { name: "E-service name", description: "E-service description" },
 };
 
+const fieldCopy = {
+  it: {
+    conjunction: "e",
+    fallback: "dati personali",
+    single: (data: string, field: string) => `${data} nel campo “${field}”`,
+    both: "dati personali nei campi “Nome dell’e-service” e “Descrizione dell’e-service”",
+  },
+  en: {
+    conjunction: "and",
+    fallback: "personal data",
+    single: (data: string, field: string) => `${data} in the “${field}” field`,
+    both: "personal data in the “E-service name” and “E-service description” fields",
+  },
+};
+
 type RejectedField = "name" | "description";
 
 // Only ordinary writes share field-aware presentation; template routes are excluded.
@@ -81,28 +96,26 @@ function formatFields(
   locale: "it" | "en",
   acceptedFields: readonly RejectedField[] | undefined
 ): string {
+  const { conjunction, fallback, single, both } = fieldCopy[locale];
+  const labels = fieldLabels[locale];
+
   if (fields.size === 0) {
-    if (acceptedFields?.length === 1) {
-      return locale === "it"
-        ? `dati personali nel campo “${fieldLabels.it[acceptedFields[0]]}”`
-        : `personal data in the “${fieldLabels.en[acceptedFields[0]]}” field`;
-    }
-    return locale === "it"
-      ? "dati personali nei campi “Nome dell’e-service” e “Descrizione dell’e-service”"
-      : "personal data in the “E-service name” and “E-service description” fields";
+    return acceptedFields?.length === 1
+      ? single(fallback, labels[acceptedFields[0]])
+      : both;
   }
   return [...fields]
-    .map(([field, categories]) => {
-      const labels = formatCategories(
-        categories,
-        categoryLabels[locale],
-        locale === "it" ? "e" : "and",
-        locale === "it" ? "dati personali" : "personal data"
-      );
-      return locale === "it"
-        ? `${labels} nel campo “${fieldLabels.it[field]}”`
-        : `${labels} in the “${fieldLabels.en[field]}” field`;
-    })
+    .map(([field, categories]) =>
+      single(
+        formatCategories(
+          categories,
+          categoryLabels[locale],
+          conjunction,
+          fallback
+        ),
+        labels[field]
+      )
+    )
     .join("; ");
 }
 
