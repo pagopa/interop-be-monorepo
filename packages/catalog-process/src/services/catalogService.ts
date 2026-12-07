@@ -582,15 +582,15 @@ async function parseAndCheckAttributesOfKind(
   const attributes =
     kind === attributeKind.certified
       ? [
-          ...(await readModelService.getAttributesByIds(
-            attributesSeedIds,
-            attributeKind.certified
-          )),
-          ...(await readModelService.getAttributesByIds(
-            attributesSeedIds,
-            attributeKind.certifiedDiscrete
-          )),
-        ]
+        ...(await readModelService.getAttributesByIds(
+          attributesSeedIds,
+          attributeKind.certified
+        )),
+        ...(await readModelService.getAttributesByIds(
+          attributesSeedIds,
+          attributeKind.certifiedDiscrete
+        )),
+      ]
       : await readModelService.getAttributesByIds(attributesSeedIds, kind);
 
   const attributesIds = attributes.map((attr) => attr.id);
@@ -671,14 +671,14 @@ async function innerCreateEService(
   }: {
     seed: catalogApi.EServiceSeed;
     template:
-      | {
-          id: EServiceTemplateId;
-          versionId: EServiceTemplateVersionId;
-          attributes: EserviceAttributes;
-          riskAnalysis: RiskAnalysis[] | undefined;
-          asyncExchangeProperties?: AsyncExchangeProperties;
-        }
-      | undefined;
+    | {
+      id: EServiceTemplateId;
+      versionId: EServiceTemplateVersionId;
+      attributes: EserviceAttributes;
+      riskAnalysis: RiskAnalysis[] | undefined;
+      asyncExchangeProperties?: AsyncExchangeProperties;
+    }
+    | undefined;
     instanceLabel?: string | undefined;
   },
   readModelService: ReadModelServiceSQL,
@@ -908,23 +908,23 @@ async function innerAddDocumentToEserviceEvent(
 
   const event = isInterface
     ? toCreateEventEServiceInterfaceAdded(
+      eService.data.id,
+      eService.metadata.version,
+      eventPayload,
+      ctx.correlationId
+    )
+    : isAsyncExchangeCallbackInterface
+      ? toCreateEventEServiceAsyncExchangeCallbackInterfaceAdded(
         eService.data.id,
         eService.metadata.version,
         eventPayload,
         ctx.correlationId
       )
-    : isAsyncExchangeCallbackInterface
-      ? toCreateEventEServiceAsyncExchangeCallbackInterfaceAdded(
-          eService.data.id,
-          eService.metadata.version,
-          eventPayload,
-          ctx.correlationId
-        )
       : toCreateEventEServiceDocumentAdded(
-          eService.metadata.version,
-          eventPayload,
-          ctx.correlationId
-        );
+        eService.metadata.version,
+        eventPayload,
+        ctx.correlationId
+      );
 
   return {
     eService: updatedEService,
@@ -1436,7 +1436,7 @@ export function catalogServiceBuilder(
       seed: catalogApi.EServiceSeed,
       ctx: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<EService>> {
-      ctx.logger.info(`Creating EService with name ${seed.name}`);
+      ctx.logger.info(`Creating EService`);
 
       await assertEServiceNameAvailableForProducer(
         seed.name,
@@ -1532,9 +1532,9 @@ export function catalogServiceBuilder(
 
       const updatedDraftEservice = isDraft
         ? prepareDraftEServiceUpdate(eservice.data, {
-            type: "patch",
-            seed: eserviceSeed,
-          })
+          type: "patch",
+          seed: eserviceSeed,
+        })
         : undefined;
 
       const fields = [
@@ -1582,22 +1582,22 @@ export function catalogServiceBuilder(
       const events = [
         ...(description !== undefined
           ? [
-              toCreateEventEServiceDescriptionUpdated(
-                eservice.metadata.version,
-                descriptionUpdatedEservice,
-                ctx.correlationId
-              ),
-            ]
+            toCreateEventEServiceDescriptionUpdated(
+              eservice.metadata.version,
+              descriptionUpdatedEservice,
+              ctx.correlationId
+            ),
+          ]
           : []),
         ...(name !== undefined
           ? [
-              toCreateEventEServiceNameUpdated(
-                eservice.metadata.version,
-                updatedEservice,
-                eservice.data.name,
-                ctx.correlationId
-              ),
-            ]
+            toCreateEventEServiceNameUpdated(
+              eservice.metadata.version,
+              updatedEservice,
+              eservice.data.name,
+              ctx.correlationId
+            ),
+          ]
           : []),
       ].map((event, index) => ({
         ...event,
@@ -1936,10 +1936,8 @@ export function catalogServiceBuilder(
       ctx: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<Document>> {
       ctx.logger.info(
-        `Creating EService Document ${document.documentId.toString()} of kind ${
-          document.kind
-        }, name ${document.fileName}, path ${
-          document.filePath
+        `Creating EService Document ${document.documentId.toString()} of kind ${document.kind
+        }, name ${document.fileName}, path ${document.filePath
         } for EService ${eserviceId} and Descriptor ${descriptorId}`
       );
 
@@ -2023,19 +2021,19 @@ export function catalogServiceBuilder(
         descriptors: eservice.data.descriptors.map((d: Descriptor) =>
           d.id === descriptorId
             ? {
-                ...d,
-                interface:
-                  d.interface?.id === documentId ? undefined : d.interface,
-                serverUrls: isInterface ? [] : d.serverUrls,
-                serverUrlsDescriptions: isInterface
-                  ? []
-                  : d.serverUrlsDescriptions,
-                docs: d.docs.filter((doc) => doc.id !== documentId),
-                asyncExchangeCallbackInterface:
-                  d.asyncExchangeCallbackInterface?.id === documentId
-                    ? undefined
-                    : d.asyncExchangeCallbackInterface,
-              }
+              ...d,
+              interface:
+                d.interface?.id === documentId ? undefined : d.interface,
+              serverUrls: isInterface ? [] : d.serverUrls,
+              serverUrlsDescriptions: isInterface
+                ? []
+                : d.serverUrlsDescriptions,
+              docs: d.docs.filter((doc) => doc.id !== documentId),
+              asyncExchangeCallbackInterface:
+                d.asyncExchangeCallbackInterface?.id === documentId
+                  ? undefined
+                  : d.asyncExchangeCallbackInterface,
+            }
             : d
         ),
       };
@@ -2048,24 +2046,24 @@ export function catalogServiceBuilder(
 
       const event = isInterface
         ? toCreateEventEServiceInterfaceDeleted(
+          eserviceId,
+          eservice.metadata.version,
+          eventPayload,
+          correlationId
+        )
+        : isAsyncExchangeCallbackInterface
+          ? toCreateEventEServiceAsyncExchangeCallbackInterfaceDeleted(
             eserviceId,
             eservice.metadata.version,
             eventPayload,
             correlationId
           )
-        : isAsyncExchangeCallbackInterface
-          ? toCreateEventEServiceAsyncExchangeCallbackInterfaceDeleted(
-              eserviceId,
-              eservice.metadata.version,
-              eventPayload,
-              correlationId
-            )
           : toCreateEventEServiceDocumentDeleted(
-              eserviceId,
-              eservice.metadata.version,
-              eventPayload,
-              correlationId
-            );
+            eserviceId,
+            eservice.metadata.version,
+            eventPayload,
+            correlationId
+          );
 
       const createdEvent = await repository.createEvent(event);
 
@@ -2129,7 +2127,7 @@ export function catalogServiceBuilder(
           (d) =>
             d.id !== documentId &&
             d.prettyName.toLowerCase() ===
-              apiEServiceDescriptorDocumentUpdateSeed.prettyName.toLowerCase()
+            apiEServiceDescriptorDocumentUpdateSeed.prettyName.toLowerCase()
         )
       ) {
         throw documentPrettyNameDuplicate(
@@ -2148,11 +2146,11 @@ export function catalogServiceBuilder(
         descriptors: eservice.data.descriptors.map((d: Descriptor) =>
           d.id === descriptorId
             ? {
-                ...d,
-                docs: d.docs.map((doc) =>
-                  doc.id === documentId ? updatedDocument : doc
-                ),
-              }
+              ...d,
+              docs: d.docs.map((doc) =>
+                doc.id === documentId ? updatedDocument : doc
+              ),
+            }
             : d
         ),
       };
@@ -2248,17 +2246,17 @@ export function catalogServiceBuilder(
         asyncExchangeProperties:
           asyncExchangeEnabled && eserviceDescriptorSeed.asyncExchangeProperties
             ? {
-                responseTime:
-                  eserviceDescriptorSeed.asyncExchangeProperties.responseTime,
-                resourceAvailableTime:
-                  eserviceDescriptorSeed.asyncExchangeProperties
-                    .resourceAvailableTime,
-                confirmation:
-                  eserviceDescriptorSeed.asyncExchangeProperties.confirmation,
-                bulk: eserviceDescriptorSeed.asyncExchangeProperties.bulk,
-                maxResultSet:
-                  eserviceDescriptorSeed.asyncExchangeProperties.maxResultSet,
-              }
+              responseTime:
+                eserviceDescriptorSeed.asyncExchangeProperties.responseTime,
+              resourceAvailableTime:
+                eserviceDescriptorSeed.asyncExchangeProperties
+                  .resourceAvailableTime,
+              confirmation:
+                eserviceDescriptorSeed.asyncExchangeProperties.confirmation,
+              bulk: eserviceDescriptorSeed.asyncExchangeProperties.bulk,
+              maxResultSet:
+                eserviceDescriptorSeed.asyncExchangeProperties.maxResultSet,
+            }
             : undefined,
       });
 
@@ -2515,17 +2513,17 @@ export function catalogServiceBuilder(
         asyncExchangeProperties:
           asyncExchangeEnabled && descriptor.asyncExchangeProperties
             ? {
-                ...descriptor.asyncExchangeProperties,
-                responseTime:
-                  seed.asyncExchangeProperties?.responseTime ??
-                  descriptor.asyncExchangeProperties.responseTime,
-                resourceAvailableTime:
-                  seed.asyncExchangeProperties?.resourceAvailableTime ??
-                  descriptor.asyncExchangeProperties.resourceAvailableTime,
-                maxResultSet:
-                  seed.asyncExchangeProperties?.maxResultSet ??
-                  descriptor.asyncExchangeProperties.maxResultSet,
-              }
+              ...descriptor.asyncExchangeProperties,
+              responseTime:
+                seed.asyncExchangeProperties?.responseTime ??
+                descriptor.asyncExchangeProperties.responseTime,
+              resourceAvailableTime:
+                seed.asyncExchangeProperties?.resourceAvailableTime ??
+                descriptor.asyncExchangeProperties.resourceAvailableTime,
+              maxResultSet:
+                seed.asyncExchangeProperties?.maxResultSet ??
+                descriptor.asyncExchangeProperties.maxResultSet,
+            }
             : descriptor.asyncExchangeProperties,
       };
 
@@ -2814,19 +2812,19 @@ export function catalogServiceBuilder(
 
       const clonedInterfaceDocument = descriptor.interface
         ? await cloneDocumentWithNewId(
-            descriptor.interface,
-            fileManager,
-            logger
-          )
+          descriptor.interface,
+          fileManager,
+          logger
+        )
         : undefined;
 
       const clonedAsyncExchangeCallbackInterfaceDocument =
         descriptor.asyncExchangeCallbackInterface
           ? await cloneDocumentWithNewId(
-              descriptor.asyncExchangeCallbackInterface,
-              fileManager,
-              logger
-            )
+            descriptor.asyncExchangeCallbackInterface,
+            fileManager,
+            logger
+          )
           : undefined;
 
       const clonedDocuments = await Promise.all(
@@ -2917,19 +2915,19 @@ export function catalogServiceBuilder(
       const event =
         archivingKindSeed.kind === "AUTOMATIC"
           ? toCreateEventEServiceDescriptorArchived(
-              eserviceId,
-              eservice.metadata.version,
-              descriptorId,
-              newEservice,
-              correlationId
-            )
+            eserviceId,
+            eservice.metadata.version,
+            descriptorId,
+            newEservice,
+            correlationId
+          )
           : toCreateEventEServiceDescriptorArchivingCompleted(
-              eserviceId,
-              eservice.metadata.version,
-              descriptorId,
-              newEservice,
-              correlationId
-            );
+            eserviceId,
+            eservice.metadata.version,
+            descriptorId,
+            newEservice,
+            correlationId
+          );
 
       await repository.createEvent(event);
     },
@@ -3744,15 +3742,15 @@ export function catalogServiceBuilder(
           ? undefined
           : isConsumerDelegable
             ? toCreateEventEServiceIsConsumerDelegableEnabled(
-                eservice.metadata.version,
-                updatedEservice,
-                correlationId
-              )
+              eservice.metadata.version,
+              updatedEservice,
+              correlationId
+            )
             : toCreateEventEServiceIsConsumerDelegableDisabled(
-                eservice.metadata.version,
-                updatedEservice,
-                correlationId
-              );
+              eservice.metadata.version,
+              updatedEservice,
+              correlationId
+            );
 
       const clientAccessEventVersion =
         eservice.metadata.version + (consumerDelegableEvent ? 1 : 0);
@@ -3762,15 +3760,15 @@ export function catalogServiceBuilder(
           ? undefined
           : isClientAccessDelegable
             ? toCreateEventEServiceIsClientAccessDelegableEnabled(
-                clientAccessEventVersion,
-                updatedEservice,
-                correlationId
-              )
+              clientAccessEventVersion,
+              updatedEservice,
+              correlationId
+            )
             : toCreateEventEServiceIsClientAccessDelegableDisabled(
-                clientAccessEventVersion,
-                updatedEservice,
-                correlationId
-              );
+              clientAccessEventVersion,
+              updatedEservice,
+              correlationId
+            );
 
       const events = [
         consumerDelegableEvent,
@@ -5044,10 +5042,10 @@ export function catalogServiceBuilder(
       const clonedAsyncExchangeCallbackInterface =
         asyncExchangeEnabled && lastVersion.asyncExchangeCallbackInterface
           ? await cloneDocumentWithNewId(
-              lastVersion.asyncExchangeCallbackInterface,
-              fileManager,
-              logger
-            )
+            lastVersion.asyncExchangeCallbackInterface,
+            fileManager,
+            logger
+          )
           : undefined;
 
       const newDescriptor: Descriptor = {
@@ -5194,21 +5192,21 @@ export function catalogServiceBuilder(
             riskAnalysis,
             asyncExchangeProperties:
               isFeatureFlagEnabled(config, "featureFlagAsyncExchange") &&
-              template.asyncExchange === true &&
-              publishedVersion.asyncExchangeProperties
+                template.asyncExchange === true &&
+                publishedVersion.asyncExchangeProperties
                 ? {
-                    ...publishedVersion.asyncExchangeProperties,
-                    responseTime:
-                      seed.asyncExchangeProperties?.responseTime ??
-                      publishedVersion.asyncExchangeProperties.responseTime,
-                    resourceAvailableTime:
-                      seed.asyncExchangeProperties?.resourceAvailableTime ??
-                      publishedVersion.asyncExchangeProperties
-                        .resourceAvailableTime,
-                    maxResultSet:
-                      seed.asyncExchangeProperties?.maxResultSet ??
-                      publishedVersion.asyncExchangeProperties.maxResultSet,
-                  }
+                  ...publishedVersion.asyncExchangeProperties,
+                  responseTime:
+                    seed.asyncExchangeProperties?.responseTime ??
+                    publishedVersion.asyncExchangeProperties.responseTime,
+                  resourceAvailableTime:
+                    seed.asyncExchangeProperties?.resourceAvailableTime ??
+                    publishedVersion.asyncExchangeProperties
+                      .resourceAvailableTime,
+                  maxResultSet:
+                    seed.asyncExchangeProperties?.maxResultSet ??
+                    publishedVersion.asyncExchangeProperties.maxResultSet,
+                }
                 : undefined,
           },
           instanceLabel: parsedInstanceLabel,
@@ -5411,8 +5409,8 @@ export function catalogServiceBuilder(
       const agreementApprovalPolicySeed =
         eserviceInstanceDescriptorSeed.agreementApprovalPolicy
           ? apiAgreementApprovalPolicyToAgreementApprovalPolicy(
-              eserviceInstanceDescriptorSeed.agreementApprovalPolicy
-            )
+            eserviceInstanceDescriptorSeed.agreementApprovalPolicy
+          )
           : undefined;
 
       assertConsistentDailyCalls(eserviceInstanceDescriptorSeed);
@@ -5424,27 +5422,27 @@ export function catalogServiceBuilder(
       const asyncExchangeProperties =
         asyncExchangeEnabled && templateVersion.asyncExchangeProperties
           ? {
-              ...templateVersion.asyncExchangeProperties,
-              responseTime:
-                latestDescriptor.asyncExchangeProperties?.responseTime ??
-                templateVersion.asyncExchangeProperties.responseTime,
-              resourceAvailableTime:
-                latestDescriptor.asyncExchangeProperties
-                  ?.resourceAvailableTime ??
-                templateVersion.asyncExchangeProperties.resourceAvailableTime,
-              maxResultSet:
-                latestDescriptor.asyncExchangeProperties?.maxResultSet ??
-                templateVersion.asyncExchangeProperties.maxResultSet,
-            }
+            ...templateVersion.asyncExchangeProperties,
+            responseTime:
+              latestDescriptor.asyncExchangeProperties?.responseTime ??
+              templateVersion.asyncExchangeProperties.responseTime,
+            resourceAvailableTime:
+              latestDescriptor.asyncExchangeProperties
+                ?.resourceAvailableTime ??
+              templateVersion.asyncExchangeProperties.resourceAvailableTime,
+            maxResultSet:
+              latestDescriptor.asyncExchangeProperties?.maxResultSet ??
+              templateVersion.asyncExchangeProperties.maxResultSet,
+          }
           : undefined;
 
       const clonedAsyncExchangeCallbackInterface =
         asyncExchangeEnabled && templateVersion.asyncExchangeCallbackInterface
           ? await cloneDocumentWithNewId(
-              templateVersion.asyncExchangeCallbackInterface,
-              fileManager,
-              ctx.logger
-            )
+            templateVersion.asyncExchangeCallbackInterface,
+            fileManager,
+            ctx.logger
+          )
           : undefined;
 
       const newDescriptor: Descriptor = {
@@ -5665,15 +5663,15 @@ export function catalogServiceBuilder(
       const updatedDescriptor =
         latestDescriptor.archivingSchedule?.scope === archivingScope.eservice
           ? {
-              ...descriptor,
-              archivingSchedule: latestDescriptor.archivingSchedule,
-            }
+            ...descriptor,
+            archivingSchedule: latestDescriptor.archivingSchedule,
+          }
           : updateDescriptorState(
-              { ...descriptor, archivingSchedule: undefined },
-              descriptor.state === descriptorState.archivingSuspended
-                ? descriptorState.suspended
-                : descriptorState.deprecated
-            );
+            { ...descriptor, archivingSchedule: undefined },
+            descriptor.state === descriptorState.archivingSuspended
+              ? descriptorState.suspended
+              : descriptorState.deprecated
+          );
 
       const updatedEService = replaceDescriptor(
         eservice.data,
@@ -5799,11 +5797,11 @@ async function processEserviceArchiving(
 
   const eserviceAfterCleanup = draftOrWaiting
     ? await deleteInactiveDescriptorLogic(
-        eservice,
-        draftOrWaiting,
-        fileManager,
-        logger
-      )
+      eservice,
+      draftOrWaiting,
+      fileManager,
+      logger
+    )
     : eservice;
 
   const descriptors = await Promise.all(
@@ -5888,11 +5886,11 @@ async function createOpenApiInterfaceByTemplate(
   serverUrls: Array<{ url: string; description?: string }>,
   eserviceInstanceInterfaceRestData:
     | {
-        contactEmail: string;
-        contactName: string;
-        contactUrl?: string;
-        termsAndConditionsUrl?: string;
-      }
+      contactEmail: string;
+      contactName: string;
+      contactUrl?: string;
+      termsAndConditionsUrl?: string;
+    }
     | undefined,
   bucket: string,
   fileManager: FileManager,
@@ -6322,11 +6320,11 @@ function hasCertifiedAttributeConfigurationChanged(
         getEServiceAttributeDiscreteConfig(descriptorAttribute);
       return (
         seedAttribute?.dailyCallsPerConsumer !==
-          descriptorAttribute.dailyCallsPerConsumer ||
+        descriptorAttribute.dailyCallsPerConsumer ||
         seedAttribute?.discreteConfig?.threshold !==
-          descriptorDiscreteConfig?.threshold ||
+        descriptorDiscreteConfig?.threshold ||
         seedAttribute?.discreteConfig?.comparator !==
-          descriptorDiscreteConfig?.comparator
+        descriptorDiscreteConfig?.comparator
       );
     });
   });
@@ -6551,9 +6549,9 @@ function prepareDraftEServiceUpdate(
   typeAndSeed:
     | { type: "put"; seed: catalogApi.UpdateEServiceSeed }
     | {
-        type: "patch";
-        seed: catalogApi.PatchUpdateEServiceSeed;
-      }
+      type: "patch";
+      seed: catalogApi.PatchUpdateEServiceSeed;
+    }
 ): EService {
   const {
     name,
@@ -6580,9 +6578,9 @@ function prepareDraftEServiceUpdate(
   // - personalData flag is changed from true to false or vice versa
   const checkedRiskAnalysis =
     updatedMode === eserviceMode.deliver ||
-    (typeAndSeed.seed.personalData != null &&
-      eservice.personalData != null &&
-      typeAndSeed.seed.personalData !== eservice.personalData)
+      (typeAndSeed.seed.personalData != null &&
+        eservice.personalData != null &&
+        typeAndSeed.seed.personalData !== eservice.personalData)
       ? []
       : eservice.riskAnalysis;
 
@@ -6638,12 +6636,12 @@ function prepareDraftEServiceUpdate(
     riskAnalysis: checkedRiskAnalysis,
     descriptors: interfaceHasToBeDeleted
       ? eservice.descriptors.map((d) => ({
-          ...d,
-          interface: undefined,
-          asyncExchangeCallbackInterface: undefined,
-          serverUrls: [],
-          serverUrlsDescriptions: [],
-        }))
+        ...d,
+        interface: undefined,
+        asyncExchangeCallbackInterface: undefined,
+        serverUrls: [],
+        serverUrlsDescriptions: [],
+      }))
       : eservice.descriptors,
     isSignalHubEnabled: updatedIsSignalHubEnabled,
     isConsumerDelegable: updatedIsConsumerDelegable,
@@ -6721,13 +6719,13 @@ async function updateDraftDescriptor(
 
   const updatedAttributes = attributes
     ? await parseAndCheckAttributes(
-        {
-          certified: attributes.certified ?? descriptor.attributes.certified,
-          declared: attributes.declared ?? descriptor.attributes.declared,
-          verified: attributes.verified ?? descriptor.attributes.verified,
-        },
-        readModelService
-      )
+      {
+        certified: attributes.certified ?? descriptor.attributes.certified,
+        declared: attributes.declared ?? descriptor.attributes.declared,
+        verified: attributes.verified ?? descriptor.attributes.verified,
+      },
+      readModelService
+    )
     : descriptor.attributes;
 
   assertDailyCallsForCertifiedAttributesOnly(updatedAttributes);
@@ -6739,8 +6737,8 @@ async function updateDraftDescriptor(
 
   const updatedAgreementApprovalPolicy = agreementApprovalPolicy
     ? apiAgreementApprovalPolicyToAgreementApprovalPolicy(
-        agreementApprovalPolicy
-      )
+      agreementApprovalPolicy
+    )
     : descriptor.agreementApprovalPolicy;
 
   const asyncExchangeEnabled =
