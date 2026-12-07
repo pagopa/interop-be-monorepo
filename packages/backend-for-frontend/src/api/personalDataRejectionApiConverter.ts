@@ -137,13 +137,15 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 export async function toPersonalDataRejectionProblem(
   error: unknown,
-  ctx: Parameters<typeof makeApiProblem>[2]
+  ctx: Parameters<typeof makeApiProblem>[2],
+  operationalLogMessage?: string
 ): Promise<UserFacingProblem | undefined> {
   const invalidProblem = (): UserFacingProblem =>
     makeApiProblem(
       genericError("Invalid personal data rejection response"),
       emptyErrorMapper,
-      ctx
+      ctx,
+      operationalLogMessage
     );
 
   // Status/base Problem mapping stays with the ordinary builder. Metadata only
@@ -192,7 +194,8 @@ export async function toPersonalDataRejectionProblem(
         },
       },
       emptyErrorMapper,
-      ctx
+      ctx,
+      operationalLogMessage
     );
     try {
       const parsed = rejectionProblem.safeParse(data);

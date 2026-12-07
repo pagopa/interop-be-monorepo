@@ -909,14 +909,10 @@ const catalogRouter = (
           .status(200)
           .send(bffApi.CreatedEServiceDescriptor.parse(createdResource));
       } catch (error) {
+        const logMessage = "Error creating eservice";
         const errorRes =
-          (await toPersonalDataRejectionProblem(error, ctx)) ??
-          makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            "Error creating eservice"
-          );
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -950,14 +946,10 @@ const catalogRouter = (
           .status(200)
           .send(bffApi.CreatedResource.parse(createdResource));
       } catch (error) {
+        const logMessage = `Error updating EService ${req.params.eServiceId}`;
         const errorRes =
-          (await toPersonalDataRejectionProblem(error, ctx)) ??
-          makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            `Error updating EService ${req.params.eServiceId}`
-          );
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -973,14 +965,10 @@ const catalogRouter = (
           .status(200)
           .send(bffApi.CreatedResource.parse(createdResource));
       } catch (error) {
+        const logMessage = `Error updating EService ${req.params.eServiceId}`;
         const errorRes =
-          (await toPersonalDataRejectionProblem(error, ctx)) ??
-          makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            `Error updating EService ${req.params.eServiceId}`
-          );
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -1059,14 +1047,10 @@ const catalogRouter = (
         );
         return res.status(200).send(bffApi.CreatedResource.parse(id));
       } catch (error) {
+        const logMessage = `Error updating description of eservice with Id: ${req.params.eServiceId}`;
         const errorRes =
-          (await toPersonalDataRejectionProblem(error, ctx)) ??
-          makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            `Error updating description of eservice with Id: ${req.params.eServiceId}`
-          );
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -1099,14 +1083,10 @@ const catalogRouter = (
         );
         return res.status(204).send();
       } catch (error) {
+        const logMessage = `Error updating name of eservice with Id: ${req.params.eServiceId}`;
         const errorRes =
-          (await toPersonalDataRejectionProblem(error, ctx)) ??
-          makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            `Error updating name of eservice with Id: ${req.params.eServiceId}`
-          );
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -1273,14 +1253,10 @@ const catalogRouter = (
             bffApi.CreatedEServiceDescriptor.parse(createdEServiceDescriptor)
           );
       } catch (error) {
+        const logMessage = "Error importing eService";
         const errorRes =
-          (await toPersonalDataRejectionProblem(error, ctx)) ??
-          makeApiProblem(
-            error,
-            importEServiceErrorMapper,
-            ctx,
-            "Error importing eService"
-          );
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, importEServiceErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
