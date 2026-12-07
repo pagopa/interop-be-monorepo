@@ -151,6 +151,11 @@ describe("personal data rejection adapter", () => {
           ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
           "Non puoi inserire un indirizzo email e un codice fiscale nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.",
         ],
+        [
+          "en",
+          ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
+          "You can't enter an email address and a tax code in the “E-service description” field. Edit the text and try again.",
+        ],
       ] as const
     ).flatMap(([locale, categories, expected]) =>
       [

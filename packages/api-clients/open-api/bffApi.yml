@@ -3938,8 +3938,7 @@ paths:
         - eservices
       summary: Update an e-service description
       description: >-
-        Update an e-service description. Descriptions containing personal data are
-        rejected with a 400 Bad Request response.
+        Update an e-service description
       operationId: updateEServiceDescription
       parameters:
         - name: eServiceId
