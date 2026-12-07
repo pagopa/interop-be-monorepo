@@ -5421,7 +5421,7 @@ paths:
             X-Rate-Limit-Interval:
               $ref: "#/components/headers/RateLimitIntervalHeader"
         "400":
-          description: Invalid request, including personal data rejected where prevention is enabled.
+          description: Bad Request
           content:
             application/problem+json:
               schema:
