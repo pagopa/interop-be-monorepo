@@ -69,54 +69,55 @@ describe.each([
   });
 });
 
-describe("Catalog generated ProblemError metadata", () => {
-  it.each([
-    ...metadataCases,
-    ["empty categories", { ...legacyError, detectedCategories: [] }],
-    [
-      "future category",
-      { ...problemError, detectedCategories: ["FUTURE_CATEGORY"] },
-    ],
-    [
-      "duplicate categories",
-      {
-        ...problemError,
-        detectedCategories: ["EMAIL_ADDRESS", "EMAIL_ADDRESS"],
-      },
-    ],
-    ["empty field identifier", { ...legacyError, fieldId: "" }],
-  ])("preserves %s without adding defaults", (_case, payload) => {
-    expect(catalogApi.ProblemError.parse(payload)).toEqual(payload);
-  });
+describe.each([["Catalog", catalogApi]])(
+  "%s generated ProblemError metadata",
+  (_name, api) => {
+    it.each([
+      ...metadataCases,
+      ["empty categories", { ...legacyError, detectedCategories: [] }],
+      [
+        "future category",
+        { ...problemError, detectedCategories: ["FUTURE_CATEGORY"] },
+      ],
+      [
+        "duplicate categories",
+        {
+          ...problemError,
+          detectedCategories: ["EMAIL_ADDRESS", "EMAIL_ADDRESS"],
+        },
+      ],
+      ["empty field identifier", { ...legacyError, fieldId: "" }],
+    ])("preserves %s without adding defaults", (_case, payload) => {
+      expect(api.ProblemError.parse(payload)).toEqual(payload);
+    });
 
-  it.each([
-    ["numeric field", { ...problemError, fieldId: 1 }],
-    ["null field", { ...problemError, fieldId: null }],
-    [
-      "string categories",
-      { ...problemError, detectedCategories: "EMAIL_ADDRESS" },
-    ],
-    ["null categories", { ...problemError, detectedCategories: null }],
-    ["numeric category", { ...problemError, detectedCategories: [1] }],
-    ["null category", { ...problemError, detectedCategories: [null] }],
-    ["object category", { ...problemError, detectedCategories: [{}] }],
-    ["extra property", { ...problemError, text: "SYNTHETIC_PRIVATE_TEXT" }],
-  ])("rejects %s", (_case, payload) => {
-    expect(catalogApi.ProblemError.safeParse(payload).success).toBe(false);
-  });
+    it.each([
+      ["numeric field", { ...problemError, fieldId: 1 }],
+      ["null field", { ...problemError, fieldId: null }],
+      [
+        "string categories",
+        { ...problemError, detectedCategories: "EMAIL_ADDRESS" },
+      ],
+      ["null categories", { ...problemError, detectedCategories: null }],
+      ["numeric category", { ...problemError, detectedCategories: [1] }],
+      ["null category", { ...problemError, detectedCategories: [null] }],
+      ["object category", { ...problemError, detectedCategories: [{}] }],
+      ["extra property", { ...problemError, text: "SYNTHETIC_PRIVATE_TEXT" }],
+    ])("rejects %s", (_case, payload) => {
+      expect(api.ProblemError.safeParse(payload).success).toBe(false);
+    });
 
-  it.each(metadataCases)(
-    "preserves %s through a serialized Problem roundtrip",
-    (_case, error) => {
-      const problem = toProblem(error);
-      const parsed = catalogApi.Problem.parse(
-        JSON.parse(JSON.stringify(problem))
-      );
-      expect(parsed).toEqual(problem);
-      expect(JSON.parse(JSON.stringify(parsed))).toEqual(problem);
-    }
-  );
-});
+    it.each(metadataCases)(
+      "preserves %s through a serialized Problem roundtrip",
+      (_case, error) => {
+        const problem = toProblem(error);
+        const parsed = api.Problem.parse(JSON.parse(JSON.stringify(problem)));
+        expect(parsed).toEqual(problem);
+        expect(JSON.parse(JSON.stringify(parsed))).toEqual(problem);
+      }
+    );
+  }
+);
 
 describe.each([
   ["BFF", bffApi],
