@@ -27,6 +27,9 @@ import {
   RiskAnalysisFormToValidate,
   MaintenanceAuthData,
   explicitPropertiesChecker,
+  PersonalDataPrevention,
+  DetectionRequest,
+  readPersonalDataRejection,
 } from "pagopa-interop-commons";
 import {
   agreementApprovalPolicy,
@@ -74,6 +77,7 @@ import {
   AsyncExchangeProperties,
   Technology,
   GracePeriodDays,
+  InternalError,
 } from "pagopa-interop-models";
 import { match, P } from "ts-pattern";
 
@@ -94,6 +98,7 @@ import {
   DEFAULT_DAILY_CALLS_TOTAL,
 } from "../model/domain/constants.js";
 import {
+  personalDataRejected,
   attributeNotFound,
   audienceCannotBeEmpty,
   descriptorAttributeGroupSupersetMissingInAttributesSeed,
@@ -1001,7 +1006,8 @@ async function cloneDocumentWithNewId(
 export function catalogServiceBuilder(
   dbInstance: DB,
   readModelService: ReadModelServiceSQL,
-  fileManager: FileManager
+  fileManager: FileManager,
+  personalDataPrevention: PersonalDataPrevention
 ) {
   const repository = eventRepository(dbInstance, catalogEventToBinaryData);
   return {
@@ -1430,7 +1436,7 @@ export function catalogServiceBuilder(
       seed: catalogApi.EServiceSeed,
       ctx: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<EService>> {
-      ctx.logger.info(`Creating EService with name ${seed.name}`);
+      ctx.logger.info(`Creating EService`);
 
       await assertEServiceNameAvailableForProducer(
         seed.name,
@@ -1445,6 +1451,17 @@ export function catalogServiceBuilder(
       const { eService, events } = await innerCreateEService(
         { seed, template: undefined },
         readModelService,
+        ctx
+      );
+
+      await assertEserviceTextAllowed(
+        {
+          fields: [
+            { fieldId: "name", text: seed.name },
+            { fieldId: "description", text: seed.description },
+          ],
+        },
+        personalDataPrevention,
         ctx
       );
 
@@ -1467,6 +1484,7 @@ export function catalogServiceBuilder(
       return updateDraftEService(
         eserviceId,
         { type: "put", seed: eserviceSeed },
+        personalDataPrevention,
         readModelService,
         fileManager,
         repository,
@@ -1512,11 +1530,23 @@ export function catalogServiceBuilder(
         readModelService
       );
 
-      if (isDraft) {
-        const updatedEservice = prepareDraftEServiceUpdate(eservice.data, {
-          type: "patch",
-          seed: eserviceSeed,
-        });
+      const updatedDraftEservice = isDraft
+        ? prepareDraftEServiceUpdate(eservice.data, {
+            type: "patch",
+            seed: eserviceSeed,
+          })
+        : undefined;
+
+      const fields = [
+        ...(name !== undefined ? [{ fieldId: "name", text: name }] : []),
+        ...(description !== undefined
+          ? [{ fieldId: "description", text: description }]
+          : []),
+      ];
+      await assertEserviceTextAllowed({ fields }, personalDataPrevention, ctx);
+
+      if (updatedDraftEservice !== undefined) {
+        const updatedEservice = updatedDraftEservice;
 
         await deleteEServiceInterfacesOnTechnologyChange(
           eservice.data,
@@ -3646,6 +3676,12 @@ export function catalogServiceBuilder(
 
       assertUpdatedDescriptionDiffersFromCurrent(description, eservice.data);
 
+      await assertEserviceTextAllowed(
+        { fields: [{ fieldId: "description", text: description }] },
+        personalDataPrevention,
+        { correlationId, logger }
+      );
+
       const event = await repository.createEvent(
         toCreateEventEServiceDescriptionUpdated(
           eservice.metadata.version,
@@ -3796,6 +3832,12 @@ export function catalogServiceBuilder(
         ...eservice.data,
         name,
       };
+
+      await assertEserviceTextAllowed(
+        { fields: [{ fieldId: "name", text: name }] },
+        personalDataPrevention,
+        { correlationId, logger }
+      );
 
       const event = await repository.createEvent(
         toCreateEventEServiceNameUpdated(
@@ -6418,9 +6460,37 @@ async function deleteEServiceInterfacesOnTechnologyChange(
   );
 }
 
+async function assertEserviceTextAllowed(
+  request: DetectionRequest,
+  personalDataPrevention: PersonalDataPrevention,
+  { correlationId, logger }: WithLogger<Pick<AppContext, "correlationId">>
+): Promise<void> {
+  if (
+    request.fields.length === 0 ||
+    !isFeatureFlagEnabled(config, "featureFlagPersonalDataPrevention")
+  ) {
+    return;
+  }
+  try {
+    await personalDataPrevention.assertAllowed(request, {
+      correlationId,
+      logger,
+    });
+  } catch (error) {
+    if (
+      error instanceof InternalError &&
+      error.code === "PERSONAL_DATA_REJECTED"
+    ) {
+      throw personalDataRejected(readPersonalDataRejection(error));
+    }
+    throw error;
+  }
+}
+
 async function updateDraftEService(
   eserviceId: EServiceId,
   typeAndSeed: { type: "put"; seed: catalogApi.UpdateEServiceSeed },
+  personalDataPrevention: PersonalDataPrevention,
   readModelService: ReadModelServiceSQL,
   fileManager: FileManager,
   repository: ReturnType<typeof eventRepository<EServiceEvent>>,
@@ -6445,6 +6515,17 @@ async function updateDraftEService(
   const updatedEService = prepareDraftEServiceUpdate(
     eservice.data,
     typeAndSeed
+  );
+
+  await assertEserviceTextAllowed(
+    {
+      fields: [
+        { fieldId: "name", text: typeAndSeed.seed.name },
+        { fieldId: "description", text: typeAndSeed.seed.description },
+      ],
+    },
+    personalDataPrevention,
+    { correlationId, logger }
   );
 
   await deleteEServiceInterfacesOnTechnologyChange(

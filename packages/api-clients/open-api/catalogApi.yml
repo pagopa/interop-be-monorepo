@@ -2449,6 +2449,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EService"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -5324,6 +5326,16 @@ components:
         - title
     ProblemError:
       properties:
+        fieldId:
+          description: Identifier of the field associated with the error.
+          example: description
+          type: string
+        detectedCategories:
+          description: Categories of personal data detected in the field.
+          example: [EMAIL_ADDRESS]
+          type: array
+          items:
+            type: string
         code:
           description: Internal code of the error
           example: 123-4567

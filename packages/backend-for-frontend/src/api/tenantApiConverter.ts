@@ -11,13 +11,10 @@ import {
   DelegationId,
   Tenant,
   TenantAttribute,
-  TenantMail,
   VerifiedTenantAttribute,
   tenantAttributeType,
   unsafeBrandId,
 } from "pagopa-interop-models";
-
-import { getLatestTenantContactEmail } from "../model/modelMappingUtils.js";
 
 export const tenantAttributeKind = {
   certified: "CERTIFIED",
@@ -242,7 +239,8 @@ export function toBffApiTenant(
   certifiedAttributes: tenantApi.CertifiedTenantAttribute[],
   declaredAttributes: tenantApi.DeclaredTenantAttribute[],
   verifiedAttributes: tenantApi.VerifiedTenantAttribute[],
-  registryAttributesMap: RegistryAttributesMap
+  registryAttributesMap: RegistryAttributesMap,
+  contactMail: bffApi.Mail | undefined
 ): bffApi.Tenant {
   const certifiedDiscreteAttributes: tenantApi.CertifiedDiscreteTenantAttribute[] =
     tenant.attributes.flatMap((attribute) =>
@@ -263,7 +261,7 @@ export function toBffApiTenant(
     parentTenants: toBffApiParentTenants(tenant.parentTenants),
     remoteIds: tenant.remoteIds,
     selfcareInstitutionType: tenant.selfcareInstitutionType,
-    contactMail: getLatestTenantContactEmail(tenant),
+    contactMail,
     attributes: {
       certified: toBffApiCertifiedTenantAttributes(
         [...certifiedAttributes, ...certifiedDiscreteAttributes],
@@ -304,22 +302,5 @@ export async function toBffApiCompactTenant(
     parentTenants: toBffApiParentTenants(tenant.parentTenants),
     selfcareId: tenant.selfcareId,
     logoUrl: await getLogoUrl(tenant.selfcareId),
-  };
-}
-
-export function fromApiTenantMail(mail: tenantApi.Mail): TenantMail {
-  return {
-    id: mail.id,
-    kind: mail.kind,
-    address: mail.address,
-    createdAt: new Date(mail.createdAt),
-    description: mail.description,
-  };
-}
-
-export function toBffTenantMail(mail: TenantMail): bffApi.Mail {
-  return {
-    address: mail.address,
-    description: mail.description,
   };
 }
