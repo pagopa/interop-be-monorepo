@@ -88,7 +88,7 @@ async function processMessage({ message }: EachMessagePayload): Promise<void> {
 
 if (config.dryRun) {
   genericLogger.warn(
-    `Dry run: no V3 event or contact will be written (consumer group ${config.kafkaGroupId})`
+    "Dry run: no V3 event or contact will be written, but the offsets of the consumer group are committed"
   );
 }
 
