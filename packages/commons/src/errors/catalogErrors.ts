@@ -76,5 +76,6 @@ export const catalogErrorCodes = {
   delegatedArchiveRequestForIncorrectDelegateProducer: "0076",
   interfaceDocumentNotUpdatable: "0077",
   templateInstanceAttributesCannotBeChanged: "0078",
+  personalDataRejected: "0079",
   templateInstanceInterfaceDataMissing: "0080",
 };
