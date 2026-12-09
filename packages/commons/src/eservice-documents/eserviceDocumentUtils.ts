@@ -334,7 +334,11 @@ export const retrieveServerUrlsAPI = async (
 
     // Validate that all returned strings are valid URLs
     for (const url of serverUrls) {
-      const { success } = z.string().url().safeParse(url);
+      const { success } = z
+        .string()
+        .url()
+        .regex(/^[^<>"']*$/)
+        .safeParse(url);
       if (!success) {
         throw invalidServerUrl(resource);
       }

@@ -100,12 +100,8 @@ export const updatePurposeErrorMapper = (error: ApiError<ErrorCodes>): number =>
 /** @alias */
 export const updateReversePurposeErrorMapper = updatePurposeErrorMapper;
 
-export const patchUpdatePurposeErrorMapper = (
-  error: ApiError<ErrorCodes>
-): number =>
-  match(error.code)
-    .with("purposeNotInDraftState", () => HTTP_STATUS_CONFLICT)
-    .otherwise(() => updatePurposeErrorMapper(error));
+/** @alias */
+export const patchUpdatePurposeErrorMapper = updatePurposeErrorMapper;
 
 /** @alias */
 export const patchUpdateReversePurposeErrorMapper =
@@ -204,6 +200,7 @@ export const createPurposeErrorMapper = (error: ApiError<ErrorCodes>): number =>
       () => HTTP_STATUS_FORBIDDEN
     )
     .with(
+      "eServiceModeNotAllowed",
       "invalidFreeOfChargeReason",
       "missingFreeOfChargeReason",
       "agreementNotFound",
@@ -386,6 +383,38 @@ export const getRemainingDailyCallsErrorMapper = (
     )
     .with("agreementNotFound", () => HTTP_STATUS_BAD_REQUEST)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+export const getProducerDashboardSaturationErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+/** @alias */
+export const getProducerDashboardConsumersErrorMapper =
+  getProducerDashboardSaturationErrorMapper;
+
+export const getProducerEServiceMonitoringPurposesErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("eserviceNotFound", "descriptorNotFound", () => HTTP_STATUS_NOT_FOUND)
+    .with(
+      "tenantIsNotTheProducer",
+      "tenantIsNotTheDelegatedProducer",
+      () => HTTP_STATUS_FORBIDDEN
+    )
+    .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+/** @alias */
+export const getProducerEServiceMonitoringSaturationErrorMapper =
+  getProducerEServiceMonitoringPurposesErrorMapper;
+
+/** @alias */
+export const getProducerEServiceMonitoringConsumerPurposesErrorMapper =
+  getProducerEServiceMonitoringPurposesErrorMapper;
 
 export const assignRiskAnalysisReviewerErrorMapper = (
   error: ApiError<ErrorCodes>
