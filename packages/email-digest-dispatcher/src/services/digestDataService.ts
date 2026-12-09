@@ -31,6 +31,7 @@ import {
   viewAllSentAgreementsLink,
   viewAllSentPurposesLink,
   viewAllRiskAnalysisPurposesLink,
+  viewAllReviewerRiskAnalysesLink,
   viewAllReceivedAgreementsLink,
   viewAllReceivedPurposesLink,
   viewAllReceivedDelegationsLink,
@@ -486,24 +487,29 @@ export function digestDataServiceBuilder(
         tenantId,
         tenantName: tenantData?.name ?? "Tenant Name Placeholder",
         notificationSettingsLink: notificationSettingsLink(selfcareId),
-        viewAllReviewerPurposesLink: viewAllSentPurposesLink(selfcareId),
+        viewAllReviewerPurposesLink:
+          viewAllReviewerRiskAnalysesLink(selfcareId),
         riskAnalysesToApprove:
           await reviewerRiskAnalysesWithEserviceLinkToDigest(
             riskAnalysesToApproveRows,
             selfcareId,
+            "approval",
             readModelService
           ),
         riskAnalysesToFill: reviewerRiskAnalysesToDigest(
           riskAnalysesToFillRows,
-          selfcareId
+          selfcareId,
+          "infoCompile"
         ),
         publishedReviewerPurposes: reviewerRiskAnalysesToDigest(
           publishedReviewerPurposesRows,
-          selfcareId
+          selfcareId,
+          "details"
         ),
         riskAnalysesSignedByOtherReviewer: reviewerRiskAnalysesToDigest(
           riskAnalysesSignedByOtherReviewerRows,
-          selfcareId
+          selfcareId,
+          "details"
         ),
       };
     },

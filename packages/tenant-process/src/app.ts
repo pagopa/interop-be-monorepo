@@ -6,7 +6,7 @@ import {
 import {
   authenticationMiddleware,
   contextMiddleware,
-  errorsToApiProblemsMiddleware,
+  tenantErrorsToApiProblemsMiddleware,
   healthRouter,
   loggerMiddleware,
   trimMiddleware,
@@ -38,7 +38,7 @@ export async function createApp(service: TenantService) {
   app.use(loggerMiddleware(serviceName));
   app.use(trimMiddleware());
   app.use(router);
-  app.use(errorsToApiProblemsMiddleware);
+  app.use(tenantErrorsToApiProblemsMiddleware);
 
   return app;
 }

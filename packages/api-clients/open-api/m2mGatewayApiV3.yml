@@ -1932,14 +1932,14 @@ paths:
       tags:
         - clients
       summary: Partially update a Consumer Client
-      description: Partially update a Consumer Client by its ID
-      operationId: updateClient
+      description: Partially update the name and/or description of a Consumer Client by its ID.
+      operationId: patchUpdateClient
       requestBody:
         required: true
         content:
           application/merge-patch+json:
             schema:
-              $ref: "#/components/schemas/ClientUpdateSeed"
+              $ref: "#/components/schemas/PatchUpdateClientSeed"
       responses:
         "200":
           description: Consumer Client updated successfully
@@ -2426,14 +2426,14 @@ paths:
       tags:
         - producerKeychains
       summary: Partially update a Producer Keychain
-      description: Partially update a Producer Keychain by its ID
-      operationId: updateProducerKeychain
+      description: Partially update the name and/or description of a Producer Keychain by its ID.
+      operationId: patchUpdateProducerKeychain
       requestBody:
         required: true
         content:
           application/merge-patch+json:
             schema:
-              $ref: "#/components/schemas/ProducerKeychainUpdateSeed"
+              $ref: "#/components/schemas/PatchUpdateProducerKeychainSeed"
       responses:
         "200":
           description: Producer Keychain updated successfully
@@ -2954,8 +2954,11 @@ paths:
       tags:
         - eservices
       summary: Partially update an E-Service
-      description: Partially update an E-Service
       operationId: updateDraftEService
+      description: >-
+        Partially update an E-Service that is not an instance of a template.
+        Name and description can be updated outside Draft; operational fields
+        can only be updated while the E-Service is Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -5053,7 +5056,7 @@ paths:
       responses:
         "200":
           description: E-Service Descriptors Certified Discrete Attributes retrieved
-          content: 
+          content:
             application/json:
               schema:
                 $ref: "#/components/schemas/EServiceDescriptorCertifiedDiscreteAttributes"
@@ -5268,9 +5271,11 @@ paths:
     post:
       tags:
         - eservices
-      summary: Assign E-Service Descriptor Certified Discrete Attributes to a specific
+      summary:
+        Assign E-Service Descriptor Certified Discrete Attributes to a specific
         Attribute Group
-      description: Assign a set of Certified Discrete Attributes to the indicated Attribute
+      description:
+        Assign a set of Certified Discrete Attributes to the indicated Attribute
         Group (identified by groupIndex) of an E-Service Descriptor
       operationId: assignEServiceDescriptorCertifiedDiscreteAttributesToGroup
       requestBody:
@@ -5281,7 +5286,8 @@ paths:
               $ref: "#/components/schemas/EServiceDescriptorCertifiedDiscreteAttributesGroupSeed"
       responses:
         "200":
-          description: E-Service Descriptor Certified Discrete Attribute assigned to the
+          description:
+            E-Service Descriptor Certified Discrete Attribute assigned to the
             Attribute Group
           content:
             application/json:
@@ -5590,7 +5596,8 @@ paths:
     delete:
       tags:
         - eservices
-      summary: Delete an E-Service Descriptor Certified Discrete Attribute from a specific
+      summary:
+        Delete an E-Service Descriptor Certified Discrete Attribute from a specific
         Attribute Group
       description: |
         Delete a specific Certified Discrete Attribute from the indicated Attribute Group (identified by groupIndex) of an E-Service Descriptor.
@@ -5827,7 +5834,8 @@ paths:
       tags:
         - eservices
       summary: Create a Certified Discrete Attributes Group for an E-Service Descriptor
-      description: Create a new group of Certified Discrete Attributes for an E-Service
+      description:
+        Create a new group of Certified Discrete Attributes for an E-Service
         Descriptor in Draft state
       operationId: createEServiceDescriptorCertifiedDiscreteAttributesGroup
       requestBody:
@@ -6123,8 +6131,11 @@ paths:
       tags:
         - eserviceTemplates
       summary: Partially update an E-Service Template
-      description: Partially update an E-Service Template
       operationId: updateDraftEServiceTemplate
+      description: >-
+        Partially update an E-Service Template. Name, description and
+        intendedTarget can be updated outside Draft; operational fields can
+        only be updated when all versions are Draft (or there are no versions).
       requestBody:
         content:
           application/merge-patch+json:
@@ -6919,7 +6930,8 @@ paths:
       operationId: downloadEServiceTemplateVersionInterface
       responses:
         "200":
-          description: E-Service Template Version interface retrieved, a multipart
+          description:
+            E-Service Template Version interface retrieved, a multipart
             containing the file and its metadata
           content:
             multipart/form-data:
@@ -7468,9 +7480,11 @@ paths:
     post:
       tags:
         - eserviceTemplates
-      summary: Assign E-Service Template Version Certified Discrete Attribute to a specific
+      summary:
+        Assign E-Service Template Version Certified Discrete Attribute to a specific
         Attribute Group
-      description: Assign a set of Certified Discrete Attributes to the indicated Attribute
+      description:
+        Assign a set of Certified Discrete Attributes to the indicated Attribute
         Group (identified by groupIndex) of an E-Service Template Version
       operationId: assignEServiceTemplateVersionCertifiedDiscreteAttributesToGroup
       requestBody:
@@ -7481,7 +7495,8 @@ paths:
               $ref: "#/components/schemas/EServiceTemplateVersionCertifiedDiscreteAttributesGroupSeed"
       responses:
         "200":
-          description: E-Service Template Version Certified Discrete Attribute assigned to the 
+          description:
+            E-Service Template Version Certified Discrete Attribute assigned to the
             Attribute Group
           content:
             application/json:
@@ -7752,7 +7767,8 @@ paths:
     delete:
       tags:
         - eserviceTemplates
-      summary: Delete an E-Service Template Certified Discrete Attribute from a specific
+      summary:
+        Delete an E-Service Template Certified Discrete Attribute from a specific
         Attribute Group
       description: |
         Delete a specific Certified Discrete Attribute from the indicated Attribute Group (identified by groupIndex) of an E-Service Template Version.
@@ -7760,7 +7776,8 @@ paths:
       operationId: deleteEServiceTemplateVersionCertifiedDiscreteAttributeFromGroup
       responses:
         "200":
-          description: E-Service Template Version Certified Discrete Attribute deleted from
+          description:
+            E-Service Template Version Certified Discrete Attribute deleted from
             Attribute Group
           content:
             application/json:
@@ -7998,7 +8015,8 @@ paths:
       tags:
         - eserviceTemplates
       summary: Create Certified Discrete Attributes Group for E-Service Template Version
-      description: Create a new group of Certified Discrete Attributes for an E-Service
+      description:
+        Create a new group of Certified Discrete Attributes for an E-Service
         Template Version in Draft state
       operationId: createEServiceTemplateVersionCertifiedDiscreteAttributesGroup
       requestBody:
@@ -8416,8 +8434,12 @@ paths:
       tags:
         - purposes
       summary: Partially update a Purpose
-      description: Partially update a Purpose
       operationId: updateDraftPurpose
+      description: >-
+        Partially update a Purpose. For a Purpose not created from a template,
+        title and description can be updated outside Draft; operational fields
+        can only be updated while it is Draft. For a Purpose created from a
+        template, all updates, including title, are allowed only in Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -9041,8 +9063,11 @@ paths:
       tags:
         - purposes
       summary: Partially update a reverse Purpose
-      description: Partially update a Purpose for an E-Service in receive mode
       operationId: updateDraftReversePurpose
+      description: >-
+        Partially update a Purpose not created from a template for an E-Service
+        in receive mode. Title and description can be updated outside Draft;
+        operational fields can only be updated while the Purpose is Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -10203,8 +10228,11 @@ paths:
       tags:
         - purposeTemplates
       summary: Partially update a Purpose Template
-      description: Partially update a Purpose Template
       operationId: updateDraftPurposeTemplate
+      description: >-
+        Partially update a Purpose Template. purposeTitle, purposeDescription
+        and targetDescription can be updated outside Draft; operational fields
+        can only be updated while the Purpose Template is Draft.
       requestBody:
         content:
           application/merge-patch+json:
@@ -12282,6 +12310,7 @@ components:
           type: string
           enum:
             - ATTRIBUTE_ADDED
+            - ATTRIBUTE_SUBUNIT_PROPAGATION_UPDATED
         eventTimestamp:
           type: string
           format: date-time
@@ -12403,6 +12432,7 @@ components:
             - TENANT_VERIFIED_ATTRIBUTE_EXTENSION_UPDATED
             - TENANT_VERIFIED_ATTRIBUTE_REVOKED
             - TENANT_REMOTE_ID_ASSIGNED
+            - TENANT_PARENT_UPDATED
         eventTimestamp:
           type: string
           format: date-time
@@ -12978,6 +13008,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - id
         - name
@@ -13019,7 +13052,8 @@ components:
         - attribute
     EServiceTemplateVersionCertifiedDiscreteAttribute:
       type: object
-      description: Represents an E-Service Template Version Certified Discrete attribute with
+      description:
+        Represents an E-Service Template Version Certified Discrete attribute with
         the index of its attribute group.
       properties:
         groupIndex:
@@ -13034,7 +13068,8 @@ components:
         - attribute
     EServiceDescriptorCertifiedDiscreteAttribute:
       type: object
-      description: Represents an E-Service Descriptor Certified Discrete attribute with the
+      description:
+        Represents an E-Service Descriptor Certified Discrete attribute with the
         index of its attribute group.
       properties:
         groupIndex:
@@ -13651,7 +13686,7 @@ components:
           $ref: "#/components/schemas/PurposeId"
       required:
         - purposeId
-    ClientUpdateSeed:
+    PatchUpdateClientSeed:
       description: Client update request body
       anyOf:
         - type: object
@@ -13661,7 +13696,7 @@ components:
               $ref: "#/components/schemas/ClientName"
             description:
               $ref: "#/components/schemas/ClientDescription"
-          required: 
+          required:
             - name
         - type: object
           additionalProperties: false
@@ -13670,7 +13705,7 @@ components:
               $ref: "#/components/schemas/ClientName"
             description:
               $ref: "#/components/schemas/ClientDescription"
-          required: 
+          required:
             - description
     ClientName:
       type: string
@@ -13760,7 +13795,7 @@ components:
       required:
         - results
         - pagination
-    ProducerKeychainUpdateSeed:
+    PatchUpdateProducerKeychainSeed:
       description: Producer keychain update request body
       anyOf:
         - type: object
@@ -13770,7 +13805,7 @@ components:
               $ref: "#/components/schemas/ProducerKeychainName"
             description:
               $ref: "#/components/schemas/ProducerKeychainDescription"
-          required: 
+          required:
             - name
         - type: object
           additionalProperties: false
@@ -13943,6 +13978,7 @@ components:
       properties:
         rejectionReason:
           type: string
+          minLength: 1
       required:
         - rejectionReason
     DelegationSeed:
@@ -14881,6 +14917,7 @@ components:
           $ref: "#/components/schemas/KeyUse"
         alg:
           type: string
+          maxLength: 20
           description: The algorithm type of the key.
         name:
           type: string
@@ -15640,6 +15677,13 @@ components:
           format: date-time
         subUnitType:
           $ref: "#/components/schemas/TenantSubUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         selfcareInstitutionType:
           type: string
       required:
@@ -15648,7 +15692,6 @@ components:
         - externalId
         - attributes
         - createdAt
-        - mails
         - name
     TargetTenantKind:
       type: string
@@ -15681,6 +15724,23 @@ components:
       enum:
         - AOO
         - UO
+    TenantUnitType:
+      $ref: "#/components/schemas/TenantSubUnitType"
+    ParentTenant:
+      type: object
+      additionalProperties: false
+      description: Parent tenant in the organizational hierarchy.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+      required:
+        - id
+        - name
     TenantVerifiedAttribute:
       type: object
       additionalProperties: false
