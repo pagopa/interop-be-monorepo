@@ -11,8 +11,10 @@ import {
 import {
   CorrelationId,
   fromTenantV2,
+  fromTenantV3,
   generateId,
   missingKafkaMessageDataError,
+  Tenant,
   TenantEvent,
   unsafeBrandId,
 } from "pagopa-interop-models";
@@ -48,6 +50,29 @@ async function processMessage({
     correlationId,
   });
 
+  const computeAgreementsByAttribute = async (
+    consumer: Tenant,
+    attributeId: string
+  ): Promise<void> => {
+    loggerInstance.info(
+      `Processing ${decodedMsg.type} message - Partition number: ${partition} - Offset: ${message.offset}`
+    );
+    const token = (await refreshableToken.get()).serialized;
+
+    await agreementProcessClient.internalComputeAgreementsByAttribute(
+      {
+        attributeId: unsafeBrandId(attributeId),
+        consumer: toApiCompactTenant(consumer),
+      },
+      {
+        headers: {
+          "X-Correlation-Id": correlationId,
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+  };
+
   await match(decodedMsg)
     .with(
       {
@@ -66,23 +91,7 @@ async function processMessage({
         }
 
         if (tenant) {
-          loggerInstance.info(
-            `Processing ${decodedMsg.type} message - Partition number: ${partition} - Offset: ${message.offset}`
-          );
-          const token = (await refreshableToken.get()).serialized;
-
-          await agreementProcessClient.internalComputeAgreementsByAttribute(
-            {
-              attributeId: unsafeBrandId(attributeId),
-              consumer: toApiCompactTenant(fromTenantV2(tenant)),
-            },
-            {
-              headers: {
-                "X-Correlation-Id": correlationId,
-                Authorization: `Bearer ${token}`,
-              },
-            }
-          );
+          await computeAgreementsByAttribute(fromTenantV2(tenant), attributeId);
         } else {
           throw missingKafkaMessageDataError("tenant", decodedMsg.type);
         }
@@ -102,23 +111,7 @@ async function processMessage({
       },
       async ({ data: { tenant, attributeId } }) => {
         if (tenant) {
-          loggerInstance.info(
-            `Processing ${decodedMsg.type} message - Partition number: ${partition} - Offset: ${message.offset}`
-          );
-          const token = (await refreshableToken.get()).serialized;
-
-          await agreementProcessClient.internalComputeAgreementsByAttribute(
-            {
-              attributeId: unsafeBrandId(attributeId),
-              consumer: toApiCompactTenant(fromTenantV2(tenant)),
-            },
-            {
-              headers: {
-                "X-Correlation-Id": correlationId,
-                Authorization: `Bearer ${token}`,
-              },
-            }
-          );
+          await computeAgreementsByAttribute(fromTenantV2(tenant), attributeId);
         } else {
           throw missingKafkaMessageDataError("tenant", decodedMsg.type);
         }
@@ -143,7 +136,76 @@ async function processMessage({
           "TenantDelegatedConsumerFeatureAdded",
           "TenantDelegatedConsumerFeatureRemoved",
           "TenantRemoteIdAssigned",
-          "MaintenanceTenantRemoteIdDeleted"
+          "MaintenanceTenantRemoteIdDeleted",
+          "TenantParentUpdated"
+        ),
+      },
+      () => Promise.resolve()
+    )
+    .with(
+      {
+        event_version: 3,
+        type: P.union(
+          "TenantCertifiedDiscreteAttributeAssigned",
+          "TenantCertifiedDiscreteAttributeRevoked",
+          "TenantCertifiedDiscreteAttributeUpdated"
+        ),
+      },
+      async ({ data: { tenant, attributeId } }) => {
+        if (
+          !isFeatureFlagEnabled(config, "featureFlagAttributeCertifiedDiscrete")
+        ) {
+          return;
+        }
+
+        if (tenant) {
+          await computeAgreementsByAttribute(fromTenantV3(tenant), attributeId);
+        } else {
+          throw missingKafkaMessageDataError("tenant", decodedMsg.type);
+        }
+      }
+    )
+    .with(
+      {
+        event_version: 3,
+        type: P.union(
+          "TenantCertifiedAttributeRevoked",
+          "TenantCertifiedAttributeAssigned",
+          "TenantDeclaredAttributeAssigned",
+          "TenantDeclaredAttributeRevoked",
+          "TenantVerifiedAttributeAssigned",
+          "TenantVerifiedAttributeRevoked"
+        ),
+      },
+      async ({ data: { tenant, attributeId } }) => {
+        if (tenant) {
+          await computeAgreementsByAttribute(fromTenantV3(tenant), attributeId);
+        } else {
+          throw missingKafkaMessageDataError("tenant", decodedMsg.type);
+        }
+      }
+    )
+    .with(
+      {
+        event_version: 3,
+        type: P.union(
+          "TenantOnboarded",
+          "TenantOnboardDetailsUpdated",
+          "TenantVerifiedAttributeExtensionUpdated",
+          "TenantVerifiedAttributeExpirationUpdated",
+          "TenantKindUpdated",
+          "MaintenanceTenantDeleted",
+          "MaintenanceTenantUpdated",
+          "TenantContactAdded",
+          "TenantContactDeleted",
+          "MaintenanceTenantPromotedToCertifier",
+          "TenantDelegatedProducerFeatureAdded",
+          "TenantDelegatedProducerFeatureRemoved",
+          "TenantDelegatedConsumerFeatureAdded",
+          "TenantDelegatedConsumerFeatureRemoved",
+          "TenantRemoteIdAssigned",
+          "MaintenanceTenantRemoteIdDeleted",
+          "TenantParentUpdated"
         ),
       },
       () => Promise.resolve()

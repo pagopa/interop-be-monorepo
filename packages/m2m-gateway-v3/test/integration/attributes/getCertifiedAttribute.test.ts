@@ -58,6 +58,26 @@ describe("getCertifiedAttribute", () => {
     });
   });
 
+  it.each([true, false])(
+    "Should expose subunitPropagationEnabled when set to %s",
+    async (enabled) => {
+      mockGetAttribute.mockResolvedValueOnce({
+        ...mockAttributeProcessResponse,
+        data: {
+          ...mockAttributeProcessResponse.data,
+          subunitPropagationEnabled: enabled,
+        },
+      });
+
+      const result = await attributeService.getCertifiedAttribute(
+        mockAttributeProcessResponse.data.id,
+        getMockM2MAdminAppContext()
+      );
+
+      expect(result.subunitPropagationEnabled).toBe(enabled);
+    }
+  );
+
   it("Should throw attributeNotFound in case the returned attribute has an unexpected kind", async () => {
     const mockResponse = {
       ...mockAttributeProcessResponse,

@@ -2,6 +2,7 @@ import {
   APIEndpoint,
   AttributeRegistryProcessServerConfig,
   TenantProcessServerConfig,
+  FeatureFlagAooUoAttributesConfig,
   FeatureFlagAttributeCertifiedDiscreteConfig,
   LoggerConfig,
   ReadModelSQLDbConfig,
@@ -9,13 +10,14 @@ import {
 } from "pagopa-interop-commons";
 import { z } from "zod";
 
-export const IPACertifiedAttributesImporterConfig = LoggerConfig.and(
+const IPACertifiedAttributesImporterConfig = LoggerConfig.and(
   ReadModelSQLDbConfig
 )
   .and(TokenGenerationConfig)
   .and(AttributeRegistryProcessServerConfig)
   .and(TenantProcessServerConfig)
   .and(FeatureFlagAttributeCertifiedDiscreteConfig)
+  .and(FeatureFlagAooUoAttributesConfig)
   .and(
     z
       .object({
@@ -47,7 +49,5 @@ export type IPACertifiedAttributesImporterConfig = z.infer<
   typeof IPACertifiedAttributesImporterConfig
 >;
 
-export const parseIPACertifiedAttributesImporterConfig = (
-  env: NodeJS.ProcessEnv
-): IPACertifiedAttributesImporterConfig =>
-  IPACertifiedAttributesImporterConfig.parse(env);
+export const config: IPACertifiedAttributesImporterConfig =
+  IPACertifiedAttributesImporterConfig.parse(process.env);
