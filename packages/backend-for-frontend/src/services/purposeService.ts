@@ -34,11 +34,7 @@ import {
   toBffApiRiskAnalysisForm,
 } from "../api/purposeApiConverter.js";
 import { toCompactPurposeTemplate } from "../api/purposeTemplateApiConverter.js";
-import {
-  DelegationProcessClient,
-  PagoPAInteropBeClients,
-  TenantProcessClient,
-} from "../clients/clientsProvider.js";
+import { PagoPAInteropBeClients } from "../clients/clientsProvider.js";
 import { config } from "../config/config.js";
 import {
   agreementNotFound,
@@ -47,59 +43,12 @@ import {
   purposeNotFound,
   tenantNotFound,
 } from "../model/errors.js";
-import { getLatestTenantContactEmail } from "../model/modelMappingUtils.js";
 import { BffAppContext, Headers } from "../utilities/context.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
 import { getLatestAgreement } from "./agreementService.js";
 import { getAllClients } from "./clientService.js";
 import { getSelfcareCompactUserById } from "./selfcareService.js";
 import { isAgreementUpgradable } from "./validators.js";
-
-const enrichPurposeDelegation = async (
-  delegationId: string,
-  delegationProcessClient: DelegationProcessClient,
-  tenantProcessClient: TenantProcessClient,
-  headers: Headers
-): Promise<bffApi.DelegationWithCompactTenants> => {
-  const delegation = await delegationProcessClient.delegation.getDelegation({
-    headers,
-    params: {
-      delegationId,
-    },
-  });
-
-  const [delegate, delegator] = await Promise.all(
-    [delegation.delegateId, delegation.delegatorId].map((id) =>
-      tenantProcessClient.tenant.getTenant({
-        headers,
-        params: { id },
-      })
-    )
-  );
-
-  if (!delegate) {
-    throw tenantNotFound(delegation.delegateId);
-  }
-  if (!delegator) {
-    throw tenantNotFound(delegation.delegatorId);
-  }
-
-  return {
-    id: delegationId,
-    delegate: {
-      id: delegate.id,
-      name: delegate.name,
-      contactMail: getLatestTenantContactEmail(delegate),
-      kind: delegate.kind,
-    },
-    delegator: {
-      id: delegator.id,
-      name: delegator.name,
-      contactMail: getLatestTenantContactEmail(delegator),
-      kind: delegator.kind,
-    },
-  };
-};
 
 const enrichPurposeReviewerWorkflow = async (
   reviewerWorkflow: purposeApi.ReviewerWorkflow | undefined,
@@ -174,20 +123,46 @@ export function purposeServiceBuilder(
   }: PagoPAInteropBeClients,
   fileManager: FileManager
 ) {
+  async function enrichPurposeDelegation(
+    delegationId: string,
+    headers: Headers
+  ): Promise<bffApi.DelegationWithCompactTenants> {
+    const delegation = await delegationProcessClient.delegation.getDelegation({
+      params: { delegationId },
+      headers,
+    });
+    const [delegate, delegator] = await Promise.all(
+      [delegation.delegateId, delegation.delegatorId].map(async (tenantId) => {
+        const tenant = await tenantProcessClient.tenant.getTenant({
+          params: { id: tenantId },
+          headers,
+        });
+        if (!tenant) {
+          throw tenantNotFound(tenantId);
+        }
+        return {
+          id: tenant.id,
+          name: tenant.name,
+          kind: tenant.kind,
+        };
+      })
+    );
+    return { id: delegationId, delegate, delegator };
+  }
+
   // eslint-disable-next-line complexity
   const enhancePurpose = async (
-    authData: UIAuthData,
     purpose: purposeApi.Purpose,
     eservices: catalogApi.EService[],
     producers: tenantApi.Tenant[],
     consumers: tenantApi.Tenant[],
     purposeTemplate: purposeTemplateApi.PurposeTemplate | undefined,
     skipRulesetRetrieval: boolean,
-    headers: Headers,
-    correlationId: CorrelationId,
+    ctx: WithLogger<BffAppContext>,
     notifications: string[]
     // eslint-disable-next-line max-params, sonarjs/cognitive-complexity
   ): Promise<bffApi.Purpose> => {
+    const { authData, headers, correlationId } = ctx;
     const eservice = eservices.find((e) => e.id === purpose.eserviceId);
     if (!eservice) {
       throw eServiceNotFound(unsafeBrandId(purpose.eserviceId));
@@ -254,12 +229,7 @@ export function purposeServiceBuilder(
         : undefined;
 
     const delegation = purpose.delegationId
-      ? await enrichPurposeDelegation(
-          purpose.delegationId,
-          delegationProcessClient,
-          tenantProcessClient,
-          headers
-        )
+      ? await enrichPurposeDelegation(purpose.delegationId, headers)
       : undefined;
 
     const clients =
@@ -311,7 +281,6 @@ export function purposeServiceBuilder(
         id: consumer.id,
         name: consumer.name,
         kind: consumer.kind,
-        contactMail: getLatestTenantContactEmail(consumer),
       },
       riskAnalysisForm:
         purpose.riskAnalysisForm &&
@@ -381,7 +350,6 @@ export function purposeServiceBuilder(
   };
 
   const getPurposes = async (
-    authData: UIAuthData,
     filters: {
       name?: string | undefined;
       eservicesIds?: string[];
@@ -397,7 +365,7 @@ export function purposeServiceBuilder(
     },
     ctx: WithLogger<BffAppContext>
   ): Promise<bffApi.Purposes> => {
-    const { headers, correlationId } = ctx;
+    const { headers } = ctx;
     const queries = {
       ...filters,
       eservicesIds:
@@ -469,15 +437,13 @@ export function purposeServiceBuilder(
           : undefined;
 
         return await enhancePurpose(
-          authData,
           p,
           eservices,
           producers,
           consumers,
           purposeTemplate,
           true, // NOTE: if we need the rulesetExpiration when retrieving the purposes list, we have to fetch it here
-          headers,
-          correlationId,
+          ctx,
           notifications
         );
       })
@@ -660,7 +626,6 @@ export function purposeServiceBuilder(
         `Retrieving Purposes for name ${filters.name}, EServices ${filters.eservicesIds}, Consumers ${filters.consumersIds} offset ${offset}, limit ${limit}`
       );
       return await getPurposes(
-        authData,
         {
           ...filters,
           excludeDraft: true,
@@ -687,7 +652,6 @@ export function purposeServiceBuilder(
         `Retrieving Purposes for name ${filters.name}, EServices ${filters.eservicesIds}, Producers ${filters.producersIds} offset ${offset}, limit ${limit}`
       );
       return await getPurposes(
-        authData,
         {
           ...filters,
           excludeDraft: false,
@@ -719,7 +683,6 @@ export function purposeServiceBuilder(
         `Retrieving risk analysis assignments for reviewerId ${authData.userId}, signingState ${signingStates.join(",")}, EServices ${filters.eservicesIds}, offset ${offset}, limit ${limit}`
       );
       return await getPurposes(
-        authData,
         {
           reviewerId: authData.userId,
           sortByRiskAnalysisAssignmentDateDescending: true,
@@ -986,7 +949,7 @@ export function purposeServiceBuilder(
       id: PurposeId,
       ctx: WithLogger<BffAppContext>
     ): Promise<WithMetadata<bffApi.Purpose>> {
-      const { headers, authData, logger, correlationId } = ctx;
+      const { headers, logger } = ctx;
       logger.info(`Retrieving Purpose ${id}`);
       const notificationsPromise = filterUnreadNotifications(
         inAppNotificationManagerClient,
@@ -1042,15 +1005,13 @@ export function purposeServiceBuilder(
 
       return {
         data: await enhancePurpose(
-          authData,
           purpose,
           [eservice],
           [producer],
           [consumer],
           purposeTemplate,
           false,
-          headers,
-          correlationId,
+          ctx,
           notification
         ),
         metadata: purposeWithMetadata.metadata,

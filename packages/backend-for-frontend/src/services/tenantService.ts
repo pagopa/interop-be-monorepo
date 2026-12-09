@@ -32,6 +32,10 @@ import {
 import { TenantProcessClient } from "../clients/clientsProvider.js";
 import { config } from "../config/config.js";
 import { BffAppContext } from "../utilities/context.js";
+import {
+  getOptionalTenantContact,
+  tenantContactRequestError,
+} from "../utilities/tenantContact.js";
 import { getAllBulkAttributes } from "./attributeService.js";
 
 async function getRegistryAttributesMap(
@@ -123,12 +127,18 @@ export function tenantServiceBuilder(
         headers
       );
 
+      const tenantContactMail = await getOptionalTenantContact(
+        tenantProcessClient,
+        tenant.id,
+        { headers, logger }
+      );
       return toBffApiTenant(
         tenant,
         certifiedAttributes,
         declaredAttributes,
         verifiedAttributes,
-        registryAttributesMap
+        registryAttributesMap,
+        tenantContactMail
       );
     },
     async getTenants(
@@ -486,7 +496,7 @@ export function tenantServiceBuilder(
       seed: bffApi.MailSeed,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<void> {
-      logger.info(`Adding mail ${seed.address} to tenant ${tenantId}`);
+      logger.info(`Adding mail of kind ${seed.kind} to tenant ${tenantId}`);
       await tenantProcessClient.tenant.addTenantMail(seed, {
         params: { tenantId },
         headers,
@@ -497,9 +507,35 @@ export function tenantServiceBuilder(
       mailId: string,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<void> {
-      logger.info(`Deleting mail ${mailId} from tenant ${tenantId}`);
+      logger.info(`Deleting mail from tenant ${tenantId}`);
       await tenantProcessClient.tenant.deleteTenantMail(undefined, {
         params: { tenantId, mailId },
+        headers,
+      });
+    },
+    async setTenantContact(
+      tenantId: TenantId,
+      { address }: bffApi.TenantContactSeed,
+      ctx: WithLogger<BffAppContext>
+    ): Promise<void> {
+      await tenantProcessClient.tenant
+        .addTenantContact(
+          { address },
+          {
+            params: { tenantId },
+            headers: ctx.headers,
+          }
+        )
+        .catch((error: unknown) => {
+          throw tenantContactRequestError(error);
+        });
+    },
+    async deleteTenantContact(
+      tenantId: TenantId,
+      { headers }: WithLogger<BffAppContext>
+    ): Promise<void> {
+      await tenantProcessClient.tenant.deleteTenantContact(undefined, {
+        params: { tenantId },
         headers,
       });
     },
