@@ -449,8 +449,8 @@ importers:
   packages/agreement-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -1537,8 +1537,8 @@ importers:
   packages/catalog-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -2454,8 +2454,8 @@ importers:
   packages/delegation-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -3605,8 +3605,8 @@ importers:
   packages/eservice-template-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.25
-        version: 1.8.25
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -5703,8 +5703,8 @@ importers:
   packages/purpose-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.27
-        version: 1.8.27
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -5944,8 +5944,8 @@ importers:
   packages/purpose-template-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.27
-        version: 1.8.27
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -6645,8 +6645,8 @@ importers:
   packages/tenant-outbound-writer:
     dependencies:
       '@pagopa/interop-outbound-models':
-        specifier: 1.8.27-gestione.aoo.uo.1
-        version: 1.8.27-gestione.aoo.uo.1
+        specifier: 2.0.0
+        version: 2.0.0
       dotenv-flow:
         specifier: 'catalog:'
         version: 4.1.0
@@ -8538,14 +8538,8 @@ packages:
     peerDependencies:
       eslint: ^9.39.2
 
-  '@pagopa/interop-outbound-models@1.8.25':
-    resolution: {integrity: sha512-snQ+T6OVErZVEPkS6RPc9envWsLmnofHjuGzLPIy9AZo/VhmIljAJG0SPF0Q5OriFYYq/eNg8bOAfcrkquwCDQ==}
-
-  '@pagopa/interop-outbound-models@1.8.27':
-    resolution: {integrity: sha512-NlAP9fHYvSo84J1uug1LYJ9arulFL6zI7Y13HjF1mOWlAwQheCO6/7ZlMA2ytGxXROZgdFcmfHeEehEtTHe2dg==}
-
-  '@pagopa/interop-outbound-models@1.8.27-gestione.aoo.uo.1':
-    resolution: {integrity: sha512-ObSi+NZdFJQ9/o9xvfW8+mz4cI9L9vVbC8yeJSPjmdQXnJgHpZH5RaXVl3c8cU1bfWrSeBB9lDpykZASdqtf/w==}
+  '@pagopa/interop-outbound-models@2.0.0':
+    resolution: {integrity: sha512-q/8IA/lT/pG5fW51QowwewJ1Rmr7PaS/0EAE0gXEpgT3PBPn6WhMpnfTO+R6w5FnZ1ZOQCJ/pYgU4CewlBlu3Q==}
 
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
@@ -16278,19 +16272,7 @@ snapshots:
       - supports-color
       - vitest
 
-  '@pagopa/interop-outbound-models@1.8.25':
-    dependencies:
-      '@protobuf-ts/runtime': 2.9.4
-      ts-pattern: 5.2.0
-      zod: 3.23.8
-
-  '@pagopa/interop-outbound-models@1.8.27':
-    dependencies:
-      '@protobuf-ts/runtime': 2.9.4
-      ts-pattern: 5.2.0
-      zod: 4.6.6
-
-  '@pagopa/interop-outbound-models@1.8.27-gestione.aoo.uo.1':
+  '@pagopa/interop-outbound-models@2.0.0':
     dependencies:
       '@protobuf-ts/runtime': 2.9.4
       ts-pattern: 5.2.0
