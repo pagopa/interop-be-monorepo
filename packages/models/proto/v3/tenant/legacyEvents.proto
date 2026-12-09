@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package tenant.v3;
+
+import "v3/tenant/tenant.proto";
+
+// Legacy events are emitted only by the tenant-events-v3-converter while it
+// migrates the V1/V2 history of the event store. They keep the state of the
+// tenant at each version without the plain-text mails of the source event.
+
+enum TenantMigrationSourceMailKindV3 {
+  CONTACT_EMAIL = 0;
+  DIGITAL_ADDRESS = 1;
+}
+
+// Metadata of a mail of the source snapshot. The address and the mailId
+// (derived from the address) are deliberately left out.
+message TenantMigrationSourceMailV3 {
+  TenantMigrationSourceMailKindV3 kind = 1;
+  int64 createdAt = 2;
+}
+
+message TenantMigrationSourceV3 {
+  string eventType = 1;
+  int32 eventVersion = 2;
+  repeated TenantMigrationSourceMailV3 mails = 3;
+  optional string removedSelfcareId = 4;
+}
+
+message LegacyTenantCreatedV3 {
+  TenantV3 tenant = 1;
+  TenantMigrationSourceV3 migrationSource = 2;
+}
+
+message LegacyTenantUpdatedV3 {
+  TenantV3 tenant = 1;
+  TenantMigrationSourceV3 migrationSource = 2;
+}
+
+message LegacyTenantDeletedV3 {
+  string tenantId = 1;
+  TenantV3 tenant = 2;
+  TenantMigrationSourceV3 migrationSource = 3;
+}
+
+message LegacyTenantSelfcareMappingCreatedV3 {
+  string selfcareId = 1;
+  TenantV3 tenant = 2;
+  TenantMigrationSourceV3 migrationSource = 3;
+}
+
+message LegacyTenantSelfcareMappingDeletedV3 {
+  TenantV3 tenant = 1;
+  TenantMigrationSourceV3 migrationSource = 2;
+}
+
+message LegacyTenantMailAddedV3 {
+  TenantV3 tenant = 1;
+  TenantMigrationSourceV3 migrationSource = 2;
+}
+
+message LegacyTenantMailDeletedV3 {
+  TenantV3 tenant = 1;
+  TenantMigrationSourceV3 migrationSource = 2;
+}
