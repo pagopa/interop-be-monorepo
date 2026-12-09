@@ -1,5 +1,12 @@
 import { Logger, InteropHeaders } from "pagopa-interop-commons";
 import { getMockAttribute, getMockTenant } from "pagopa-interop-commons-test";
+import {
+  Attribute,
+  Tenant,
+  attributeKind,
+  PUBLIC_ADMINISTRATIONS_IDENTIFIER,
+  tenantUnitType,
+} from "pagopa-interop-models";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { config } from "../src/config/config.js";
@@ -50,7 +57,7 @@ describe("Attribute creation polling", () => {
     {
       code: "A1",
       description: "attribute 1",
-      origin: "IPA",
+      origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       name: "attribute 1",
     },
   ];
@@ -77,17 +84,18 @@ describe("Attribute creation polling", () => {
   });
 
   it("should stop waiting as soon as the attributes reach the read model", async () => {
-    const getAttributes = vi.fn(async () => [
-      {
-        id: "attribute-id",
-        name: "attribute 1",
-        code: "A1",
-        origin: "IPA",
-        kind: "Certified",
-        description: "attribute 1",
-        creationTime: new Date(),
-      },
-    ]);
+    const getAttributes = vi.fn(
+      async (): Promise<Attribute[]> => [
+        {
+          ...getMockAttribute(),
+          name: "attribute 1",
+          code: "A1",
+          origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
+          kind: attributeKind.certified,
+          description: "attribute 1",
+        },
+      ]
+    );
 
     await createNewAttributes(
       newAttributes,
@@ -127,13 +135,17 @@ describe("Attribute creation polling", () => {
     const secondAttribute = {
       code: "A2",
       description: "attribute 2",
-      origin: "IPA",
+      origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       name: "attribute 2",
     };
     const getAttributes = vi
       .fn()
-      .mockResolvedValueOnce([{ ...secondAttribute, kind: "Certified" }])
-      .mockResolvedValueOnce([{ ...newAttributes[0], kind: "Certified" }]);
+      .mockResolvedValueOnce([
+        { ...getMockAttribute(), ...secondAttribute } satisfies Attribute,
+      ])
+      .mockResolvedValueOnce([
+        { ...getMockAttribute(), ...newAttributes[0] } satisfies Attribute,
+      ]);
 
     const failed = await createNewAttributes(
       [...newAttributes, secondAttribute],
@@ -166,28 +178,29 @@ describe("Attribute creation errors", () => {
     {
       code: "A1",
       description: "attribute 1",
-      origin: "IPA",
+      origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       name: "attribute 1",
     },
     {
       code: "A2",
       description: "attribute 2",
-      origin: "IPA",
+      origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       name: "attribute 2",
     },
   ];
 
-  const getAttributes = vi.fn(async () => [
-    {
-      id: "attribute-id",
-      name: "attribute 2",
-      code: "A2",
-      origin: "IPA",
-      kind: "Certified",
-      description: "attribute 2",
-      creationTime: new Date(),
-    },
-  ]);
+  const getAttributes = vi.fn(
+    async (): Promise<Attribute[]> => [
+      {
+        ...getMockAttribute(),
+        name: "attribute 2",
+        code: "A2",
+        origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
+        kind: attributeKind.certified,
+        description: "attribute 2",
+      },
+    ]
+  );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -196,21 +209,7 @@ describe("Attribute creation errors", () => {
     );
   });
 
-  it("should create the next attributes after a failed creation", async () => {
-    await createNewAttributes(
-      newAttributes,
-      { getAttributes } as never,
-      headers,
-      logger,
-      attributeRegistryUrl,
-      waitTime,
-      5
-    );
-
-    expect(createInternalCertifiedAttributeMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("should return the failed attributes", async () => {
+  it("should log and return a failed creation while creating and polling the remaining attributes", async () => {
     const failedAttributes = await createNewAttributes(
       newAttributes,
       { getAttributes } as never,
@@ -221,34 +220,9 @@ describe("Attribute creation errors", () => {
       5
     );
 
+    expect(createInternalCertifiedAttributeMock).toHaveBeenCalledTimes(2);
     expect(failedAttributes).toEqual([newAttributes[0]]);
-  });
-
-  it("should wait only for the created attributes", async () => {
-    await createNewAttributes(
-      newAttributes,
-      { getAttributes } as never,
-      headers,
-      logger,
-      attributeRegistryUrl,
-      waitTime,
-      5
-    );
-
     expect(getAttributes).toHaveBeenCalledTimes(1);
-  });
-
-  it("should log an error with code, name and cause for a failed creation", async () => {
-    await createNewAttributes(
-      newAttributes,
-      { getAttributes } as never,
-      headers,
-      logger,
-      attributeRegistryUrl,
-      waitTime,
-      5
-    );
-
     expect(logger.error).toHaveBeenCalledWith(
       'Failed creation of attribute IPA/A1 with name "attribute 1". Error: An attribute with name attribute 1 already exists'
     );
@@ -263,13 +237,6 @@ describe("Attribute name conflicts", () => {
     debug: vi.fn(),
   } as unknown as Logger;
 
-  const nameConflict = {
-    code: "U1",
-    description: "unit (U1)",
-    origin: "IPA",
-    name: "unit (U1)",
-  };
-
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -278,83 +245,40 @@ describe("Attribute name conflicts", () => {
     config.featureFlagAooUoAttributes = false;
   });
 
-  it("should count a registry name conflict and continue with other attributes", async () => {
-    const category = {
-      code: "C1",
-      description: "category",
-      origin: "IPA",
-      name: "category",
-    };
-    const nextAttribute = {
-      code: "U2",
-      description: "unit 2",
-      origin: "IPA",
-      name: "unit 2",
-    };
-    const getAttributes = vi.fn(async () => [
-      { ...getMockAttribute(), ...category, kind: "Certified" },
-      { ...getMockAttribute(), ...nextAttribute, kind: "Certified" },
-    ]);
-    createInternalCertifiedAttributeMock.mockReset();
-    createInternalCertifiedAttributeMock
-      .mockResolvedValueOnce({})
-      .mockRejectedValueOnce(new Error("name already exists"))
-      .mockResolvedValueOnce({});
-
-    const failed = await createNewAttributes(
-      [category, nameConflict, nextAttribute],
-      { getAttributes } as never,
-      {} as InteropHeaders,
-      logger,
-      "http://attribute-registry",
-      0,
-      1
-    );
-
-    expect(failed).toEqual([nameConflict]);
-    expect(createInternalCertifiedAttributeMock).toHaveBeenCalledTimes(3);
-    expect(createInternalCertifiedAttributeMock).toHaveBeenNthCalledWith(
-      1,
-      category,
-      expect.any(Object)
-    );
-    expect(createInternalCertifiedAttributeMock).toHaveBeenNthCalledWith(
-      3,
-      nextAttribute,
-      expect.any(Object)
-    );
-  });
-
   it("should exclude an unavailable certified attribute identifying an AOO/UO after a suffix conflict and create the others", async () => {
     const institutions: Institution[] = ["A001", "A002"].map((originId) => ({
       id: `tax-${originId}`,
-      origin: "IPA",
+      origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       originId,
       description: originId,
       category: "category",
       kind: "Stazioni Appaltanti",
-      classification: "AOO",
+      classification: tenantUnitType.AOO,
       subUnit: { name: "Unit", entityName: "Entity", entityIpaCode: "ROOT" },
     }));
-    const tenants = institutions.map((institution) => ({
+    const tenants: Tenant[] = institutions.map((institution) => ({
       ...getMockTenant(),
-      externalId: { origin: "IPA", value: institution.originId },
+      externalId: {
+        origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
+        value: institution.originId,
+      },
       attributes: [],
     }));
-    const platformAttributes = [
+    const platformAttributes: Attribute[] = [
       { ...getMockAttribute(), name: "Unit di Entity (A001)" },
     ];
     const registryData = { institutions, attributes: [] };
     config.featureFlagAooUoAttributes = true;
     const seeds = getTenantUpsertData(registryData, tenants, []);
-    const getAttributes = vi.fn(async () => [
-      {
-        ...getMockAttribute(),
-        kind: "Certified" as const,
-        origin: "IPA",
-        code: "A002",
-      },
-    ]);
+    const getAttributes = vi.fn(
+      async (): Promise<Attribute[]> => [
+        {
+          ...getMockAttribute(),
+          origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
+          code: "A002",
+        },
+      ]
+    );
 
     const generatedAttributes = getNewAttributes(
       registryData,
@@ -386,11 +310,11 @@ describe("Attribute name conflicts", () => {
       logger
     );
     expect(availableSeeds[0].attributes).not.toContainEqual({
-      origin: "IPA",
+      origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       code: "A001",
     });
     expect(availableSeeds[1].attributes).toContainEqual({
-      origin: "IPA",
+      origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       code: "A002",
     });
     expect(logger.warn).toHaveBeenCalledWith(
@@ -403,14 +327,14 @@ describe("Unavailable attributes exclusion from tenant seeds", () => {
   it("should remove failed and unavailable attributes and log missing keys only once", () => {
     const seeds = [
       {
-        origin: "IPA",
+        origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
         originId: "U1",
         description: "unit",
         attributes: [
-          { origin: "IPA", code: "C1" },
-          { origin: "IPA", code: "U1" },
-          { origin: "IPA", code: "missing" },
-          { origin: "IPA", code: "missing" },
+          { origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER, code: "C1" },
+          { origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER, code: "U1" },
+          { origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER, code: "missing" },
+          { origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER, code: "missing" },
         ],
       },
     ];
@@ -424,21 +348,31 @@ describe("Unavailable attributes exclusion from tenant seeds", () => {
         [
           {
             ...getMockAttribute(),
-            kind: "Certified",
-            origin: "IPA",
+            origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
             code: "C1",
           },
           {
             ...getMockAttribute(),
-            kind: "Certified",
-            origin: "IPA",
+            origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
             code: "U1",
           },
         ],
-        [{ origin: "IPA", code: "U1", name: "unit", description: "unit" }],
+        [
+          {
+            origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
+            code: "U1",
+            name: "unit",
+            description: "unit",
+          },
+        ],
         logger
       )
-    ).toEqual([{ ...seeds[0], attributes: [{ origin: "IPA", code: "C1" }] }]);
+    ).toEqual([
+      {
+        ...seeds[0],
+        attributes: [{ origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER, code: "C1" }],
+      },
+    ]);
     expect(logger.warn).toHaveBeenCalledOnce();
     expect(logger.warn).toHaveBeenCalledWith(
       "Attribute IPA/missing is not available in the read model. Skipping assignment"
@@ -448,39 +382,36 @@ describe("Unavailable attributes exclusion from tenant seeds", () => {
   it("should continue assigning certified attributes identifying the main entity and AOO/UO after one AOO/UO attribute creation fails", async () => {
     const subunits: Institution[] = ["A001", "A002"].map((code) => ({
       id: `tax-${code}`,
-      origin: "IPA",
+      origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       originId: code,
       description: code,
       category: "category",
       kind: "Stazioni Appaltanti",
-      classification: "AOO",
+      classification: tenantUnitType.AOO,
       subUnit: { name: code, entityName: "Entity", entityIpaCode: "ROOT" },
     }));
     const registryData = { institutions: subunits, attributes: [] };
-    const tenants = subunits.map((institution) => ({
+    const tenants: Tenant[] = subunits.map((institution) => ({
       ...getMockTenant(),
       externalId: { origin: institution.origin, value: institution.originId },
       attributes: [],
     }));
-    const platformAttributes = [
+    const platformAttributes: Attribute[] = [
       {
         ...getMockAttribute(),
-        kind: "Certified" as const,
-        origin: "IPA",
+        origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
         code: "ROOT",
         subunitPropagationEnabled: true,
       },
       {
         ...getMockAttribute(),
-        kind: "Certified" as const,
-        origin: "IPA",
+        origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
         code: "category",
       },
     ];
-    const createdAttribute = {
+    const createdAttribute: Attribute = {
       ...getMockAttribute(),
-      kind: "Certified" as const,
-      origin: "IPA",
+      origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       code: "A002",
     };
     const getAttributes = vi.fn(async () => [

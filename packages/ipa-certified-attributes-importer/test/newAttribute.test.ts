@@ -3,11 +3,13 @@ import { logger } from "pagopa-interop-commons";
 import { getMockAttribute } from "pagopa-interop-commons-test";
 import {
   Attribute,
+  attributeKind,
   CorrelationId,
   generateId,
   ECONOMIC_ACCOUNT_COMPANIES_PUBLIC_SERVICE_IDENTIFIER,
   PUBLIC_ADMINISTRATIONS_IDENTIFIER,
   PUBLIC_ADMINISTRATIONS_TYPOLOGY,
+  tenantUnitType,
   unsafeBrandId,
 } from "pagopa-interop-models";
 import { expect, describe, it, beforeEach, vi } from "vitest";
@@ -55,7 +57,7 @@ describe("NewAttributes", async () => {
   const aooUoInstitutions = [
     getMockInstitution({
       originId: "A001",
-      classification: "AOO",
+      classification: tenantUnitType.AOO,
       subUnit: {
         name: "SCPGI",
         entityName: "Scuola Primaria Giovanni Pascoli",
@@ -185,7 +187,7 @@ describe("NewAttributes", async () => {
     const platformAttributes: Attribute[] = assignedAttributes.map((a) => ({
       ...a,
       creationTime: new Date(),
-      kind: "Certified",
+      kind: attributeKind.certified,
       id: unsafeBrandId(randomUUID()),
     }));
 
@@ -257,7 +259,7 @@ describe("NewAttributes", async () => {
   it("should return AOO/UO attributes idempotently and suffix names already in the platform", () => {
     const uoWithAooAttributeName =
       "Ufficio per la transizione al Digitale di SCPGI di Scuola Primaria Giovanni Pascoli";
-    const platformAttributes = [
+    const platformAttributes: Attribute[] = [
       {
         ...getMockAttribute(),
         origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
@@ -292,7 +294,7 @@ describe("NewAttributes", async () => {
     const lowercaseUoWithAooAttributeName =
       "ufficio per la transizione al digitale di scpgi di scuola primaria giovanni pascoli";
 
-    const platformAttributes = [
+    const platformAttributes: Attribute[] = [
       {
         ...getMockAttribute(),
         origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
@@ -328,7 +330,7 @@ describe("NewAttributes", async () => {
     const institutions = ["A000", "A001", "A002"].map((originId) =>
       getMockInstitution({
         originId,
-        classification: "AOO",
+        classification: tenantUnitType.AOO,
         subUnit: {
           name: "Unit",
           entityName: originId === "A000" ? "Entity (A001)" : "Entity",
@@ -363,7 +365,7 @@ describe("NewAttributes", async () => {
     const institutions = ["A001", "A002", "A003"].map((originId) =>
       getMockInstitution({
         originId,
-        classification: "AOO",
+        classification: tenantUnitType.AOO,
         subUnit: {
           name: "Unit",
           entityName: originId === "A001" ? "Entity (A002)" : "Entity",
@@ -378,10 +380,9 @@ describe("NewAttributes", async () => {
       description: institution.description,
       attributes: [],
     }));
-    const platformAttributes = [
+    const platformAttributes: Attribute[] = [
       {
         ...getMockAttribute(),
-        kind: "Certified" as const,
         origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
         code: "A001",
         name: "Existing name",
@@ -403,7 +404,7 @@ describe("NewAttributes", async () => {
     const institutions = [
       getMockInstitution({
         originId: "A001",
-        classification: "AOO",
+        classification: tenantUnitType.AOO,
         subUnit: {
           name: "Unit",
           entityName: "Entity (A002)",
@@ -430,10 +431,9 @@ describe("NewAttributes", async () => {
       description: institution.description,
       attributes: [],
     }));
-    const platformAttributes = [
+    const platformAttributes: Attribute[] = [
       {
         ...getMockAttribute(),
-        kind: "Certified" as const,
         origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
         code: "A002",
       },
