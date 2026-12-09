@@ -7,13 +7,15 @@ import {
   Tenant,
   attributeKind,
 } from "pagopa-interop-models";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { config } from "../src/config/config.js";
 import { Institution } from "../src/services/openDataExtractor.js";
 import { RegistryData } from "../src/services/openDataService.js";
-import { aoo } from "./expectation.js";
+import { agency, aoo } from "./expectation.js";
 
 const internalUpdateAttributeSubunitPropagationFlagMock = vi.fn();
+const createInternalCertifiedAttributeMock = vi.fn();
 
 vi.mock("pagopa-interop-api-clients", async () => {
   const actual = await vi.importActual<
@@ -27,13 +29,17 @@ vi.mock("pagopa-interop-api-clients", async () => {
       createAttributeApiClient: vi.fn(() => ({
         internalUpdateAttributeSubunitPropagationFlag:
           internalUpdateAttributeSubunitPropagationFlagMock,
+        createInternalCertifiedAttribute: createInternalCertifiedAttributeMock,
       })),
     },
   };
 });
 
-const { enableSubunitPropagationOnMainEntityAttributes } =
-  await import("../src/services/ipaCertifiedAttributesImporterService.js");
+const {
+  createMissingMainEntityAttributes,
+  enableSubunitPropagationOnMainEntityAttributes,
+  getTenantUpsertData,
+} = await import("../src/services/ipaCertifiedAttributesImporterService.js");
 
 describe("Enable subunit propagation", () => {
   const logger = {
@@ -67,6 +73,19 @@ describe("Enable subunit propagation", () => {
     code: entityCode,
     subunitPropagationEnabled,
   });
+  const mainEntity: Institution = {
+    ...agency[0],
+    origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
+    originId: entityCode,
+  };
+  const registryWithMainEntity: RegistryData = {
+    institutions: [mainEntity, aooInstitution],
+    attributes: [],
+  };
+
+  afterEach(() => {
+    config.featureFlagAooUoAttributes = false;
+  });
 
   const run = (
     platformAttributes: Attribute[],
@@ -86,6 +105,7 @@ describe("Enable subunit propagation", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    createInternalCertifiedAttributeMock.mockResolvedValue(undefined);
     internalUpdateAttributeSubunitPropagationFlagMock.mockResolvedValue(
       undefined
     );
@@ -166,5 +186,228 @@ describe("Enable subunit propagation", () => {
       new Set([attribute.id])
     );
     expect(result.failures).toBe(1);
+  });
+
+  it("should create a missing main entity attribute before enabling propagation for an onboarded subunit", async () => {
+    const attribute = getEntityAttribute(false);
+    const enabledAttribute: Attribute = {
+      ...attribute,
+      subunitPropagationEnabled: true,
+    };
+    const getAttributes = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([attribute])
+      .mockResolvedValueOnce([attribute])
+      .mockResolvedValueOnce([enabledAttribute]);
+    const readModel = { getAttributes } as never;
+
+    const creation = await createMissingMainEntityAttributes(
+      registryWithMainEntity,
+      [aooTenant],
+      [],
+      readModel,
+      headers,
+      logger,
+      "http://attribute-registry",
+      0,
+      2
+    );
+    expect(createInternalCertifiedAttributeMock).toHaveBeenCalledWith(
+      {
+        origin: mainEntity.origin,
+        code: entityCode,
+        name: mainEntity.description,
+        description: mainEntity.description,
+      },
+      { headers }
+    );
+    expect(creation.failedMainEntityAttributeCodes.size).toBe(0);
+    const result = await enableSubunitPropagationOnMainEntityAttributes(
+      registryWithMainEntity,
+      [aooTenant],
+      creation.attributes,
+      readModel,
+      headers,
+      logger,
+      "http://attribute-registry",
+      pollingConfig
+    );
+    expect(
+      createInternalCertifiedAttributeMock.mock.invocationCallOrder[0]
+    ).toBeLessThan(
+      internalUpdateAttributeSubunitPropagationFlagMock.mock
+        .invocationCallOrder[0]
+    );
+    config.featureFlagAooUoAttributes = true;
+    expect(
+      getTenantUpsertData(
+        registryWithMainEntity,
+        [aooTenant],
+        [],
+        result.attributes
+      )[0].attributes
+    ).toContainEqual({
+      origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
+      code: entityCode,
+    });
+  });
+
+  it.each(["creation", "polling"])(
+    "should report a main entity attribute failure during %s and retry in the next run",
+    async (failure) => {
+      const attribute = getEntityAttribute(false);
+      if (failure === "creation") {
+        createInternalCertifiedAttributeMock.mockRejectedValueOnce(
+          new Error("creation failed")
+        );
+      }
+      const getAttributes = vi.fn(async (): Promise<Attribute[]> => []);
+      const readModel = { getAttributes } as never;
+      const result = await createMissingMainEntityAttributes(
+        registryWithMainEntity,
+        [aooTenant],
+        [],
+        readModel,
+        headers,
+        logger,
+        "http://attribute-registry",
+        0,
+        1
+      );
+      expect(result.failedMainEntityAttributeCodes).toEqual(
+        new Set([entityCode])
+      );
+      expect(logger.error).toHaveBeenCalled();
+      expect(
+        internalUpdateAttributeSubunitPropagationFlagMock
+      ).not.toHaveBeenCalled();
+
+      getAttributes.mockResolvedValue([attribute]);
+      const retry = await createMissingMainEntityAttributes(
+        registryWithMainEntity,
+        [aooTenant],
+        [],
+        readModel,
+        headers,
+        logger,
+        "http://attribute-registry",
+        0,
+        1
+      );
+      expect(retry.failedMainEntityAttributeCodes.size).toBe(0);
+      expect(retry.attributes).toEqual([attribute]);
+      expect(createInternalCertifiedAttributeMock).toHaveBeenCalledTimes(2);
+    }
+  );
+
+  it("should not create existing attributes or attributes for non-onboarded or SCEC subunits", async () => {
+    const attribute = getEntityAttribute(false);
+    const scecAoo: Institution = {
+      ...aooInstitution,
+      category: ECONOMIC_ACCOUNT_COMPANIES_PUBLIC_SERVICE_IDENTIFIER,
+    };
+    for (const [data, tenants, attributes] of [
+      [registryWithMainEntity, [aooTenant], [attribute]],
+      [registryWithMainEntity, [], []],
+      [
+        { institutions: [mainEntity, scecAoo], attributes: [] },
+        [aooTenant],
+        [],
+      ],
+    ] satisfies Array<[RegistryData, Tenant[], Attribute[]]>) {
+      await createMissingMainEntityAttributes(
+        data,
+        tenants,
+        attributes,
+        { getAttributes: vi.fn() } as never,
+        headers,
+        logger,
+        "http://attribute-registry",
+        0,
+        1
+      );
+    }
+    expect(createInternalCertifiedAttributeMock).not.toHaveBeenCalled();
+  });
+
+  it("should report a missing main entity in IPA data without attempting creation", async () => {
+    const result = await createMissingMainEntityAttributes(
+      registryData,
+      [aooTenant],
+      [],
+      { getAttributes: vi.fn() } as never,
+      headers,
+      logger,
+      "http://attribute-registry",
+      0,
+      1
+    );
+    expect(result.failedMainEntityAttributeCodes).toEqual(
+      new Set([entityCode])
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      `Cannot create IPA attribute for main entity ${entityCode}: institution not found in IPA data`
+    );
+    expect(createInternalCertifiedAttributeMock).not.toHaveBeenCalled();
+  });
+
+  it("should create a shared main entity attribute only once and continue after another creation fails", async () => {
+    if (!aooInstitution.subUnit) {
+      throw new Error("Missing subunit in test fixture");
+    }
+    const secondEntity: Institution = {
+      ...mainEntity,
+      originId: "c_f205",
+      description: "Comune di Milano",
+    };
+    const sharedSubunit: Institution = {
+      ...aooInstitution,
+      originId: "SHARED",
+    };
+    const otherSubunit: Institution = {
+      ...aooInstitution,
+      originId: "OTHER-SUBUNIT",
+      subUnit: {
+        ...aooInstitution.subUnit,
+        entityIpaCode: secondEntity.originId,
+      },
+    };
+    const tenants: Tenant[] = [aooInstitution, sharedSubunit, otherSubunit].map(
+      (institution) => ({
+        ...getMockTenant(),
+        externalId: { origin: institution.origin, value: institution.originId },
+      })
+    );
+    const attribute = getEntityAttribute(false);
+    createInternalCertifiedAttributeMock
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("creation failed"));
+    const result = await createMissingMainEntityAttributes(
+      {
+        institutions: [
+          mainEntity,
+          secondEntity,
+          aooInstitution,
+          sharedSubunit,
+          otherSubunit,
+        ],
+        attributes: [],
+      },
+      tenants,
+      [],
+      { getAttributes: vi.fn(async () => [attribute]) } as never,
+      headers,
+      logger,
+      "http://attribute-registry",
+      0,
+      1
+    );
+
+    expect(createInternalCertifiedAttributeMock).toHaveBeenCalledTimes(2);
+    expect(result.attributes).toEqual([attribute]);
+    expect(result.failedMainEntityAttributeCodes).toEqual(
+      new Set([secondEntity.originId])
+    );
   });
 });

@@ -216,6 +216,95 @@ function getEntityCodesWithOnboardedSubUnits(
   );
 }
 
+export async function createMissingMainEntityAttributes(
+  registryData: RegistryData,
+  platformTenants: Tenant[],
+  platformAttributes: Attribute[],
+  readModelService: ReadModelServiceSQL,
+  headers: InteropHeaders,
+  loggerInstance: Logger,
+  attributeRegistryUrl: string,
+  attributeCreationWaitTime: number,
+  maxRetries: number
+): Promise<{
+  attributes: Attribute[];
+  failedMainEntityAttributeCodes: Set<string>;
+}> {
+  const entityCodes = getEntityCodesWithOnboardedSubUnits(
+    registryData,
+    platformTenants
+  );
+  const existingCodes = new Set(
+    platformAttributes
+      .filter(
+        (attribute) =>
+          attribute.kind === attributeKind.certified &&
+          attribute.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER &&
+          attribute.code !== undefined
+      )
+      .map((attribute) => attribute.code)
+  );
+  const missingCodes = new Set(
+    [...entityCodes].filter((code) => !existingCodes.has(code))
+  );
+  if (missingCodes.size === 0) {
+    return {
+      attributes: platformAttributes,
+      failedMainEntityAttributeCodes: new Set(),
+    };
+  }
+
+  const mainEntities = registryData.institutions.filter(
+    (institution) =>
+      institution.classification === AGENCY_CLASSIFICATION &&
+      institution.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER &&
+      missingCodes.has(institution.originId)
+  );
+  const mainEntitiesByCode = new Map(
+    mainEntities.map((institution) => [institution.originId, institution])
+  );
+  const failedMainEntityAttributeCodes = new Set<string>();
+  const newAttributes: InternalCertifiedAttribute[] = [];
+
+  for (const code of missingCodes) {
+    const institution = mainEntitiesByCode.get(code);
+    if (!institution) {
+      loggerInstance.error(
+        `Cannot create IPA attribute for main entity ${code}: institution not found in IPA data`
+      );
+      failedMainEntityAttributeCodes.add(code);
+      continue;
+    }
+
+    newAttributes.push({
+      origin: institution.origin,
+      code: institution.originId,
+      name: institution.description,
+      description: institution.description,
+    });
+  }
+
+  const failures = await createNewAttributes(
+    newAttributes,
+    readModelService,
+    headers,
+    loggerInstance,
+    attributeRegistryUrl,
+    attributeCreationWaitTime,
+    maxRetries
+  );
+  failures.forEach((attribute) =>
+    failedMainEntityAttributeCodes.add(attribute.code)
+  );
+
+  const attributes =
+    newAttributes.length > failures.length
+      ? await readModelService.getAttributes()
+      : platformAttributes;
+
+  return { attributes, failedMainEntityAttributeCodes };
+}
+
 /**
  * Enables subunit propagation on the IPA attributes of main entities with
  * onboarded, non-SCEC AOO/UO, provided any referenced AOO exists in IPA.

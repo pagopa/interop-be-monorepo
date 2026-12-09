@@ -5,7 +5,11 @@ import {
   isFeatureFlagEnabled,
   logger,
 } from "pagopa-interop-commons";
-import { CorrelationId, generateId } from "pagopa-interop-models";
+import {
+  CorrelationId,
+  generateId,
+  PUBLIC_ADMINISTRATIONS_IDENTIFIER,
+} from "pagopa-interop-models";
 import {
   attributeReadModelServiceBuilder,
   makeDrizzleConnectionWithCleanup,
@@ -18,6 +22,7 @@ import {
   buildTenantsIndex,
   createTenantProcessClient,
   createNewAttributes,
+  createMissingMainEntityAttributes,
   enableSubunitPropagationOnMainEntityAttributes,
   excludeFailedAttributesFromSeeds,
   getAttributesToAssign,
@@ -30,6 +35,7 @@ import {
 } from "./services/ipaCertifiedAttributesImporterService.js";
 import { getRegistryData } from "./services/openDataService.js";
 import { readModelServiceBuilderSQL } from "./services/readModelServiceSQL.js";
+import { toAttributeKey } from "./utils/tenantAndAttributeKeySerialization.js";
 
 const correlationId = generateId<CorrelationId>();
 const loggerInstance = logger({
@@ -74,14 +80,45 @@ try {
 
   let attributes = initialAttributes;
   let attributeIdsExcludedFromAssignmentAndRevocation = new Set<string>();
-  let failedPropagationUpdates = 0;
+  let failedMainEntityAttributePropagationUpdates = 0;
+  let failedMainEntityAttributeCodes = new Set<string>();
+  let mainEntityAttributesWithFailedPropagationEnablement: Array<{
+    origin: string;
+    code: string;
+  }> = [];
 
   if (isFeatureFlagEnabled(config, "featureFlagAooUoAttributes")) {
-    const propagationResult =
-      await enableSubunitPropagationOnMainEntityAttributes(
+    const mainEntityAttributeCreationResult =
+      await createMissingMainEntityAttributes(
         registryData,
         tenants,
         initialAttributes,
+        readModelServiceSQL,
+        headers,
+        loggerInstance,
+        config.attributeRegistryUrl,
+        config.attributeCreationWaitTime,
+        config.defaultPollingMaxRetries
+      );
+    failedMainEntityAttributeCodes =
+      mainEntityAttributeCreationResult.failedMainEntityAttributeCodes;
+    const failedMainEntityAttributeIds = new Set(
+      mainEntityAttributeCreationResult.attributes
+        .filter(
+          (attribute) =>
+            attribute.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER &&
+            attribute.code !== undefined &&
+            failedMainEntityAttributeCodes.has(attribute.code)
+        )
+        .map((attribute) => attribute.id)
+    );
+    const mainEntityAttributeSubunitPropagationEnablementResult =
+      await enableSubunitPropagationOnMainEntityAttributes(
+        registryData,
+        tenants,
+        mainEntityAttributeCreationResult.attributes.filter(
+          (attribute) => !failedMainEntityAttributeIds.has(attribute.id)
+        ),
         readModelServiceSQL,
         headers,
         loggerInstance,
@@ -91,10 +128,32 @@ try {
           defaultPollingRetryDelay: config.defaultPollingRetryDelay,
         }
       );
-    attributes = propagationResult.attributes;
-    attributeIdsExcludedFromAssignmentAndRevocation =
-      propagationResult.attributeIdsExcludedFromAssignmentAndRevocation;
-    failedPropagationUpdates = propagationResult.failures;
+    attributes =
+      mainEntityAttributeSubunitPropagationEnablementResult.attributes;
+    attributeIdsExcludedFromAssignmentAndRevocation = new Set([
+      ...failedMainEntityAttributeIds,
+      ...mainEntityAttributeSubunitPropagationEnablementResult.attributeIdsExcludedFromAssignmentAndRevocation,
+      ...mainEntityAttributeSubunitPropagationEnablementResult.attributes
+        .filter(
+          (attribute) =>
+            attribute.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER &&
+            attribute.code !== undefined &&
+            failedMainEntityAttributeCodes.has(attribute.code)
+        )
+        .map((attribute) => attribute.id),
+    ]);
+    mainEntityAttributesWithFailedPropagationEnablement =
+      mainEntityAttributeCreationResult.attributes.flatMap((attribute) =>
+        mainEntityAttributeSubunitPropagationEnablementResult.attributeIdsExcludedFromAssignmentAndRevocation.has(
+          attribute.id
+        ) &&
+        attribute.origin !== undefined &&
+        attribute.code !== undefined
+          ? [{ origin: attribute.origin, code: attribute.code }]
+          : []
+      );
+    failedMainEntityAttributePropagationUpdates =
+      mainEntityAttributeSubunitPropagationEnablementResult.failures;
   }
 
   const tenantUpsertData = getTenantUpsertData(
@@ -112,12 +171,16 @@ try {
     tenantUpsertData,
     attributes,
     loggerInstance
+  ).filter(
+    (attribute) =>
+      attribute.origin !== PUBLIC_ADMINISTRATIONS_IDENTIFIER ||
+      !failedMainEntityAttributeCodes.has(attribute.code)
   );
   const tenantProcessClient = createTenantProcessClient(
     config.tenantProcessUrl
   );
 
-  const failedAttributes = await createNewAttributes(
+  const failedAttributeCreationsForTenantSeeds = await createNewAttributes(
     newAttributes,
     readModelServiceSQL,
     headers,
@@ -126,18 +189,37 @@ try {
     config.attributeCreationWaitTime,
     config.defaultPollingMaxRetries
   );
+  const failedMainEntityAttributeKeys = [...failedMainEntityAttributeCodes].map(
+    (code) =>
+      toAttributeKey({ origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER, code })
+  );
+  const failedAttributeCreationOrRetrievalKeys = new Set([
+    ...failedAttributeCreationsForTenantSeeds.map(toAttributeKey),
+    ...failedMainEntityAttributeKeys,
+  ]);
   const tenantsIndex = buildTenantsIndex(tenants);
   const availableAttributes = await readModelServiceSQL.getAttributes();
 
   loggerInstance.info("Assigning new attributes");
 
+  const suspendedAttributeKeys = new Set([
+    ...mainEntityAttributesWithFailedPropagationEnablement.map(toAttributeKey),
+    ...failedMainEntityAttributeKeys,
+  ]);
+  const assignmentSeeds = tenantUpsertData.map((seed) => ({
+    ...seed,
+    attributes: seed.attributes.filter(
+      (attribute) => !suspendedAttributeKeys.has(toAttributeKey(attribute))
+    ),
+  }));
+
   const attributesToAssign = await getAttributesToAssign(
     tenantsIndex,
     attributes,
     excludeFailedAttributesFromSeeds(
-      tenantUpsertData,
+      assignmentSeeds,
       availableAttributes,
-      failedAttributes,
+      failedAttributeCreationsForTenantSeeds,
       loggerInstance
     ),
     config,
@@ -192,12 +274,12 @@ try {
   );
 
   loggerInstance.info(
-    `IPA certified attributes import completed. Failed propagation updates: ${failedPropagationUpdates}, failed attribute creations/retrievals: ${failedAttributes.length}, failed tenant upserts: ${failedTenantUpserts}, failed revocations: ${failedRevocations}, failed parent updates: ${failedParentUpdates}`
+    `IPA certified attributes import completed. Failed propagation updates: ${failedMainEntityAttributePropagationUpdates}, failed attribute creations/retrievals: ${failedAttributeCreationOrRetrievalKeys.size}, failed tenant upserts: ${failedTenantUpserts}, failed revocations: ${failedRevocations}, failed parent updates: ${failedParentUpdates}`
   );
 
   if (
-    failedPropagationUpdates > 0 ||
-    failedAttributes.length > 0 ||
+    failedMainEntityAttributePropagationUpdates > 0 ||
+    failedAttributeCreationOrRetrievalKeys.size > 0 ||
     failedTenantUpserts > 0 ||
     failedRevocations > 0 ||
     failedParentUpdates > 0
