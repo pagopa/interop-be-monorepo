@@ -37,6 +37,7 @@ import {
   TenantDelegatedConsumerFeatureRemovedV2,
   TenantRemoteIdAssignedV2,
   MaintenanceTenantRemoteIdDeletedV2,
+  TenantParentUpdatedV2,
 } from "../gen/v2/tenant/events.js";
 import {
   TenantOnboardedV3,
@@ -64,6 +65,7 @@ import {
   TenantDelegatedConsumerFeatureRemovedV3,
   TenantRemoteIdAssignedV3,
   MaintenanceTenantRemoteIdDeletedV3,
+  TenantParentUpdatedV3,
 } from "../gen/v3/tenant/events.js";
 import { protobufDecoder } from "../protobuf/protobuf.js";
 import { assertOpaqueContactId } from "./tenantContact.js";
@@ -179,6 +181,9 @@ export function tenantEventToBinaryDataV2(event: TenantEventV2): Uint8Array {
     .with({ type: "MaintenanceTenantRemoteIdDeleted" }, ({ data }) =>
       MaintenanceTenantRemoteIdDeletedV2.toBinary(data)
     )
+    .with({ type: "TenantParentUpdated" }, ({ data }) =>
+      TenantParentUpdatedV2.toBinary(data)
+    )
     .exhaustive();
 }
 
@@ -264,6 +269,9 @@ export function tenantEventToBinaryDataV3(event: TenantEventV3): Uint8Array {
     )
     .with({ type: "MaintenanceTenantRemoteIdDeleted" }, ({ data }) =>
       MaintenanceTenantRemoteIdDeletedV3.toBinary(data)
+    )
+    .with({ type: "TenantParentUpdated" }, ({ data }) =>
+      TenantParentUpdatedV3.toBinary(data)
     )
     .exhaustive();
 }
@@ -434,6 +442,11 @@ export const TenantEventV2 = z.discriminatedUnion("type", [
     type: z.literal("MaintenanceTenantRemoteIdDeleted"),
     data: protobufDecoder(MaintenanceTenantRemoteIdDeletedV2),
   }),
+  z.object({
+    event_version: z.literal(2),
+    type: z.literal("TenantParentUpdated"),
+    data: protobufDecoder(TenantParentUpdatedV2),
+  }),
 ]);
 
 export type TenantEventV2 = z.infer<typeof TenantEventV2>;
@@ -563,6 +576,11 @@ export const TenantEventV3 = z.discriminatedUnion("type", [
     event_version: z.literal(3),
     type: z.literal("MaintenanceTenantRemoteIdDeleted"),
     data: protobufDecoder(MaintenanceTenantRemoteIdDeletedV3),
+  }),
+  z.object({
+    event_version: z.literal(3),
+    type: z.literal("TenantParentUpdated"),
+    data: protobufDecoder(TenantParentUpdatedV3),
   }),
 ]);
 

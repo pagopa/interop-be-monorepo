@@ -63,7 +63,8 @@ async function handleTenantEventV2(
           "MaintenanceTenantUpdated",
           "TenantDelegatedConsumerFeatureAdded",
           "TenantDelegatedConsumerFeatureRemoved",
-          "TenantRemoteIdAssigned"
+          "TenantRemoteIdAssigned",
+          "TenantParentUpdated"
         ),
       },
       async (event) => {
@@ -123,7 +124,8 @@ async function handleTenantEventV3(
           "MaintenanceTenantUpdated",
           "TenantDelegatedConsumerFeatureAdded",
           "TenantDelegatedConsumerFeatureRemoved",
-          "TenantRemoteIdAssigned"
+          "TenantRemoteIdAssigned",
+          "TenantParentUpdated"
         ),
       },
       async (event) => {

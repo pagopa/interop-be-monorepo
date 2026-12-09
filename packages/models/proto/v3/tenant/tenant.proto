@@ -22,6 +22,8 @@ message TenantV3 {
   optional string selfcareInstitutionType = 13;
   repeated TenantRemoteIdV3 remoteIds = 14;
   optional string contactId = 15;
+  optional string parentTenantId = 16;
+  optional string rootTenantId = 17;
 }
 
 message TenantRemoteIdV3 {

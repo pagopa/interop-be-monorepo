@@ -167,7 +167,8 @@ export function notificationTenantLifecycleConsumerServiceBuilder(
               "TenantVerifiedAttributeAssigned",
               "TenantVerifiedAttributeExpirationUpdated",
               "TenantVerifiedAttributeExtensionUpdated",
-              "TenantVerifiedAttributeRevoked"
+              "TenantVerifiedAttributeRevoked",
+              "TenantParentUpdated"
             ),
           },
           async (message) => {
@@ -223,6 +224,7 @@ export function notificationTenantLifecycleConsumerServiceBuilder(
               "TenantOnboardDetailsUpdated",
               "TenantRemoteIdAssigned",
               "MaintenanceTenantRemoteIdDeleted",
+              "TenantParentUpdated",
               "TenantVerifiedAttributeAssigned",
               "TenantVerifiedAttributeExpirationUpdated",
               "TenantVerifiedAttributeExtensionUpdated",

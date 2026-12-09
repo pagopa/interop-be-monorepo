@@ -31,6 +31,7 @@ import {
   toCompactEservice,
   toCompactDescriptor,
 } from "../api/catalogApiConverter.js";
+import { toBffApiParentTenants } from "../api/tenantApiConverter.js";
 import { PagoPAInteropBeClients } from "../clients/clientsProvider.js";
 import { config } from "../config/config.js";
 import {
@@ -827,6 +828,8 @@ async function enrichAgreementListEntry(
         id: consumer.id,
         name: consumer.name,
         kind: consumer.kind,
+        subUnitType: consumer.subUnitType,
+        parentTenants: toBffApiParentTenants(consumer.parentTenants),
       },
       eservice: toCompactEservice(eservice, producer),
       descriptor: toCompactDescriptor(currentDescriptor),
@@ -843,12 +846,16 @@ async function enrichAgreementListEntry(
                 name: delegate.name,
                 kind: delegate.kind,
                 contactMail: delegateContactMail,
+                subUnitType: delegate.subUnitType,
+                parentTenants: toBffApiParentTenants(delegate.parentTenants),
               },
               delegator: {
                 id: delegation.delegatorId,
                 name: consumer.name,
                 kind: consumer.kind,
                 contactMail: consumerContactMail,
+                subUnitType: consumer.subUnitType,
+                parentTenants: toBffApiParentTenants(consumer.parentTenants),
               },
             }
           : undefined,
@@ -927,6 +934,8 @@ export async function enrichAgreement(
           name: tenant.name,
           kind: tenant.kind,
           contactMail: tenantContactMail,
+          subUnitType: tenant.subUnitType,
+          parentTenants: toBffApiParentTenants(tenant.parentTenants),
         },
       };
     });
@@ -945,6 +954,8 @@ export async function enrichAgreement(
       name: producer.name,
       kind: producer.kind,
       contactMail: producerContactMail,
+      subUnitType: producer.subUnitType,
+      parentTenants: toBffApiParentTenants(producer.parentTenants),
     },
     consumer: {
       id: agreement.consumerId,
@@ -956,6 +967,8 @@ export async function enrichAgreement(
       attributes: tenantAttributes,
       contactMail: consumerContactMail,
       features: consumer.features,
+      subUnitType: consumer.subUnitType,
+      parentTenants: toBffApiParentTenants(consumer.parentTenants),
     },
     eservice: {
       id: agreement.eserviceId,

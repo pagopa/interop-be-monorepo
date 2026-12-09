@@ -56,6 +56,8 @@ import {
   AgreementState,
   DelegationId,
   TenantRevoker,
+  tenantUnitType,
+  PUBLIC_ADMINISTRATIONS_IDENTIFIER,
   ContactId,
 } from "pagopa-interop-models";
 import { ExternalId } from "pagopa-interop-models";
@@ -89,10 +91,19 @@ import {
   certifiedDiscreteAttributeAlreadyAssigned,
   tenantNotFoundByRemoteId,
   tenantUpdateVersionMismatch,
+  tenantIsNotAooOrUo,
+  tenantParentRootReferencesMustBeBothSetOrNull,
+  tenantCannotBeItsOwnParent,
+  tenantRootMustBeMainInstitution,
+  aooTenantParentMustBeRootTenant,
+  uoTenantParentMustBeRootTenantOrAooTenant,
   tenantContactNotFound,
   tenantLegacyMailsNotMigrated,
 } from "../model/domain/errors.js";
-import { ApiGetTenantsFilters } from "../model/domain/models.js";
+import {
+  ApiGetTenantsFilters,
+  TenantWithHierarchy,
+} from "../model/domain/models.js";
 import {
   toCreateEventTenantVerifiedAttributeExpirationUpdated,
   toCreateEventTenantVerifiedAttributeExtensionUpdated,
@@ -121,6 +132,7 @@ import {
   toCreateEventTenantRemoteIdAssigned,
   toCreateEventMaintenanceTenantRemoteIdDeleted,
   toCreateEventTenantCertifiedDiscreteAttributeAssigned,
+  toCreateEventTenantParentUpdated,
 } from "../model/domain/toEvent.js";
 import { ReadModelServiceSQL } from "./readModelServiceSQL.js";
 import {
@@ -202,6 +214,24 @@ const retrieveTenantByExternalId = async ({
     throw tenantNotFoundByExternalId(tenantOrigin, tenantExternalId);
   }
   return tenant;
+};
+
+const retrieveSelfcareParentTenantId = async (
+  tenantSeed: tenantApi.SelfcareTenantSeed,
+  readModelService: ReadModelServiceSQL
+): Promise<TenantId | undefined> => {
+  if (
+    tenantSeed.externalId.origin !== PUBLIC_ADMINISTRATIONS_IDENTIFIER ||
+    tenantSeed.subUnitType !== tenantUnitType.AOO ||
+    !tenantSeed.parentExternalId
+  ) {
+    return undefined;
+  }
+
+  const parent = await readModelService.getTenantByExternalId(
+    tenantSeed.parentExternalId
+  );
+  return parent?.data.id;
 };
 
 const retrieveTenantByRemoteId = async ({
@@ -519,6 +549,11 @@ export function tenantServiceBuilder(
           `Creating tenant with external id ${tenantSeed.externalId} via SelfCare request"`
         );
 
+        const parentTenantId = await retrieveSelfcareParentTenantId(
+          tenantSeed,
+          readModelService
+        );
+
         const newTenant: Tenant = {
           id: generateId(),
           name: tenantSeed.name,
@@ -545,6 +580,8 @@ export function tenantServiceBuilder(
             .with(tenantKind.SCP, tenantKind.PRIVATE, (kind) => kind)
             .with(tenantKind.GSP, tenantKind.PA, () => undefined)
             .exhaustive(),
+          parentTenantId,
+          rootTenantId: parentTenantId,
         };
         await repository.createEvent(
           toCreateEventTenantOnboarded(newTenant, correlationId)
@@ -2395,7 +2432,7 @@ export function tenantServiceBuilder(
         limit: number;
       },
       { logger }: WithLogger<AppContext<UIAuthData>>
-    ): Promise<ListResult<Tenant>> {
+    ): Promise<ListResult<TenantWithHierarchy>> {
       logger.info(
         `Retrieving Producers with name = ${producerName}, limit = ${limit}, offset = ${offset}`
       );
@@ -2412,7 +2449,7 @@ export function tenantServiceBuilder(
         limit: number;
       },
       { logger, authData }: WithLogger<AppContext<UIAuthData>>
-    ): Promise<ListResult<Tenant>> {
+    ): Promise<ListResult<TenantWithHierarchy>> {
       logger.info(
         `Retrieving Consumers with name = ${consumerName}, limit = ${limit}, offset = ${offset}`
       );
@@ -2428,7 +2465,7 @@ export function tenantServiceBuilder(
       {
         logger,
       }: WithLogger<AppContext<UIAuthData | M2MAuthData | M2MAdminAuthData>>
-    ): Promise<ListResult<Tenant>> {
+    ): Promise<ListResult<TenantWithHierarchy>> {
       logger.info(
         `Retrieving Tenants with name = ${query.name}, features = ${query.features}, externalIdOrigin = ${query.externalIdOrigin}, externalIdValue = ${query.externalIdValue}, limit = ${query.limit}, offset = ${query.offset}`
       );
@@ -2443,9 +2480,13 @@ export function tenantServiceBuilder(
           UIAuthData | M2MAuthData | M2MAdminAuthData | InternalAuthData
         >
       >
-    ): Promise<WithMetadata<Tenant>> {
+    ): Promise<WithMetadata<TenantWithHierarchy>> {
       logger.info(`Retrieving tenant ${id}`);
-      return await retrieveTenant(id, readModelService);
+      const tenant = await readModelService.getTenantByIdWithHierarchy(id);
+      if (!tenant) {
+        throw tenantNotFound(id);
+      }
+      return tenant;
     },
     async getTenantByExternalId(
       externalId: ExternalId,
@@ -3024,6 +3065,113 @@ export function tenantServiceBuilder(
         attributeId,
         { offset, limit }
       );
+    },
+    async internalUpdateTenantParent(
+      {
+        tenantOrigin,
+        tenantExternalId,
+        parentTenantId: parentTenantIdInput,
+        rootTenantId: rootTenantIdInput,
+      }: {
+        tenantOrigin: string;
+        tenantExternalId: string;
+        parentTenantId: string | null;
+        rootTenantId: string | null;
+      },
+      { correlationId, logger }: WithLogger<AppContext<InternalAuthData>>
+    ): Promise<WithMetadata<Tenant>> {
+      const tenantToModify = await retrieveTenantByExternalId({
+        tenantOrigin,
+        tenantExternalId,
+        readModelService,
+      });
+
+      const tenant = tenantToModify.data;
+      if (!tenant.subUnitType) {
+        throw tenantIsNotAooOrUo(tenant.id);
+      }
+
+      const noParent = parentTenantIdInput === null;
+      const noRoot = rootTenantIdInput === null;
+      if (noParent !== noRoot) {
+        throw tenantParentRootReferencesMustBeBothSetOrNull(tenant.id);
+      }
+
+      const parentTenantId = parentTenantIdInput
+        ? unsafeBrandId<TenantId>(parentTenantIdInput)
+        : undefined;
+      const rootTenantId = rootTenantIdInput
+        ? unsafeBrandId<TenantId>(rootTenantIdInput)
+        : undefined;
+
+      if (parentTenantId && rootTenantId) {
+        if (parentTenantId === tenant.id) {
+          throw tenantCannotBeItsOwnParent(tenant.id);
+        }
+
+        const [parentResult, rootResult] = await Promise.all([
+          readModelService.getTenantById(parentTenantId),
+          readModelService.getTenantById(rootTenantId),
+        ]);
+        if (!parentResult) {
+          throw tenantNotFound(parentTenantId);
+        }
+        if (!rootResult) {
+          throw tenantNotFound(rootTenantId);
+        }
+
+        const parent = parentResult.data;
+        const root = rootResult.data;
+        if (root.subUnitType) {
+          throw tenantRootMustBeMainInstitution(tenant.id);
+        }
+
+        match(tenant.subUnitType)
+          .with(tenantUnitType.AOO, () => {
+            if (parent.subUnitType || parentTenantId !== rootTenantId) {
+              throw aooTenantParentMustBeRootTenant(tenant.id);
+            }
+          })
+          .with(tenantUnitType.UO, () => {
+            if (parent.subUnitType === tenantUnitType.AOO) {
+              return;
+            }
+
+            if (parent.subUnitType || parentTenantId !== rootTenantId) {
+              throw uoTenantParentMustBeRootTenantOrAooTenant(tenant.id);
+            }
+          })
+          .exhaustive();
+      }
+
+      if (
+        tenant.parentTenantId === parentTenantId &&
+        tenant.rootTenantId === rootTenantId
+      ) {
+        logger.debug(
+          `Tenant ${tenant.id} parent/root references already aligned`
+        );
+        return tenantToModify;
+      }
+
+      const updatedTenant: Tenant = {
+        ...tenant,
+        parentTenantId,
+        rootTenantId,
+        updatedAt: new Date(),
+      };
+      const event = await repository.createEvent(
+        toCreateEventTenantParentUpdated(
+          tenantToModify.metadata.version,
+          updatedTenant,
+          correlationId
+        )
+      );
+
+      return {
+        data: updatedTenant,
+        metadata: { version: event.newVersion },
+      };
     },
   };
 }

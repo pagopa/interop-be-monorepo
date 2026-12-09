@@ -8739,6 +8739,9 @@ packages:
   '@pagopa/interop-outbound-models@2.0.0':
     resolution: {integrity: sha512-q/8IA/lT/pG5fW51QowwewJ1Rmr7PaS/0EAE0gXEpgT3PBPn6WhMpnfTO+R6w5FnZ1ZOQCJ/pYgU4CewlBlu3Q==}
 
+  '@pagopa/interop-outbound-models@1.8.27-gestione.aoo.uo.1':
+    resolution: {integrity: sha512-ObSi+NZdFJQ9/o9xvfW8+mz4cI9L9vVbC8yeJSPjmdQXnJgHpZH5RaXVl3c8cU1bfWrSeBB9lDpykZASdqtf/w==}
+
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
     engines: {node: '>=14'}
@@ -16484,6 +16487,12 @@ snapshots:
       - vitest
 
   '@pagopa/interop-outbound-models@2.0.0':
+    dependencies:
+      '@protobuf-ts/runtime': 2.9.4
+      ts-pattern: 5.2.0
+      zod: 4.6.6
+
+  '@pagopa/interop-outbound-models@1.8.27-gestione.aoo.uo.1':
     dependencies:
       '@protobuf-ts/runtime': 2.9.4
       ts-pattern: 5.2.0

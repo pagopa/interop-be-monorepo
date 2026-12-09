@@ -16,6 +16,8 @@ import {
   TenantEvent,
   TenantEventV2,
   TenantEventV3,
+  TenantId,
+  fromTenantV3,
   generateId,
   tenantEventToBinaryData,
   tenantKind,
@@ -51,6 +53,7 @@ import {
   toCreateEventTenantMailDeleted,
   toCreateEventTenantOnboardDetailsUpdated,
   toCreateEventTenantOnboarded,
+  toCreateEventTenantParentUpdated,
   toCreateEventTenantRemoteIdAssigned,
   toCreateEventTenantVerifiedAttributeAssigned,
   toCreateEventTenantVerifiedAttributeExpirationUpdated,
@@ -73,6 +76,8 @@ describe("Tenant events version", () => {
   const tenantWithContact: Tenant = {
     ...getMockTenant(),
     contactId: generateId<ContactId>(),
+    parentTenantId: generateId<TenantId>(),
+    rootTenantId: generateId<TenantId>(),
   };
   const tenantWithoutContact = getMockTenant();
   const tenantWithLegacyMails: Tenant = {
@@ -244,6 +249,10 @@ describe("Tenant events version", () => {
       () => toCreateEventTenantRemoteIdAssigned(1, tenant, correlationId),
     ],
     [
+      "TenantParentUpdated",
+      () => toCreateEventTenantParentUpdated(1, tenant, correlationId),
+    ],
+    [
       "TenantCertifiedDiscreteAttributeAssigned",
       () =>
         toCreateEventTenantCertifiedDiscreteAttributeAssigned(
@@ -366,6 +375,17 @@ describe("Tenant events version", () => {
       });
       expect(decoded.type).toBe(type);
       expect(decoded.data.tenant?.contactId).toBe(tenantWithContact.contactId);
+      expect(decoded.data.tenant?.parentTenantId).toBe(
+        tenantWithContact.parentTenantId
+      );
+      expect(decoded.data.tenant?.rootTenantId).toBe(
+        tenantWithContact.rootTenantId
+      );
+      expect(fromTenantV3(decoded.data.tenant!)).toMatchObject({
+        contactId: tenantWithContact.contactId,
+        parentTenantId: tenantWithContact.parentTenantId,
+        rootTenantId: tenantWithContact.rootTenantId,
+      });
     }
   );
 

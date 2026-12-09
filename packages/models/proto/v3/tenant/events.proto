@@ -120,3 +120,7 @@ message TenantRemoteIdAssignedV3 {
 message MaintenanceTenantRemoteIdDeletedV3 {
   TenantV3 tenant = 1;
 }
+
+message TenantParentUpdatedV3 {
+  TenantV3 tenant = 1;
+}

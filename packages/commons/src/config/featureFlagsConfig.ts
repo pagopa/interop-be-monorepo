@@ -233,6 +233,21 @@ export type FeatureFlagNewOperatorsConfig = z.infer<
   typeof FeatureFlagNewOperatorsConfig
 >;
 
+export const FeatureFlagAooUoAttributesConfig = z
+  .object({
+    FEATURE_FLAG_AOO_UO_ATTRIBUTES: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true")
+      .optional(),
+  })
+  .transform((c) => ({
+    featureFlagAooUoAttributes: c.FEATURE_FLAG_AOO_UO_ATTRIBUTES ?? false,
+  }));
+export type FeatureFlagAooUoAttributesConfig = z.infer<
+  typeof FeatureFlagAooUoAttributesConfig
+>;
+
 export const FeatureFlagTenantEventsV3Config = z
   .object({
     FEATURE_FLAG_TENANT_EVENTS_V3: z
@@ -291,6 +306,7 @@ type FeatureFlags = FeatureFlagAgreementApprovalPolicyUpdateConfig &
   FeatureFlagAttributeCertifiedDiscreteConfig &
   FeatureFlagTenantKindInRiskAnalysisConfig &
   FeatureFlagNewOperatorsConfig &
+  FeatureFlagAooUoAttributesConfig &
   FeatureFlagTenantEventsV3Config &
   FeatureFlagPersonalDataPreventionConfig &
   FeatureFlagProducerDashboardConfig;

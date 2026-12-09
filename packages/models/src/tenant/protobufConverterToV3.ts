@@ -192,5 +192,7 @@ export const toTenantV3 = (tenant: Tenant): TenantV3 => {
     selfcareInstitutionType: tenant.selfcareInstitutionType,
     remoteIds: (tenant.remoteIds ?? []).map(toRemoteIdsV3),
     contactId: tenant.contactId,
+    parentTenantId: tenant.parentTenantId,
+    rootTenantId: tenant.rootTenantId,
   };
 };

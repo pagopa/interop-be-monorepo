@@ -3,6 +3,8 @@ import {
   generateId,
   missingKafkaMessageDataError,
   NotificationType,
+  attributeKind,
+  PUBLIC_ADMINISTRATIONS_IDENTIFIER,
 } from "pagopa-interop-models";
 import {
   eventMailTemplateType,
@@ -53,6 +55,10 @@ export async function handleTenantCertifiedAttributeAssigned(
     return [];
   }
 
+  const isIPACertifiedAttribute =
+    attribute.kind === attributeKind.certified &&
+    attribute.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER;
+
   const targets = await getRecipientsForTenants({
     tenants: [tenant],
     notificationType,
@@ -84,6 +90,7 @@ export async function handleTenantCertifiedAttributeAssigned(
         ...(t.type === "Tenant" ? { recipientName: tenant.name } : {}),
         certifierName,
         attributeName: attribute.name,
+        isIPACertifiedAttribute,
         selfcareId: t.selfcareId,
         bffUrl: config.bffUrl,
       }),

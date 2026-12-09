@@ -34,6 +34,7 @@ import {
   toBffApiRiskAnalysisForm,
 } from "../api/purposeApiConverter.js";
 import { toCompactPurposeTemplate } from "../api/purposeTemplateApiConverter.js";
+import { toBffApiParentTenants } from "../api/tenantApiConverter.js";
 import { PagoPAInteropBeClients } from "../clients/clientsProvider.js";
 import { config } from "../config/config.js";
 import {
@@ -144,6 +145,8 @@ export function purposeServiceBuilder(
           id: tenant.id,
           name: tenant.name,
           kind: tenant.kind,
+          subUnitType: tenant.subUnitType,
+          parentTenants: toBffApiParentTenants(tenant.parentTenants),
         };
       })
     );
@@ -281,6 +284,8 @@ export function purposeServiceBuilder(
         id: consumer.id,
         name: consumer.name,
         kind: consumer.kind,
+        subUnitType: consumer.subUnitType,
+        parentTenants: toBffApiParentTenants(consumer.parentTenants),
       },
       riskAnalysisForm:
         purpose.riskAnalysisForm &&
@@ -288,7 +293,12 @@ export function purposeServiceBuilder(
       eservice: {
         id: eservice.id,
         name: eservice.name,
-        producer: { id: producer.id, name: producer.name },
+        producer: {
+          id: producer.id,
+          name: producer.name,
+          subUnitType: producer.subUnitType,
+          parentTenants: toBffApiParentTenants(producer.parentTenants),
+        },
         descriptor: {
           id: currentDescriptor.id,
           state: currentDescriptor.state,

@@ -226,6 +226,42 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /internal/origin/{tOrigin}/externalId/{tExternalId}/parent:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+      - name: tOrigin
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tExternalId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags:
+        - internal
+      operationId: internalUpdateTenantParent
+      description: Updates or clears the parent and root tenant references for an AOO/UO tenant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantParentSeed"
+      responses:
+        "204":
+          description: Updated Tenant parent
+          headers:
+            X-Metadata-Version:
+              $ref: "#/components/headers/MetadataVersionHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /m2m/tenants:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -1509,6 +1545,21 @@ components:
       enum:
         - AOO
         - UO
+    ParentTenant:
+      type: object
+      additionalProperties: false
+      description: Parent tenant in the organizational hierarchy.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+      required:
+        - id
+        - name
     Tenant:
       description: Tenant model
       type: object
@@ -1551,6 +1602,19 @@ components:
           format: date-time
         subUnitType:
           $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
+        parentTenantId:
+          type: string
+          format: uuid
+        rootTenantId:
+          type: string
+          format: uuid
         remoteIds:
           type: array
           items:
@@ -1653,6 +1717,15 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         attributeId:
           type: string
           format: uuid
@@ -1929,6 +2002,21 @@ components:
         - externalId
         - certifiedAttributes
         - name
+    TenantParentSeed:
+      type: object
+      additionalProperties: false
+      properties:
+        parentTenantId:
+          type: string
+          format: uuid
+          nullable: true
+        rootTenantId:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+        - parentTenantId
+        - rootTenantId
     M2MTenantSeed:
       description: Tenant Seed model
       type: object
@@ -1970,6 +2058,8 @@ components:
           $ref: "#/components/schemas/TenantUnitType"
         selfcareInstitutionType:
           type: string
+        parentExternalId:
+          $ref: "#/components/schemas/ExternalId"
       required:
         - externalId
         - selfcareId

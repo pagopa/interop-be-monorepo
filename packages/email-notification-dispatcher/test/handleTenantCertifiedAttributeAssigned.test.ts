@@ -18,6 +18,7 @@ import {
   TenantId,
   TenantNotificationConfigId,
   unsafeBrandId,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import { attributeNotFound } from "pagopa-interop-notification-commons";
 import { match } from "ts-pattern";
@@ -253,6 +254,7 @@ describe("handleTenantCertifiedAttributeAssigned", async () => {
 
   it.each<{
     certifiedAttribute: Attribute;
+    subUnitType?: Tenant["subUnitType"];
   }>([
     {
       certifiedAttribute: certifiedAttributeANAC,
@@ -266,11 +268,40 @@ describe("handleTenantCertifiedAttributeAssigned", async () => {
     {
       certifiedAttribute: certifiedAttributeISTAT,
     },
+    {
+      certifiedAttribute: {
+        ...certifiedAttributeIPA,
+        subunitPropagationEnabled: true,
+      },
+      subUnitType: tenantUnitType.AOO,
+    },
+    {
+      certifiedAttribute: {
+        ...certifiedAttributeIPA,
+        subunitPropagationEnabled: false,
+      },
+      subUnitType: tenantUnitType.UO,
+    },
+    {
+      certifiedAttribute: {
+        ...certifiedAttributeANAC,
+        subunitPropagationEnabled: true,
+      },
+      subUnitType: tenantUnitType.AOO,
+    },
+    {
+      certifiedAttribute: {
+        ...certifiedAttributeISTAT,
+        subunitPropagationEnabled: false,
+      },
+      subUnitType: tenantUnitType.UO,
+    },
   ])(
-    "should generate a complete and correct message for certified origin $certifiedAttribute.origin",
-    async ({ certifiedAttribute }) => {
+    "should generate a complete and correct message for certified origin $certifiedAttribute.origin and tenant type $subUnitType",
+    async ({ certifiedAttribute, subUnitType }) => {
+      await addOneAttribute(certifiedAttribute);
       const messages = await handleTenantCertifiedAttributeAssigned({
-        tenant: targetTenant,
+        tenant: { ...targetTenant, subUnitType },
         attributeId: certifiedAttribute.id,
         logger,
         templateService,
@@ -294,7 +325,39 @@ describe("handleTenantCertifiedAttributeAssigned", async () => {
           })
           .exhaustive();
         expect(message.email.body).toContain(certifiedAttribute.name);
+        expect(message.email.body.replace(/\s+/g, " ")).toContain(
+          certifiedAttribute.origin === "IPA"
+            ? `Al tuo ente è stato conferito l'attributo certificato "${certifiedAttribute.name}". Puoi ora utilizzarlo nelle richieste di fruizione.`
+            : `L'ente certificatore ${certifiedAttribute.origin} ha conferito al tuo ente l'attributo certificato "${certifiedAttribute.name}". Puoi ora utilizzarlo nelle richieste di fruizione.`
+        );
       });
     }
   );
+
+  it("should include the certifier hierarchy in the email body", async () => {
+    const rootTenant: Tenant = { ...getMockTenant(), name: "Comune di Roma" };
+    const updatedCertifierTenant: Tenant = {
+      ...certifierTenant,
+      name: "AOO Protocollo",
+      subUnitType: tenantUnitType.AOO,
+      parentTenantId: rootTenant.id,
+      rootTenantId: rootTenant.id,
+    };
+    await addOneTenant(rootTenant);
+    await addOneTenant(updatedCertifierTenant);
+
+    const messages = await handleTenantCertifiedAttributeAssigned({
+      tenant: targetTenant,
+      attributeId,
+      logger,
+      templateService,
+      readModelService,
+      correlationId: generateId<CorrelationId>(),
+    });
+
+    expect(messages).toHaveLength(users.length);
+    for (const message of messages) {
+      expect(message.email.body).toContain("AOO Protocollo - Comune di Roma");
+    }
+  });
 });
