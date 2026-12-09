@@ -521,6 +521,13 @@ export function agreementServiceBuilder(
           limit,
           eServiceName,
           producersIds: [authData.organizationId],
+          agreementStates: [
+            agreementApi.AgreementState.Values.ACTIVE,
+            agreementApi.AgreementState.Values.ARCHIVED,
+            agreementApi.AgreementState.Values.PENDING,
+            agreementApi.AgreementState.Values.SUSPENDED,
+            agreementApi.AgreementState.Values.REJECTED,
+          ],
         },
         headers,
       });
