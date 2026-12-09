@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import type { OpenDataConfig } from "../config/openDataConfig.js";
 
-type Classification = "Agency" | "AOO" | "UO";
+export type Classification = "Agency" | "AOO" | "UO";
 
 type InstitutionKind = "Agency" | "AOO" | "UO";
 
@@ -21,6 +21,17 @@ export type Institution = {
   kind: string;
   classification: Classification;
   istatCode?: string;
+  rootOriginId?: string | undefined;
+  aooOriginId?: string | undefined;
+  parentOriginId?: string | undefined;
+  subUnit?: SubUnit;
+};
+
+export type SubUnit = {
+  name: string;
+  entityName: string;
+  entityIpaCode: string;
+  aooCode?: string;
 };
 
 export type Category = {
@@ -227,6 +238,41 @@ export async function getAllInstitutions(
 
     const istatCode = extractor("Codice_comune_ISTAT", z.string());
 
+    const nonEmpty = (value: string | undefined): string | undefined =>
+      value?.trim() || undefined;
+
+    const rootOriginId =
+      institutionKind === "Agency"
+        ? undefined
+        : nonEmpty(extractor("Codice_IPA", z.string()));
+    const aooOriginId =
+      institutionKind === "UO"
+        ? nonEmpty(extractor("Codice_uni_aoo", z.string()))
+        : undefined;
+    const parentOriginId =
+      institutionKind === "Agency" ? undefined : aooOriginId || rootOriginId;
+
+    const subUnit = match(institutionKind)
+      .with("Agency", () => undefined)
+      .with("AOO", (): SubUnit | undefined => {
+        const name = extractor("Denominazione_aoo", z.string());
+        const entityName = extractor("Denominazione_ente", z.string());
+        const entityIpaCode = extractor("Codice_IPA", z.string());
+        return name && entityName && entityIpaCode
+          ? { name, entityName, entityIpaCode }
+          : undefined;
+      })
+      .with("UO", (): SubUnit | undefined => {
+        const name = extractor("Descrizione_uo", z.string());
+        const entityName = extractor("Denominazione_ente", z.string());
+        const entityIpaCode = extractor("Codice_IPA", z.string());
+        const aooCode = extractor("Codice_uni_aoo", z.string())?.trim();
+        return name && entityName && entityIpaCode
+          ? { name, entityName, entityIpaCode, aooCode: aooCode || undefined }
+          : undefined;
+      })
+      .exhaustive();
+
     // eslint-disable-next-line functional/immutable-data
     accumulator.push({
       id: taxCode,
@@ -236,6 +282,10 @@ export async function getAllInstitutions(
       origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       kind,
       istatCode,
+      rootOriginId,
+      aooOriginId,
+      parentOriginId,
+      ...(subUnit ? { subUnit } : {}),
       classification: match<InstitutionKind, Classification>(institutionKind)
         .with("Agency", () => "Agency")
         .with("AOO", () => "AOO")
