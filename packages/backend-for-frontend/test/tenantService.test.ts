@@ -119,6 +119,9 @@ describe("tenantServiceBuilder.getTenant", () => {
 
     const tenantProcessClient = {
       tenant: {
+        getTenantContact: vi
+          .fn()
+          .mockRejectedValue({ isAxiosError: true, response: { status: 404 } }),
         getTenant: vi.fn().mockResolvedValue(tenant),
       },
     };
@@ -238,6 +241,9 @@ describe("tenantServiceBuilder.getTenant", () => {
 
     const tenantProcessClient = {
       tenant: {
+        getTenantContact: vi
+          .fn()
+          .mockRejectedValue({ isAxiosError: true, response: { status: 404 } }),
         getTenant: vi.fn().mockResolvedValue(tenant),
       },
     };
@@ -318,6 +324,9 @@ describe("tenantServiceBuilder.getTenant", () => {
 
     const tenantProcessClient = {
       tenant: {
+        getTenantContact: vi
+          .fn()
+          .mockRejectedValue({ isAxiosError: true, response: { status: 404 } }),
         getTenant: vi.fn().mockResolvedValue(tenant),
       },
     };
@@ -441,6 +450,10 @@ describe("tenantServiceBuilder.getCertifiedAttributes", () => {
     const service = tenantServiceBuilder(
       {
         tenant: {
+          getTenantContact: vi.fn().mockRejectedValue({
+            isAxiosError: true,
+            response: { status: 404 },
+          }),
           getTenant: vi.fn().mockResolvedValue(tenant),
         },
       } as never,

@@ -1,5 +1,13 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { initDB, initFileManager, startServer } from "pagopa-interop-commons";
+import { piiValidatorApi } from "pagopa-interop-api-clients";
+import {
+  initDB,
+  initFileManager,
+  startServer,
+  RefreshableInteropToken,
+  InteropTokenGenerator,
+  createPersonalDataPrevention,
+} from "pagopa-interop-commons";
 import {
   makeDrizzleConnection,
   catalogReadModelServiceBuilder,
@@ -51,7 +59,15 @@ const catalogService = catalogServiceBuilder(
     useSSL: config.eventStoreDbUseSSL,
   }),
   readModelServiceSQL,
-  initFileManager(config)
+  initFileManager(config),
+  createPersonalDataPrevention({
+    interopToken: new RefreshableInteropToken(
+      new InteropTokenGenerator(config)
+    ),
+    transport: piiValidatorApi.createPiiValidatorTransport({
+      baseUrl: config.piiValidatorUrl,
+    }),
+  })
 );
 
 startServer(await createApp(catalogService), config);

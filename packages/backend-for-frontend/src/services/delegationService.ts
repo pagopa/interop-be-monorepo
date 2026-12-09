@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { isAxiosError } from "axios";
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import {
   bffApi,
   catalogApi,
@@ -29,9 +29,9 @@ import {
   delegationContractNotFound,
   delegationNotFound,
 } from "../model/errors.js";
-import { getLatestTenantContactEmail } from "../model/modelMappingUtils.js";
 import { BffAppContext, Headers } from "../utilities/context.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
+import { getOptionalTenantContact } from "../utilities/tenantContact.js";
 
 // eslint-disable-next-line max-params
 async function enhanceDelegation<
@@ -552,6 +552,11 @@ export function delegationServiceBuilder(
               headers,
             });
 
+            const producerContactMail = await getOptionalTenantContact(
+              tenantClient,
+              producer.id,
+              { headers, logger }
+            );
             return {
               id: eservice.id,
               name: eservice.name,
@@ -559,7 +564,7 @@ export function delegationServiceBuilder(
                 id: eservice.producerId,
                 name: producer.name,
                 kind: producer.kind,
-                contactMail: getLatestTenantContactEmail(producer),
+                contactMail: producerContactMail,
               },
             };
           })

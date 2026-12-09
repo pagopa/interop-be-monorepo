@@ -8,6 +8,7 @@ import {
 } from "pagopa-interop-application-audit";
 import {
   authenticationMiddleware,
+  tenantErrorsToApiProblemsMiddleware,
   contextMiddleware,
   loggerMiddleware,
   zodiosCtx,
@@ -17,7 +18,6 @@ import {
   FileManager,
   fromFilesToBodyMiddleware,
   multerMiddleware,
-  errorsToApiProblemsMiddleware,
   healthRouter,
 } from "pagopa-interop-commons";
 import { serviceName as modelsServiceName } from "pagopa-interop-models";
@@ -299,7 +299,7 @@ export async function createApp(
     toolRouter(zodiosCtx, services.toolsService)
   );
 
-  app.use(errorsToApiProblemsMiddleware);
+  app.use(tenantErrorsToApiProblemsMiddleware);
 
   return app;
 }
