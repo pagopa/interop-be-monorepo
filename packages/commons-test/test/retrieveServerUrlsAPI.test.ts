@@ -527,4 +527,28 @@ describe("retrieveServerUrlsAPI", () => {
       retrieveServerUrlsAPI(invalidDoc, "INTERFACE", "Rest", resource)
     ).rejects.toThrow(invalidServerUrl(resource));
   });
+
+  it.each([
+    "https://host.com/TestWS/v1&lt;elemento/&gt;",
+    "https://host.com/TestWS/v1&quot;",
+    "https://host.com/TestWS/v1&apos;",
+  ])(
+    "should throw invalidServerUrl for WSDL address with markup or quotes: %s",
+    async (address) => {
+      const resource = { id: generateId(), isEserviceTemplate: true };
+      const soapfileContent = await readFileContent("interface-test.wsdl");
+      const soapDoc = {
+        name: "test.wsdl",
+        text: vi
+          .fn()
+          .mockResolvedValue(
+            soapfileContent.replace("https://host.com/TestWS/v1", address)
+          ),
+      } as unknown as File;
+
+      await expect(
+        retrieveServerUrlsAPI(soapDoc, "INTERFACE", technology.soap, resource)
+      ).rejects.toThrow(invalidServerUrl(resource));
+    }
+  );
 });
