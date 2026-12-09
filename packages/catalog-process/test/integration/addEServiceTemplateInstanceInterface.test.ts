@@ -30,6 +30,7 @@ import {
   eserviceTemplateVersionState,
   generateId,
   invalidInterfaceData,
+  invalidServerUrl,
   operationForbidden,
   Technology,
   TenantId,
@@ -915,6 +916,47 @@ describe("addEServiceTemplateInstanceInterface", () => {
           ?.interfaceMetadata
       ).toBeUndefined();
     });
+
+    it.each([
+      "https://erogatore.example/soap<elemento/>",
+      'https://erogatore.example/soap"',
+      "https://erogatore.example/soap'",
+    ])(
+      "should throw invalidServerUrl if the server URL contains markup or quotes: %s",
+      async (url) => {
+        const interfaceDocumentFile = {
+          ...getMockDocument(),
+          name: "interface-test.wsdl",
+          contentType: "wsdl",
+          path: `${config.eserviceDocumentsPath}`,
+        };
+
+        const { eservice, descriptor } = await initEserviceTemplateInstance(
+          descriptorState.draft,
+          "Soap",
+          {
+            doc: interfaceDocumentFile,
+            content: await readFileContent("interface-test.wsdl"),
+          }
+        );
+
+        const requestPayload: catalogApi.TemplateInstanceInterfaceSOAPSeed = {
+          serverUrls: [{ url }],
+        };
+
+        await expect(
+          catalogService.addEServiceTemplateInstanceInterface(
+            eservice.id,
+            descriptor.id,
+            "Soap",
+            requestPayload,
+            getMockContext({ authData: getMockAuthData(eservice.producerId) })
+          )
+        ).rejects.toThrowError(
+          invalidServerUrl({ id: eservice.id, isEserviceTemplate: true })
+        );
+      }
+    );
 
     it("should add SOAP interface to eservice template instance persisting server descriptions", async () => {
       const interfaceDocumentFile = {
