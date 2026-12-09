@@ -1114,6 +1114,11 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
       type: "MaintenanceTenantRemoteIdDeleted",
       data: { tenant: upsertTenantV3 },
     },
+    {
+      ...base,
+      type: "TenantParentUpdated",
+      data: { tenant: upsertTenantV3 },
+    },
   ];
 
   it("covers every V3 tenant event type", () => {

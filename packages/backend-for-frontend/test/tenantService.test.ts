@@ -556,7 +556,15 @@ describe("tenant certified attribute subunit propagation", () => {
         },
       ];
       const service = tenantServiceBuilder(
-        { tenant: { getTenant: vi.fn().mockResolvedValue(tenant) } } as never,
+        {
+          tenant: {
+            getTenant: vi.fn().mockResolvedValue(tenant),
+            getTenantContact: vi.fn().mockRejectedValue({
+              isAxiosError: true,
+              response: { status: 404 },
+            }),
+          },
+        } as never,
         {
           getBulkedAttributes: vi.fn().mockResolvedValue({
             results: registryAttributes,

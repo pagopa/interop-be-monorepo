@@ -199,12 +199,14 @@ export const fromTenantV3 = (input: TenantV3): Tenant => {
     // contact through `contactId` instead.
     mails: [],
     contactId: input.contactId,
-    parentTenantId: input.parentTenantId != null
-      ? unsafeBrandId<TenantId>(input.parentTenantId)
-      : undefined,
-    rootTenantId: input.rootTenantId != null
-      ? unsafeBrandId<TenantId>(input.rootTenantId)
-      : undefined,
+    parentTenantId:
+      input.parentTenantId != null
+        ? unsafeBrandId<TenantId>(input.parentTenantId)
+        : undefined,
+    rootTenantId:
+      input.rootTenantId != null
+        ? unsafeBrandId<TenantId>(input.rootTenantId)
+        : undefined,
     kind: input.kind != null ? fromTenantKindV3(input.kind) : undefined,
     updatedAt: bigIntToDate(input.updatedAt),
     onboardedAt: bigIntToDate(input.onboardedAt),

@@ -347,7 +347,7 @@ describe("handleTenantCertifiedAttributeAssigned", async () => {
     await addOneTenant(updatedCertifierTenant);
 
     const messages = await handleTenantCertifiedAttributeAssigned({
-      tenantV2Msg: toTenantV2(targetTenant),
+      tenant: targetTenant,
       attributeId,
       logger,
       templateService,

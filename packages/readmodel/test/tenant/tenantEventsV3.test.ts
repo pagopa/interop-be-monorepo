@@ -97,6 +97,8 @@ const tenant: Tenant = {
   ],
   remoteIds: [getMockTenantRemoteId()],
   contactId,
+  parentTenantId: generateId<TenantId>(),
+  rootTenantId: generateId<TenantId>(),
 };
 
 const tenantV3 = toTenantV3(tenant);
@@ -228,6 +230,11 @@ const tenantEventsV3: TenantEventV3[] = [
   {
     event_version: 3,
     type: "MaintenanceTenantRemoteIdDeleted",
+    data: { tenant: tenantV3 },
+  },
+  {
+    event_version: 3,
+    type: "TenantParentUpdated",
     data: { tenant: tenantV3 },
   },
 ];

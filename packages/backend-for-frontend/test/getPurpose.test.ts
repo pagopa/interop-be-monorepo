@@ -207,11 +207,15 @@ describe("getPurpose — reviewer enrichment", () => {
         id: producerId,
         name: producer.name,
         kind: producer.kind,
+        subUnitType: producer.subUnitType,
+        parentTenants,
       },
       delegator: {
         id: consumerId,
         name: consumer.name,
         kind: consumer.kind,
+        subUnitType: consumer.subUnitType,
+        parentTenants,
       },
     });
     expect(mockGetTenantContact).not.toHaveBeenCalled();
