@@ -1,6 +1,7 @@
 import { generateMock } from "@anatine/zod-mock";
 import {
   attributeRegistryApi,
+  bffApi,
   catalogApi,
   delegationApi,
   agreementApi,
@@ -16,6 +17,7 @@ import {
   RiskAnalysisTemplateAnswerAnnotationDocumentId,
   algorithm,
   generateId,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import { match } from "ts-pattern";
 import { z } from "zod";
@@ -217,9 +219,14 @@ export function getMockedApiAgreement({
 
 export function getMockedApiTenant({
   attributes,
+  populateHierarchy,
 }: {
   attributes?: tenantApi.TenantAttribute[];
+  populateHierarchy?: boolean;
 } = {}): tenantApi.Tenant {
+  const { subUnitType, parentTenants } = getMockTenantHierarchy({
+    populateHierarchy,
+  });
   return {
     id: generateId(),
     attributes: attributes ?? generateMock(z.array(tenantApi.TenantAttribute)),
@@ -229,6 +236,8 @@ export function getMockedApiTenant({
     kind: tenantApi.TenantKind.Values.GSP,
     mails: generateMock(z.array(tenantApi.Mail)),
     features: generateMock(z.array(tenantApi.TenantFeature)),
+    ...(subUnitType !== undefined ? { subUnitType } : {}),
+    ...(parentTenants !== undefined ? { parentTenants } : {}),
   };
 }
 
@@ -654,5 +663,30 @@ export function getMockedApiKey({
     userId: generateId(),
     encodedPem: generateMock(z.string().length(50)),
     algorithm: algorithm.RS256,
+  };
+}
+
+export type GetMockTenantHierarchyParams = {
+  populateHierarchy?: boolean;
+};
+
+export function getMockTenantHierarchy({
+  populateHierarchy = false,
+}: GetMockTenantHierarchyParams = {}): Pick<
+  bffApi.CompactTenant,
+  "subUnitType" | "parentTenants"
+> {
+  if (!populateHierarchy) {
+    return {};
+  }
+  const rootTenant = { id: generateId(), name: "Tenant root" };
+  const parentTenant = {
+    id: generateId(),
+    name: "Tenant AOO",
+    subUnitType: tenantUnitType.AOO,
+  };
+  return {
+    subUnitType: tenantUnitType.UO,
+    parentTenants: [parentTenant, rootTenant],
   };
 }
