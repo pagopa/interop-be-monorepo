@@ -2,6 +2,7 @@ import {
   AttributeId,
   CertifiedDiscreteTenantAttribute,
   CertifiedTenantAttribute,
+  ContactId,
   DeclaredTenantAttribute,
   DelegationId,
   genericInternalError,
@@ -123,6 +124,12 @@ export const aggregateTenant = ({
     ...(tenantSQL.selfcareInstitutionType
       ? { selfcareInstitutionType: tenantSQL.selfcareInstitutionType }
       : {}),
+    ...(tenantSQL.parentTenantId
+      ? { parentTenantId: unsafeBrandId<TenantId>(tenantSQL.parentTenantId) }
+      : {}),
+    ...(tenantSQL.rootTenantId
+      ? { rootTenantId: unsafeBrandId<TenantId>(tenantSQL.rootTenantId) }
+      : {}),
 
     attributes,
     externalId: {
@@ -131,6 +138,9 @@ export const aggregateTenant = ({
     },
     features,
     mails,
+    ...(tenantSQL.contactId
+      ? { contactId: unsafeBrandId<ContactId>(tenantSQL.contactId) }
+      : {}),
     ...(remoteIdsSQL.length > 0
       ? {
           remoteIds: remoteIdsSQL.map(

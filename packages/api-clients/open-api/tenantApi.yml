@@ -127,6 +127,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /internal/origin/{tOrigin}/remoteId/{tRemoteId}/certifiedDiscreteAttributes/origin/{aOrigin}/externalId/{aExternalId}:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -208,6 +210,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
     delete:
       tags:
         - internal
@@ -220,6 +224,44 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /internal/origin/{tOrigin}/externalId/{tExternalId}/parent:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+      - name: tOrigin
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tExternalId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags:
+        - internal
+      operationId: internalUpdateTenantParent
+      description: Updates or clears the parent and root tenant references for an AOO/UO tenant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantParentSeed"
+      responses:
+        "204":
+          description: Updated Tenant parent
+          headers:
+            X-Metadata-Version:
+              $ref: "#/components/headers/MetadataVersionHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /m2m/tenants:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -241,6 +283,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
       requestBody:
         content:
           application/json:
@@ -282,6 +326,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /selfcare/tenants:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -576,6 +622,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /tenants/attributes/declared/{attributeId}:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -605,6 +653,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /tenants/{tenantId}/attributes/verified:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -719,6 +769,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /tenants/{tenantId}/attributes/verified/{attributeId}/verifier/{verifierId}:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -761,6 +813,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /tenants/{tenantId}/attributes/verified/{attributeId}/verifiers:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -898,6 +952,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /tenants/{tenantId}/attributes/certified/{attributeId}:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -934,6 +990,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /tenants/{tenantId}/attributes/certifiedDiscrete:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -1075,6 +1133,8 @@ paths:
           description: Tenant Deleted
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
       requestBody:
         content:
           application/json:
@@ -1098,8 +1158,14 @@ paths:
       responses:
         "204":
           description: Tenant Updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
       requestBody:
         content:
           application/json:
@@ -1136,6 +1202,8 @@ paths:
                 $ref: "#/components/schemas/Tenant"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /maintenance/tenants/{tenantId}/remoteIds/{origin}:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -1167,6 +1235,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /tenants/{tenantId}/mails/{mailId}:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -1196,6 +1266,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /tenants/{tenantId}/mails:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -1227,6 +1299,93 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /tenants/{tenantId}/contact:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+      - name: tenantId
+        in: path
+        description: the tenant id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - tenant
+      summary: Read a tenant's contact email
+      description: Any authenticated UI user can read the specified tenant's contact email, including the latest legacy contact before migration.
+      operationId: getTenantContact
+      responses:
+        "200":
+          description: The contact email of the requested tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantContactMail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - tenant
+      summary: Add or replace the tenant contact
+      description: Sets the contact of the specified tenant, replacing the current one if present
+      operationId: addTenantContact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantContactSeed"
+      responses:
+        "200":
+          description: Updated Tenant
+          headers:
+            X-Metadata-Version:
+              $ref: "#/components/headers/MetadataVersionHeader"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+    delete:
+      tags:
+        - tenant
+      summary: Delete the tenant contact
+      description: Removes the current contact if present
+      operationId: deleteTenantContact
+      responses:
+        "200":
+          description: Updated Tenant
+          headers:
+            X-Metadata-Version:
+              $ref: "#/components/headers/MetadataVersionHeader"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /tenants/delegatedFeatures/update:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -1247,6 +1406,8 @@ paths:
           description: Delegated features updated
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /status:
     get:
       security: []
@@ -1284,6 +1445,12 @@ components:
             $ref: "#/components/schemas/Problem"
     Conflict:
       description: Conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotImplemented:
+      description: Not Implemented
       content:
         application/problem+json:
           schema:
@@ -1378,6 +1545,21 @@ components:
       enum:
         - AOO
         - UO
+    ParentTenant:
+      type: object
+      additionalProperties: false
+      description: Parent tenant in the organizational hierarchy.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+      required:
+        - id
+        - name
     Tenant:
       description: Tenant model
       type: object
@@ -1408,6 +1590,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Mail"
+        contactId:
+          type: string
+          format: uuid
         name:
           type: string
         kind:
@@ -1417,6 +1602,19 @@ components:
           format: date-time
         subUnitType:
           $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
+        parentTenantId:
+          type: string
+          format: uuid
+        rootTenantId:
+          type: string
+          format: uuid
         remoteIds:
           type: array
           items:
@@ -1519,6 +1717,15 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         attributeId:
           type: string
           format: uuid
@@ -1795,6 +2002,21 @@ components:
         - externalId
         - certifiedAttributes
         - name
+    TenantParentSeed:
+      type: object
+      additionalProperties: false
+      properties:
+        parentTenantId:
+          type: string
+          format: uuid
+          nullable: true
+        rootTenantId:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+        - parentTenantId
+        - rootTenantId
     M2MTenantSeed:
       description: Tenant Seed model
       type: object
@@ -1827,7 +2049,7 @@ components:
           type: string
           minLength: 1
           maxLength: 1000
-        digitalAddress:
+        digitalAddress: # Deprecated and ignored, to be removed in the next release
           $ref: "#/components/schemas/MailSeed"
         onboardedAt:
           type: string
@@ -1836,6 +2058,8 @@ components:
           $ref: "#/components/schemas/TenantUnitType"
         selfcareInstitutionType:
           type: string
+        parentExternalId:
+          $ref: "#/components/schemas/ExternalId"
       required:
         - externalId
         - selfcareId
@@ -1907,6 +2131,25 @@ components:
       required:
         - kind
         - address
+    TenantContactSeed:
+      type: object
+      additionalProperties: false
+      properties:
+        address:
+          type: string
+          format: email
+      required:
+        - address
+    TenantContactMail:
+      type: object
+      additionalProperties: false
+      properties:
+        address:
+          type: string
+        description:
+          type: string
+      required:
+        - address
     CertifierPromotionPayload:
       description: Certifier promotion payload
       type: object
@@ -1942,6 +2185,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Mail"
+        contactId:
+          type: string
+          format: uuid
         name:
           type: string
         kind:

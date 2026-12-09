@@ -2,6 +2,7 @@ import {
   InteropTokenGenerator,
   RefreshableInteropToken,
   getInteropHeaders,
+  isFeatureFlagEnabled,
   logger,
 } from "pagopa-interop-commons";
 import { CorrelationId, generateId } from "pagopa-interop-models";
@@ -11,21 +12,23 @@ import {
   tenantReadModelServiceBuilder,
 } from "pagopa-interop-readmodel";
 
-import { parseIPACertifiedAttributesImporterConfig } from "./config/config.js";
+import { config } from "./config/config.js";
 import {
   assignNewAttributes,
+  buildTenantsIndex,
   createTenantProcessClient,
   createNewAttributes,
+  enableSubunitPropagationOnMainEntityAttributes,
   getAttributesToAssign,
   getAttributesToRevoke,
   getNewAttributes,
+  getTenantParentUpdates,
+  updateTenantsParent,
   getTenantUpsertData,
   revokeAttributes,
 } from "./services/ipaCertifiedAttributesImporterService.js";
 import { getRegistryData } from "./services/openDataService.js";
 import { readModelServiceBuilderSQL } from "./services/readModelServiceSQL.js";
-
-const config = parseIPACertifiedAttributesImporterConfig(process.env);
 
 const correlationId = generateId<CorrelationId>();
 const loggerInstance = logger({
@@ -62,13 +65,43 @@ try {
 
   loggerInstance.info("Getting Platform data");
 
-  const attributes = await readModelServiceSQL.getAttributes();
+  const initialAttributes = await readModelServiceSQL.getAttributes();
   const tenants = await readModelServiceSQL.getIPATenants();
+
+  const token = (await refreshableToken.get()).serialized;
+  const headers = getInteropHeaders({ token, correlationId });
+
+  let attributes = initialAttributes;
+  let attributeIdsExcludedFromAssignmentAndRevocation = new Set<string>();
+  let failedPropagationUpdates = 0;
+
+  if (isFeatureFlagEnabled(config, "featureFlagAooUoAttributes")) {
+    const propagationResult =
+      await enableSubunitPropagationOnMainEntityAttributes(
+        registryData,
+        tenants,
+        initialAttributes,
+        readModelServiceSQL,
+        headers,
+        loggerInstance,
+        config.attributeRegistryUrl,
+        {
+          defaultPollingMaxRetries: config.defaultPollingMaxRetries,
+          defaultPollingRetryDelay: config.defaultPollingRetryDelay,
+        }
+      );
+    attributes = propagationResult.attributes;
+    attributeIdsExcludedFromAssignmentAndRevocation =
+      propagationResult.attributeIdsExcludedFromAssignmentAndRevocation;
+    failedPropagationUpdates = propagationResult.failures;
+  }
 
   const tenantUpsertData = getTenantUpsertData(
     registryData,
     tenants,
-    config.economicAccountCompaniesAllowlist
+    config.economicAccountCompaniesAllowlist,
+    attributes,
+    attributeIdsExcludedFromAssignmentAndRevocation
   );
 
   loggerInstance.info("Creating new attributes");
@@ -79,8 +112,6 @@ try {
     attributes
   );
 
-  const token = (await refreshableToken.get()).serialized;
-  const headers = getInteropHeaders({ token, correlationId });
   const tenantProcessClient = createTenantProcessClient(
     config.tenantProcessUrl
   );
@@ -95,10 +126,12 @@ try {
     config.defaultPollingMaxRetries
   );
 
+  const tenantsIndex = buildTenantsIndex(tenants);
+
   loggerInstance.info("Assigning new attributes");
 
   const attributesToAssign = await getAttributesToAssign(
-    tenants,
+    tenantsIndex,
     attributes,
     tenantUpsertData,
     config,
@@ -122,7 +155,8 @@ try {
   const attributesToRevoke = await getAttributesToRevoke(
     tenantUpsertData,
     tenants,
-    attributes
+    attributes,
+    attributeIdsExcludedFromAssignmentAndRevocation
   );
 
   const failedRevocations = await revokeAttributes(
@@ -137,11 +171,31 @@ try {
     }
   );
 
-  loggerInstance.info(
-    `IPA certified attributes import completed. Failed creations: ${failedCreations}, failed upserts: ${failedUpserts}, failed revocations: ${failedRevocations}`
+  loggerInstance.info("Updating tenants parent");
+
+  const failedParentUpdates = await updateTenantsParent(
+    getTenantParentUpdates(registryData, tenantsIndex),
+    tenantProcessClient,
+    readModelServiceSQL,
+    headers,
+    loggerInstance,
+    {
+      defaultPollingMaxRetries: config.defaultPollingMaxRetries,
+      defaultPollingRetryDelay: config.defaultPollingRetryDelay,
+    }
   );
 
-  if (failedCreations > 0 || failedUpserts > 0 || failedRevocations > 0) {
+  loggerInstance.info(
+    `IPA certified attributes import completed. Failed propagation updates: ${failedPropagationUpdates}, failed creations: ${failedCreations}, failed upserts: ${failedUpserts}, failed revocations: ${failedRevocations}, failed parent updates: ${failedParentUpdates}`
+  );
+
+  if (
+    failedCreations > 0 ||
+    failedUpserts > 0 ||
+    failedRevocations > 0 ||
+    failedParentUpdates > 0 ||
+    failedPropagationUpdates > 0
+  ) {
     process.exitCode = 1;
   }
 } catch (error) {
