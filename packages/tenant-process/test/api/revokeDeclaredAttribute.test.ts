@@ -20,6 +20,8 @@ import { toApiTenant } from "../../src/model/domain/apiConverter.js";
 import {
   attributeNotFound,
   tenantNotFound,
+  tenantContactRequiresEventsV3,
+  tenantLegacyMailsNotMigrated,
 } from "../../src/model/domain/errors.js";
 import { api, tenantService } from "../vitest.api.setup.js";
 
@@ -72,6 +74,8 @@ describe("API DELETE /tenants/{tenantId}/attributes/declared/{attributeId} test"
     { error: tenantNotFound(tenant.id), expectedStatus: 404 },
     { error: attributeNotFound(generateId()), expectedStatus: 400 },
     { error: operationForbidden, expectedStatus: 403 },
+    { error: tenantContactRequiresEventsV3(generateId()), expectedStatus: 409 },
+    { error: tenantLegacyMailsNotMigrated(generateId()), expectedStatus: 409 },
   ])(
     "Should return $expectedStatus for $error.code",
     async ({ error, expectedStatus }) => {
