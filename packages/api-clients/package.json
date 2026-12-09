@@ -17,7 +17,8 @@
     "start": "tsx -r 'dotenv-flow/config' --watch ./src/index.ts",
     "build": "tsc",
     "generate-model": "tsx ./generate.ts",
-    "clean-generated": "pnpm exec rm ./src/generated/*.ts"
+    "clean-generated": "pnpm exec rm ./src/generated/*.ts",
+    "test": "vitest run --config vitest.config.ts"
   },
   "keywords": [],
   "devDependencies": {

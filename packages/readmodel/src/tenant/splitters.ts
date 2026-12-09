@@ -40,6 +40,7 @@ export const splitTenantIntoObjectsSQL = (
     createdAt,
     updatedAt,
     mails,
+    contactId,
     name,
     onboardedAt,
     subUnitType,
@@ -68,6 +69,7 @@ export const splitTenantIntoObjectsSQL = (
     subUnitType: subUnitType || null,
     parentTenantId: parentTenantId || null,
     rootTenantId: rootTenantId || null,
+    contactId: contactId || null,
   };
 
   const mailsSQL: TenantMailSQL[] = mails.map((mail) =>

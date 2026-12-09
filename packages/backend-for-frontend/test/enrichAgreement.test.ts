@@ -13,6 +13,7 @@ import {
 } from "pagopa-interop-commons-test";
 import {
   AttributeId,
+  CorrelationId,
   generateId,
   TenantId,
   tenantUnitType,
@@ -128,6 +129,7 @@ describe("enrichAgreement", () => {
       }),
       id: consumerId,
       externalId: { origin: "IPA", value: "ipa-code" },
+      contactId: generateId(),
       mails: [],
       features: [],
       subUnitType: tenantUnitType.UO,
@@ -136,6 +138,7 @@ describe("enrichAgreement", () => {
     const producer: tenantApi.Tenant = {
       ...getMockedApiTenant({ attributes: [] }),
       id: producerId,
+      contactId: generateId(),
       mails: [],
       features: [],
       subUnitType: tenantUnitType.UO,
@@ -182,9 +185,20 @@ describe("enrichAgreement", () => {
       descriptors: [descriptor],
     };
 
+    const getTenantContact = vi.fn(
+      async ({ params }: { params: { tenantId: string } }) => ({
+        address:
+          params.tenantId === consumerId
+            ? "consumer@example.org"
+            : params.tenantId === delegate.id
+              ? "delegate@example.org"
+              : "producer@example.org",
+      })
+    );
     const clients = {
       tenantProcessClient: {
         tenant: {
+          getTenantContact,
           getTenant: vi.fn(({ params }: { params: { id: string } }) =>
             params.id === consumerId
               ? Promise.resolve(consumer)
@@ -213,10 +227,12 @@ describe("enrichAgreement", () => {
       },
     } as unknown as PagoPAInteropBeClients;
 
+    const correlationId = generateId<CorrelationId>();
     const ctx: WithLogger<BffAppContext> = {
+      correlationId,
       authData: { organizationId: consumerId },
       headers: {
-        "X-Correlation-Id": generateId(),
+        "X-Correlation-Id": correlationId,
         Authorization: "authorization",
         "X-Forwarded-For": "x-forwarded-for",
       },
@@ -225,6 +241,28 @@ describe("enrichAgreement", () => {
 
     const actualAgreement = await enrichAgreement(agreement, clients, ctx);
 
+    expect(getTenantContact).toHaveBeenCalledTimes(3);
+    expect(getTenantContact).toHaveBeenCalledWith({
+      params: { tenantId: producerId },
+      headers: ctx.headers,
+    });
+    expect(getTenantContact).toHaveBeenCalledWith({
+      params: { tenantId: consumerId },
+      headers: ctx.headers,
+    });
+    expect(getTenantContact).toHaveBeenCalledWith({
+      params: { tenantId: delegate.id },
+      headers: ctx.headers,
+    });
+    expect(actualAgreement.producer.contactMail).toEqual({
+      address: "producer@example.org",
+    });
+    expect(actualAgreement.consumer.contactMail).toEqual({
+      address: "consumer@example.org",
+    });
+    expect(actualAgreement.delegation?.delegate.contactMail).toEqual({
+      address: "delegate@example.org",
+    });
     expect(actualAgreement.certifiedDiscreteAttributes).toStrictEqual([
       {
         id: agreementCertifiedDiscreteAttributeId,
@@ -420,6 +458,9 @@ describe("enrichAgreement", () => {
       },
       tenantProcessClient: {
         tenant: {
+          getTenantContact: vi
+            .fn()
+            .mockResolvedValue({ address: "tenant@example.org" }),
           getTenant: vi.fn(({ params }: { params: { id: string } }) =>
             Promise.resolve(
               params.id === consumer.id
