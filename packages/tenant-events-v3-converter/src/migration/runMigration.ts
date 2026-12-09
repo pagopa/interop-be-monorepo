@@ -5,7 +5,7 @@ import pg from "pg";
 import { convertEvent } from "../converter/convertEvent.js";
 import { SourceEvent, StreamState, TargetEvent } from "../model/events.js";
 
-export type MigrationStats = {
+type MigrationStats = {
   sourceEvents: number;
   inserted: number;
   reused: number;
@@ -15,7 +15,7 @@ export type MigrationStats = {
   durationMs: number;
 };
 
-export type MigrationParams = {
+type MigrationParams = {
   pool: pg.Pool;
   sourceTable: string;
   targetTable: string;

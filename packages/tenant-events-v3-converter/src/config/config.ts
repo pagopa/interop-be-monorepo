@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const identifier = z.string().regex(/^[a-z_][a-z0-9_]*$/);
 
-export const TenantEventsV3ConverterConfig = EventStoreConfig.and(
+const TenantEventsV3ConverterConfig = EventStoreConfig.and(
   ContactDataDBConfig
 ).and(
   z
@@ -22,7 +22,7 @@ export const TenantEventsV3ConverterConfig = EventStoreConfig.and(
       migrationPageSize: c.MIGRATION_PAGE_SIZE,
     }))
 );
-export type TenantEventsV3ConverterConfig = z.infer<
+type TenantEventsV3ConverterConfig = z.infer<
   typeof TenantEventsV3ConverterConfig
 >;
 

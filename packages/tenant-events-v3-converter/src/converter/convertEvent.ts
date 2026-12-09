@@ -24,20 +24,21 @@ import {
 import { match } from "ts-pattern";
 
 import {
-  ConversionError,
   ConversionErrorCode,
+  TenantEventsV3ConverterError,
+  conversionBlocked,
   conversionErrorCode,
 } from "../model/errors.js";
 import { SourceEvent, StreamState, TargetEvent } from "../model/events.js";
 
-export type ConversionDeps = {
+type ConversionDeps = {
   /** Stores the address in the contact DB and returns the new reference. */
   createContact: (email: string) => Promise<ContactId>;
   /** The V3 already persisted for this source event, if any. */
   existing: TargetEvent | undefined;
 };
 
-export type ConversionResult = {
+type ConversionResult = {
   event: TargetEvent;
   state: StreamState;
   contactCreated: boolean;
@@ -63,8 +64,11 @@ export async function convertEvent(
   source: SourceEvent,
   deps: ConversionDeps
 ): Promise<ConversionResult> {
-  const fail = (code: ConversionErrorCode, detail: string): ConversionError =>
-    new ConversionError(code, source.sequenceNum, source.streamId, detail);
+  const fail = (
+    code: ConversionErrorCode,
+    detail: string
+  ): TenantEventsV3ConverterError =>
+    conversionBlocked(code, source.sequenceNum, source.streamId, detail);
 
   checkContinuity(prev, source, fail);
 
@@ -150,7 +154,10 @@ export async function convertEvent(
 function checkContinuity(
   prev: StreamState | undefined,
   source: SourceEvent,
-  fail: (code: ConversionErrorCode, detail: string) => ConversionError
+  fail: (
+    code: ConversionErrorCode,
+    detail: string
+  ) => TenantEventsV3ConverterError
 ): void {
   const expected = prev ? prev.lastVersion + 1 : 0;
   if (source.version !== expected) {
@@ -163,7 +170,10 @@ function checkContinuity(
 
 function decodeSource(
   source: SourceEvent,
-  fail: (code: ConversionErrorCode, detail: string) => ConversionError
+  fail: (
+    code: ConversionErrorCode,
+    detail: string
+  ) => TenantEventsV3ConverterError
 ): DecodedSource {
   const raw = {
     type: source.type,
@@ -192,7 +202,10 @@ function applySource(
   prevTenant: Tenant | undefined,
   decoded: DecodedSource,
   source: SourceEvent,
-  fail: (code: ConversionErrorCode, detail: string) => ConversionError
+  fail: (
+    code: ConversionErrorCode,
+    detail: string
+  ) => TenantEventsV3ConverterError
 ): AppliedSource {
   const requirePrev = (): Tenant => {
     if (!prevTenant) {
@@ -297,7 +310,10 @@ function applySource(
  */
 function currentContactMail(
   tenant: Tenant,
-  fail: (code: ConversionErrorCode, detail: string) => ConversionError
+  fail: (
+    code: ConversionErrorCode,
+    detail: string
+  ) => TenantEventsV3ConverterError
 ): TenantMail | undefined {
   const contacts = tenant.mails.filter(
     (mail) => mail.kind === tenantMailKind.ContactEmail
@@ -547,7 +563,10 @@ function buildTargetEvent(
 
 function targetContactId(
   existing: TargetEvent,
-  fail: (code: ConversionErrorCode, detail: string) => ConversionError
+  fail: (
+    code: ConversionErrorCode,
+    detail: string
+  ) => TenantEventsV3ConverterError
 ): ContactId | undefined {
   const raw = { type: existing.type, event_version: 3, data: existing.data };
   const legacyEvent = TenantLegacyEventV3.safeParse(raw);
@@ -567,7 +586,10 @@ function targetContactId(
 function checkSameTarget(
   existing: TargetEvent,
   converted: TargetEvent,
-  fail: (code: ConversionErrorCode, detail: string) => ConversionError
+  fail: (
+    code: ConversionErrorCode,
+    detail: string
+  ) => TenantEventsV3ConverterError
 ): void {
   const sameMetadata =
     existing.streamId === converted.streamId &&

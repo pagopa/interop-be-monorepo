@@ -1,3 +1,5 @@
+import { InternalError } from "pagopa-interop-models";
+
 export const conversionErrorCode = {
   versionGap: "versionGap",
   unsupportedEvent: "unsupportedEvent",
@@ -12,20 +14,24 @@ export const conversionErrorCode = {
 export type ConversionErrorCode =
   (typeof conversionErrorCode)[keyof typeof conversionErrorCode];
 
+export class TenantEventsV3ConverterError extends InternalError<ConversionErrorCode> {
+  constructor({ code, detail }: { code: ConversionErrorCode; detail: string }) {
+    super({ code, detail });
+  }
+}
+
 /**
- * An anomaly that blocks the conversion of the stream. The message carries
+ * An anomaly that blocks the conversion of the stream. The detail carries
  * only identifiers and categories: never addresses or payloads.
  */
-export class ConversionError extends Error {
-  constructor(
-    public readonly code: ConversionErrorCode,
-    public readonly sequenceNum: string,
-    public readonly streamId: string,
-    detail: string
-  ) {
-    super(
-      `Conversion blocked at sequence_num ${sequenceNum} (stream ${streamId}): ${code} - ${detail}`
-    );
-    this.name = "ConversionError";
-  }
+export function conversionBlocked(
+  code: ConversionErrorCode,
+  sequenceNum: string,
+  streamId: string,
+  detail: string
+): TenantEventsV3ConverterError {
+  return new TenantEventsV3ConverterError({
+    code,
+    detail: `Conversion blocked at sequence_num ${sequenceNum} (stream ${streamId}): ${code} - ${detail}`,
+  });
 }
