@@ -163,7 +163,8 @@ export async function handleMessageV3(
           "TenantCertifiedDiscreteAttributeRevoked",
           "TenantCertifiedDiscreteAttributeUpdated",
           "TenantRemoteIdAssigned",
-          "MaintenanceTenantRemoteIdDeleted"
+          "MaintenanceTenantRemoteIdDeleted",
+          "TenantParentUpdated"
         ),
       },
       async (message) => {

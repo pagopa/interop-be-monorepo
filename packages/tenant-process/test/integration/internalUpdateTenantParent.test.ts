@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
 import {
+  getMockAuthData,
+  getMockContext,
   getMockTenant,
   getMockContextInternal,
 } from "pagopa-interop-commons-test";
@@ -11,9 +13,12 @@ import {
   toTenantV2,
   protobufDecoder,
   TenantParentUpdatedV2,
+  TenantParentUpdatedV3,
 } from "pagopa-interop-models";
+import { upsertTenant } from "pagopa-interop-readmodel/testUtils";
 import { describe, it, expect } from "vitest";
 
+import { config } from "../../src/config/config.js";
 import { tenantNotFound } from "../../src/model/domain/errors.js";
 import {
   aooTenantParentMustBeRootTenant,
@@ -26,6 +31,7 @@ import {
 import {
   addOneTenant,
   readLastTenantEvent,
+  readModelDB,
   tenantService,
 } from "../integrationUtils.js";
 
@@ -45,6 +51,44 @@ const callUpdate = (
   );
 
 describe("internalUpdateTenantParent", () => {
+  it("preserves the contact in the V3 parent update event", async () => {
+    const root = getMockTenant();
+    const aoo: Tenant = {
+      ...getMockTenant(),
+      subUnitType: tenantUnitType.AOO,
+    };
+    await addOneTenant(root);
+    await addOneTenant(aoo);
+    (config as Record<string, unknown>).featureFlagTenantEventsV3 = true;
+
+    try {
+      const { data: withContact, metadata } =
+        await tenantService.addTenantContact(
+          { tenantId: aoo.id, address: "tenant@example.org" },
+          getMockContext({ authData: getMockAuthData(aoo.id) })
+        );
+      await upsertTenant(readModelDB, withContact, metadata.version);
+
+      await callUpdate(aoo, root.id, root.id);
+
+      const event = await readLastTenantEvent(aoo.id);
+      expect(event).toMatchObject({
+        type: "TenantParentUpdated",
+        event_version: 3,
+        version: "2",
+      });
+      expect(
+        protobufDecoder(TenantParentUpdatedV3).parse(event.data).tenant
+      ).toMatchObject({
+        contactId: withContact.contactId,
+        parentTenantId: root.id,
+        rootTenantId: root.id,
+      });
+    } finally {
+      (config as Record<string, unknown>).featureFlagTenantEventsV3 = false;
+    }
+  });
+
   it("sets parent/root for an AOO and emits TenantParentUpdated", async () => {
     const root = getMockTenant();
     const aoo: Tenant = {

@@ -224,6 +224,7 @@ export function notificationTenantLifecycleConsumerServiceBuilder(
               "TenantOnboardDetailsUpdated",
               "TenantRemoteIdAssigned",
               "MaintenanceTenantRemoteIdDeleted",
+              "TenantParentUpdated",
               "TenantVerifiedAttributeAssigned",
               "TenantVerifiedAttributeExpirationUpdated",
               "TenantVerifiedAttributeExtensionUpdated",

@@ -36,6 +36,8 @@ function toOutboundTenantV2(tenant: TenantV3): OutboundTenantV2 {
         : undefined,
     selfcareInstitutionType: tenant.selfcareInstitutionType,
     remoteIds: tenant.remoteIds,
+    parentTenantId: tenant.parentTenantId,
+    rootTenantId: tenant.rootTenantId,
   };
 }
 
@@ -55,6 +57,7 @@ export function toOutboundEventV3(
       { type: "TenantDelegatedConsumerFeatureRemoved" },
       { type: "TenantRemoteIdAssigned" },
       { type: "MaintenanceTenantRemoteIdDeleted" },
+      { type: "TenantParentUpdated" },
       (msg) => ({
         event_version: 2,
         type: msg.type,

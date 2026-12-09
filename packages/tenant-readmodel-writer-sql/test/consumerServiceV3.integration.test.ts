@@ -4,6 +4,7 @@ import {
   AttributeId,
   ContactId,
   Tenant,
+  TenantId,
   TenantEventEnvelopeV2,
   TenantEventEnvelopeV3,
   generateId,
@@ -156,6 +157,11 @@ describe("Tenant Events V3", async () => {
       type: "MaintenanceTenantRemoteIdDeleted",
       data: { tenant: contactTenantV3 },
     },
+    {
+      ...base,
+      type: "TenantParentUpdated",
+      data: { tenant: contactTenantV3 },
+    },
   ];
 
   it("TenantContactAdded", async () => {
@@ -253,6 +259,35 @@ describe("Tenant Events V3", async () => {
 
     expect(retrievedTenant?.data).toStrictEqual(updatedTenant);
     expect(retrievedTenant?.data.contactId).toBe(contactId);
+    expect(retrievedTenant?.metadata).toStrictEqual({ version: 2 });
+  });
+
+  it("updates the hierarchy while preserving the contact", async () => {
+    const tenant: Tenant = {
+      ...mockTenant,
+      contactId: generateId<ContactId>(),
+    };
+    const updatedTenant: Tenant = {
+      ...tenant,
+      parentTenantId: generateId<TenantId>(),
+      rootTenantId: generateId<TenantId>(),
+    };
+    await tenantWriterService.upsertTenant(tenant, 1);
+
+    await handleMessageV3(
+      {
+        ...mockMessage,
+        version: 2,
+        type: "TenantParentUpdated",
+        data: { tenant: toTenantV3(updatedTenant) },
+      },
+      tenantWriterService
+    );
+
+    const retrievedTenant = await tenantReadModelService.getTenantById(
+      mockTenant.id
+    );
+    expect(retrievedTenant?.data).toStrictEqual(updatedTenant);
     expect(retrievedTenant?.metadata).toStrictEqual({ version: 2 });
   });
 

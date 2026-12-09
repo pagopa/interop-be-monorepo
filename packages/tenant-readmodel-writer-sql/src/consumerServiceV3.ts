@@ -42,6 +42,7 @@ export async function handleMessageV3(
           "TenantOnboarded",
           "TenantRemoteIdAssigned",
           "MaintenanceTenantRemoteIdDeleted",
+          "TenantParentUpdated",
           "TenantVerifiedAttributeAssigned",
           "TenantVerifiedAttributeExpirationUpdated",
           "TenantVerifiedAttributeExtensionUpdated",

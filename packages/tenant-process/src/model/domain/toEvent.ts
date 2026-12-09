@@ -689,10 +689,16 @@ export const toCreateEventTenantParentUpdated = (
 ): CreateEvent<TenantEvent> => ({
   streamId: updatedTenant.id,
   version,
-  event: {
-    event_version: 2,
-    type: "TenantParentUpdated",
-    data: { tenant: toTenantV2(updatedTenant) },
-  },
+  event: isTenantEventsV3Enabled()
+    ? {
+        event_version: 3,
+        type: "TenantParentUpdated",
+        data: { tenant: toTenantV3WithoutLegacyMails(updatedTenant) },
+      }
+    : {
+        event_version: 2,
+        type: "TenantParentUpdated",
+        data: { tenant: toTenantV2WithoutContact(updatedTenant) },
+      },
   correlationId,
 });
