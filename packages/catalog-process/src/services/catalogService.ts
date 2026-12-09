@@ -27,6 +27,9 @@ import {
   RiskAnalysisFormToValidate,
   MaintenanceAuthData,
   explicitPropertiesChecker,
+  PersonalDataPrevention,
+  DetectionRequest,
+  readPersonalDataRejection,
 } from "pagopa-interop-commons";
 import {
   agreementApprovalPolicy,
@@ -74,6 +77,7 @@ import {
   AsyncExchangeProperties,
   Technology,
   GracePeriodDays,
+  InternalError,
 } from "pagopa-interop-models";
 import { match, P } from "ts-pattern";
 
@@ -81,6 +85,7 @@ import type { ReadModelServiceSQL } from "./readModelServiceTypes.js";
 
 import { config } from "../config/config.js";
 import {
+  agreementStateToApiAgreementState,
   agreementApprovalPolicyToApiAgreementApprovalPolicy,
   apiAgreementApprovalPolicyToAgreementApprovalPolicy,
   apiEServiceModeToEServiceMode,
@@ -93,6 +98,7 @@ import {
   DEFAULT_DAILY_CALLS_TOTAL,
 } from "../model/domain/constants.js";
 import {
+  personalDataRejected,
   attributeNotFound,
   audienceCannotBeEmpty,
   descriptorAttributeGroupSupersetMissingInAttributesSeed,
@@ -135,9 +141,18 @@ import {
 } from "../model/domain/errors.js";
 import {
   ApiGetEServicesFilters,
+  ArchivingRow,
   CatalogQueryResult,
+  DateNameSortBy,
+  defaultDateNameSortBy,
+  ProducerEServiceMonitoringArchivingAgreements,
   Consumer,
+  ConsumerEServicesSortBy,
+  defaultConsumerEServicesSortBy,
   defaultEServiceSortBy,
+  ProducerDashboardEServices,
+  ProducerEServiceMonitoringAgreements,
+  ProducerDashboardConsumerResult,
 } from "../model/domain/models.js";
 import {
   toCreateEventClonedEServiceAdded,
@@ -993,10 +1008,26 @@ async function cloneDocumentWithNewId(
 export function catalogServiceBuilder(
   dbInstance: DB,
   readModelService: ReadModelServiceSQL,
-  fileManager: FileManager
+  fileManager: FileManager,
+  personalDataPrevention: PersonalDataPrevention
 ) {
   const repository = eventRepository(dbInstance, catalogEventToBinaryData);
   return {
+    async getProducerDashboardEServices({
+      authData,
+      logger,
+    }: WithLogger<
+      AppContext<UIAuthData>
+    >): Promise<ProducerDashboardEServices> {
+      logger.info(`Getting producer dashboard for ${authData.organizationId}`);
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      return readModelService.getProducerDashboardEServices(
+        authData.organizationId
+      );
+    },
+
     async getEServiceById(
       eserviceId: EServiceId,
       {
@@ -1053,6 +1084,23 @@ export function catalogServiceBuilder(
         results: eservicesToReturn,
         totalCount: eservicesList.totalCount,
       };
+    },
+
+    async getProducerDashboardArchiving(
+      { offset, limit }: { offset: number; limit: number },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<ListResult<ArchivingRow>> {
+      logger.info(
+        `Retrieving producer dashboard archiving for ${authData.organizationId}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      return await readModelService.getArchivingRows(
+        authData.organizationId,
+        { collapseEServiceScope: true },
+        { offset, limit }
+      );
     },
 
     async queryEServices(
@@ -1135,6 +1183,111 @@ export function catalogServiceBuilder(
       };
     },
 
+    async getProducerDashboardConsumer(
+      consumerId: TenantId,
+      {
+        q,
+        sortBy,
+        offset,
+        limit,
+      }: {
+        q?: string | undefined;
+        sortBy?: ConsumerEServicesSortBy | undefined;
+        offset: number;
+        limit: number;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<ProducerDashboardConsumerResult> {
+      logger.info(
+        `Retrieving producer dashboard consumer ${consumerId} for ${authData.organizationId}, q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      return readModelService.getProducerDashboardConsumer(
+        authData.organizationId,
+        consumerId,
+        { q: q || undefined, sortBy: sortBy ?? defaultConsumerEServicesSortBy },
+        { offset, limit }
+      );
+    },
+
+    async getProducerEServiceMonitoringArchivingAgreements(
+      eserviceId: EServiceId,
+      descriptorId: DescriptorId,
+      {
+        offset,
+        limit,
+        q,
+        sortBy = defaultDateNameSortBy,
+      }: {
+        offset: number;
+        limit: number;
+        q?: string;
+        sortBy?: DateNameSortBy;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<ProducerEServiceMonitoringArchivingAgreements> {
+      logger.info(
+        `Retrieving archiving agreements for e-service ${eserviceId}, descriptor ${descriptorId}, q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const eservice = await retrieveEService(eserviceId, readModelService);
+      await assertRequesterIsDelegateProducerOrProducer(
+        eservice.data.producerId,
+        eservice.data.id,
+        authData,
+        readModelService
+      );
+      const descriptor = retrieveDescriptor(descriptorId, eservice);
+
+      const now = new Date();
+      const isBeingArchived = (d: Descriptor): boolean =>
+        (d.state === descriptorState.archiving ||
+          d.state === descriptorState.archivingSuspended) &&
+        d.archivingSchedule !== undefined &&
+        d.archivingSchedule.archivableOn > now;
+
+      const archivingSchedule = isBeingArchived(descriptor)
+        ? descriptor.archivingSchedule
+        : undefined;
+      if (!archivingSchedule) {
+        throw notValidDescriptorState(descriptor.id, descriptor.state);
+      }
+
+      const { results, totalCount } =
+        await readModelService.getDescriptorArchivingAgreements(
+          descriptorId,
+          { q, sortBy },
+          { offset, limit }
+        );
+
+      return {
+        eservice: { id: eservice.data.id, name: eservice.data.name },
+        version: descriptor.version,
+        otherVersions: eservice.data.descriptors
+          .filter((d) => d.id !== descriptor.id && isBeingArchived(d))
+          .sort((a, b) => Number(a.version) - Number(b.version))
+          .map((d) => ({ descriptorId: d.id, version: d.version })),
+        archivableOn: archivingSchedule.archivableOn.toJSON(),
+        results: results.map((r) => ({
+          agreement: {
+            id: r.agreementId,
+            state: agreementStateToApiAgreementState(r.agreementState),
+          },
+          consumer: {
+            id: r.consumerId,
+            name: r.consumerName,
+            kind: r.consumerKind,
+          },
+          submittedAt: r.submittedAt.toJSON(),
+        })),
+        pagination: { offset, limit, totalCount },
+      };
+    },
+
     async getEServiceConsumers(
       eserviceId: EServiceId,
       offset: number,
@@ -1146,6 +1299,75 @@ export function catalogServiceBuilder(
         eserviceId,
         offset,
         limit
+      );
+    },
+
+    async getProducerEServiceMonitoringAgreements(
+      eserviceId: EServiceId,
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<ProducerEServiceMonitoringAgreements> {
+      logger.info(
+        `Retrieving agreements monitoring for e-service ${eserviceId}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const eservice = await retrieveEService(eserviceId, readModelService);
+      await assertRequesterIsDelegateProducerOrProducer(
+        eservice.data.producerId,
+        eservice.data.id,
+        authData,
+        readModelService
+      );
+
+      const {
+        versions,
+        consumersByKind,
+        medianUpgradeDays,
+        pendingAgreements,
+      } =
+        await readModelService.getProducerEServiceMonitoringAgreements(
+          eserviceId
+        );
+
+      const hasOlderVersions = versions.length > 3;
+      return {
+        consumersByVersion: {
+          total: consumersByKind.total,
+          versions: hasOlderVersions ? versions.slice(0, 2) : versions,
+          olderVersionsConsumersCount: hasOlderVersions
+            ? versions.slice(2).reduce((acc, v) => acc + v.consumersCount, 0)
+            : undefined,
+          medianUpgradeDays,
+        },
+        consumersByKind,
+        pendingAgreements,
+      };
+    },
+
+    async getProducerEServiceMonitoringArchiving(
+      eserviceId: EServiceId,
+      { offset, limit }: { offset: number; limit: number },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<ListResult<ArchivingRow>> {
+      logger.info(
+        `Retrieving archiving monitoring for e-service ${eserviceId}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const eservice = await retrieveEService(eserviceId, readModelService);
+      await assertRequesterIsDelegateProducerOrProducer(
+        eservice.data.producerId,
+        eservice.data.id,
+        authData,
+        readModelService
+      );
+
+      return await readModelService.getArchivingRows(
+        authData.organizationId,
+        { eserviceId, collapseEServiceScope: false },
+        { offset, limit }
       );
     },
 
@@ -1216,7 +1438,7 @@ export function catalogServiceBuilder(
       seed: catalogApi.EServiceSeed,
       ctx: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<EService>> {
-      ctx.logger.info(`Creating EService with name ${seed.name}`);
+      ctx.logger.info(`Creating EService`);
 
       await assertEServiceNameAvailableForProducer(
         seed.name,
@@ -1231,6 +1453,17 @@ export function catalogServiceBuilder(
       const { eService, events } = await innerCreateEService(
         { seed, template: undefined },
         readModelService,
+        ctx
+      );
+
+      await assertEserviceTextAllowed(
+        {
+          fields: [
+            { fieldId: "name", text: seed.name },
+            { fieldId: "description", text: seed.description },
+          ],
+        },
+        personalDataPrevention,
         ctx
       );
 
@@ -1253,6 +1486,7 @@ export function catalogServiceBuilder(
       return updateDraftEService(
         eserviceId,
         { type: "put", seed: eserviceSeed },
+        personalDataPrevention,
         readModelService,
         fileManager,
         repository,
@@ -1298,11 +1532,23 @@ export function catalogServiceBuilder(
         readModelService
       );
 
-      if (isDraft) {
-        const updatedEservice = prepareDraftEServiceUpdate(eservice.data, {
-          type: "patch",
-          seed: eserviceSeed,
-        });
+      const updatedDraftEservice = isDraft
+        ? prepareDraftEServiceUpdate(eservice.data, {
+            type: "patch",
+            seed: eserviceSeed,
+          })
+        : undefined;
+
+      const fields = [
+        ...(name !== undefined ? [{ fieldId: "name", text: name }] : []),
+        ...(description !== undefined
+          ? [{ fieldId: "description", text: description }]
+          : []),
+      ];
+      await assertEserviceTextAllowed({ fields }, personalDataPrevention, ctx);
+
+      if (updatedDraftEservice !== undefined) {
+        const updatedEservice = updatedDraftEservice;
 
         await deleteEServiceInterfacesOnTechnologyChange(
           eservice.data,
@@ -3434,6 +3680,12 @@ export function catalogServiceBuilder(
 
       assertUpdatedDescriptionDiffersFromCurrent(description, eservice.data);
 
+      await assertEserviceTextAllowed(
+        { fields: [{ fieldId: "description", text: description }] },
+        personalDataPrevention,
+        { correlationId, logger }
+      );
+
       const event = await repository.createEvent(
         toCreateEventEServiceDescriptionUpdated(
           eservice.metadata.version,
@@ -3584,6 +3836,12 @@ export function catalogServiceBuilder(
         ...eservice.data,
         name,
       };
+
+      await assertEserviceTextAllowed(
+        { fields: [{ fieldId: "name", text: name }] },
+        personalDataPrevention,
+        { correlationId, logger }
+      );
 
       const event = await repository.createEvent(
         toCreateEventEServiceNameUpdated(
@@ -6207,9 +6465,37 @@ async function deleteEServiceInterfacesOnTechnologyChange(
   );
 }
 
+async function assertEserviceTextAllowed(
+  request: DetectionRequest,
+  personalDataPrevention: PersonalDataPrevention,
+  { correlationId, logger }: WithLogger<Pick<AppContext, "correlationId">>
+): Promise<void> {
+  if (
+    request.fields.length === 0 ||
+    !isFeatureFlagEnabled(config, "featureFlagPersonalDataPrevention")
+  ) {
+    return;
+  }
+  try {
+    await personalDataPrevention.assertAllowed(request, {
+      correlationId,
+      logger,
+    });
+  } catch (error) {
+    if (
+      error instanceof InternalError &&
+      error.code === "PERSONAL_DATA_REJECTED"
+    ) {
+      throw personalDataRejected(readPersonalDataRejection(error));
+    }
+    throw error;
+  }
+}
+
 async function updateDraftEService(
   eserviceId: EServiceId,
   typeAndSeed: { type: "put"; seed: catalogApi.UpdateEServiceSeed },
+  personalDataPrevention: PersonalDataPrevention,
   readModelService: ReadModelServiceSQL,
   fileManager: FileManager,
   repository: ReturnType<typeof eventRepository<EServiceEvent>>,
@@ -6234,6 +6520,17 @@ async function updateDraftEService(
   const updatedEService = prepareDraftEServiceUpdate(
     eservice.data,
     typeAndSeed
+  );
+
+  await assertEserviceTextAllowed(
+    {
+      fields: [
+        { fieldId: "name", text: typeAndSeed.seed.name },
+        { fieldId: "description", text: typeAndSeed.seed.description },
+      ],
+    },
+    personalDataPrevention,
+    { correlationId, logger }
   );
 
   await deleteEServiceInterfacesOnTechnologyChange(

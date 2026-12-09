@@ -65,6 +65,7 @@ export function tenantNotFoundByExternalId(
     title: "Tenant not found by externalId",
   });
 }
+
 export function tenantNotFoundByRemoteId(
   origin: string,
   remoteId: string
@@ -353,5 +354,103 @@ export function tenantUpdateVersionMismatch(
     detail: `Tenant ${tenantId} current version is ${expectedVersion}, but ${providedVersion} was provided`,
     code: "tenantUpdateVersionMismatch",
     title: "Tenant update version mismatch",
+  });
+}
+
+export function tenantIsNotAooOrUo(tenantId: TenantId): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Only AOO/UO tenants can have parent/root references: ${tenantId}`,
+    code: "tenantIsNotAooOrUo",
+    title: "Tenant is not an AOO or UO",
+  });
+}
+
+export function tenantParentRootReferencesMustBeBothSetOrNull(
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Parent and root tenant references must both be set or both be null for tenant ${tenantId}`,
+    code: "tenantParentRootReferencesMustBeBothSetOrNull",
+    title: "Parent and root references must be set together",
+  });
+}
+
+export function tenantCannotBeItsOwnParent(
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Tenant ${tenantId} cannot be its own parent`,
+    code: "tenantCannotBeItsOwnParent",
+    title: "Tenant cannot be its own parent",
+  });
+}
+
+export function tenantRootMustBeMainInstitution(
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Root tenant reference must identify a main institution for tenant ${tenantId}`,
+    code: "tenantRootMustBeMainInstitution",
+    title: "Root tenant must be a main institution",
+  });
+}
+
+export function aooTenantParentMustBeRootTenant(
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `The parent of AOO tenant ${tenantId} must be the tenant representing the root institution`,
+    code: "aooTenantParentMustBeRootTenant",
+    title: "AOO tenant parent must be the root institution tenant",
+  });
+}
+
+export function uoTenantParentMustBeRootTenantOrAooTenant(
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `The parent of UO tenant ${tenantId} must be either the root tenant or an AOO tenant`,
+    code: "uoTenantParentMustBeRootTenantOrAooTenant",
+    title: "UO tenant parent must be the root tenant or an AOO",
+  });
+}
+
+export function tenantContactNotFound(
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `No contact found for tenant ${tenantId}`,
+    code: "tenantContactNotFound",
+    title: "Tenant contact not found",
+  });
+}
+
+export function tenantMailsNotAllowed(
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Mails are not allowed for tenant ${tenantId}: the tenant contact is managed by contactId`,
+    code: "tenantMailsNotAllowed",
+    title: "Tenant mails not allowed",
+  });
+}
+
+export function tenantContactRequiresEventsV3(
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Tenant ${tenantId} has a contact, which V2 events cannot carry: tenant events V3 must be enabled`,
+    code: "tenantContactRequiresEventsV3",
+    title: "Tenant contact requires tenant events V3",
+  });
+}
+
+export function tenantLegacyMailsNotMigrated(
+  tenantId: TenantId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Tenant ${tenantId} still has legacy mails, which V3 events cannot carry: its legacy mails must be migrated to a contact before the tenant can be modified`,
+    code: "tenantLegacyMailsNotMigrated",
+    title: "Tenant legacy mails not migrated",
   });
 }

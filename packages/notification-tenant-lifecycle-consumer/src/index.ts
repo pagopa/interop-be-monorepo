@@ -67,6 +67,13 @@ async function processMessage({
         loggerInstance
       )
     )
+    .with({ event_version: 3 }, (msg) =>
+      notificationTenantLifecycleConsumerService.handleMessageV3(
+        msg,
+        correlationId,
+        loggerInstance
+      )
+    )
     .exhaustive();
 }
 

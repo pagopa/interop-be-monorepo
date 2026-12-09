@@ -13,6 +13,7 @@ const {
   HTTP_STATUS_FORBIDDEN,
   HTTP_STATUS_NOT_FOUND,
   HTTP_STATUS_CONFLICT,
+  HTTP_STATUS_NOT_IMPLEMENTED,
 } = constants;
 
 export const getEServiceErrorMapper = (error: ApiError<ErrorCodes>): number =>
@@ -30,6 +31,7 @@ export const createEServiceErrorMapper = (
       "asyncExchangeNotAllowedForReceiveMode",
       "inconsistentDailyCalls",
       "invalidAudience",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with(
@@ -84,6 +86,7 @@ export const updateEServiceErrorMapper = (
       "invalidDelegationFlags",
       "templateInstanceNotAllowed",
       "asyncExchangeNotAllowedForReceiveMode",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
@@ -463,7 +466,11 @@ export const updateEServiceDescriptionErrorMapper = (
 ): number =>
   match(error.code)
     .with("eServiceNotFound", () => HTTP_STATUS_NOT_FOUND)
-    .with("templateInstanceNotAllowed", () => HTTP_STATUS_BAD_REQUEST)
+    .with(
+      "templateInstanceNotAllowed",
+      "personalDataRejected",
+      () => HTTP_STATUS_BAD_REQUEST
+    )
     .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
     .with(
       "eserviceWithoutValidDescriptors",
@@ -487,7 +494,11 @@ export const updateEServiceNameErrorMapper = (
 ): number =>
   match(error.code)
     .with("eServiceNotFound", () => HTTP_STATUS_NOT_FOUND)
-    .with("templateInstanceNotAllowed", () => HTTP_STATUS_BAD_REQUEST)
+    .with(
+      "templateInstanceNotAllowed",
+      "personalDataRejected",
+      () => HTTP_STATUS_BAD_REQUEST
+    )
     .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
     .with(
       "eserviceWithoutValidDescriptors",
@@ -880,6 +891,20 @@ export const unarchiveDescriptorErrorMapper = (
     )
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
+export const getProducerEServiceMonitoringArchivingAgreementsErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with(
+      "eServiceNotFound",
+      "eServiceDescriptorNotFound",
+      () => HTTP_STATUS_NOT_FOUND
+    )
+    .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
+    .with("notValidDescriptor", () => HTTP_STATUS_BAD_REQUEST)
+    .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
 export const submitDelegatedArchivingErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
@@ -1031,4 +1056,36 @@ export const internalRestoreDraftDescriptorAfterDelegationRevokeErrorMapper = (
       "eServiceDescriptorNotFound",
       () => HTTP_STATUS_NOT_FOUND
     )
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+export const getProducerEServiceMonitoringAgreementsErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("eServiceNotFound", () => HTTP_STATUS_NOT_FOUND)
+    .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
+    .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+export const getProducerEServiceMonitoringArchivingErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("eServiceNotFound", () => HTTP_STATUS_NOT_FOUND)
+    .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
+    .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+export const getProducerDashboardConsumerErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+export const getProducerDashboardArchivingErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);

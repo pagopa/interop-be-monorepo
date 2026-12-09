@@ -14,6 +14,7 @@ import { describe, it, expect, vi } from "vitest";
 import { eServiceToApiEService } from "../../src/model/domain/apiConverter.js";
 import {
   eServiceNameDuplicateForProducer,
+  personalDataRejected,
   eserviceTemplateNameConflict,
   inconsistentDailyCalls,
   invalidAudience,
@@ -87,6 +88,20 @@ describe("API /eservices authorization test", () => {
     const res = await makeRequest(token);
 
     expect(res.status).toBe(403);
+  });
+
+  it("maps personal data rejection to public 400 / 001-0079", async () => {
+    catalogService.createEService = vi
+      .fn()
+      .mockRejectedValueOnce(personalDataRejected());
+    const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toEqual([
+      expect.objectContaining({
+        code: "001-0079",
+        detail: "The submitted text contains personal data",
+      }),
+    ]);
   });
 
   it.each([
