@@ -306,7 +306,8 @@ describe("catalogApiConverter", () => {
         getMockedApiTenant(),
         [],
         false,
-        false
+        false,
+        undefined
       );
       expect(bffApi.CompactOrganization.parse(details.producer)).toMatchObject({
         id: producer.id,

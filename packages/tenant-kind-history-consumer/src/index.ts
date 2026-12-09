@@ -15,6 +15,7 @@ import { config } from "./config/config.js";
 import {
   handleMessageV1,
   handleMessageV2,
+  handleMessageV3,
 } from "./tenantKindHistoryConsumerService.js";
 import { tenantKindHistoryWriterServiceBuilder } from "./tenantKindHistoryWriterService.js";
 
@@ -62,6 +63,9 @@ async function processMessage({
     )
     .with({ event_version: 2 }, (msg) =>
       handleMessageV2(msg, tenantKindHistoryWriterService, loggerInstance)
+    )
+    .with({ event_version: 3 }, (msg) =>
+      handleMessageV3(msg, tenantKindHistoryWriterService, loggerInstance)
     )
     .exhaustive();
 }
