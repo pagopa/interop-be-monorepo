@@ -11,6 +11,7 @@ export const ContactDataDBConfig = z
       .enum(["true", "false"])
       .transform((value) => value === "true")
       .default("false"),
+    CONTACT_DATA_DB_SCHEMA: z.string().default("contact_data"),
   })
   .transform((c) => ({
     contactDataDBHost: c.CONTACT_DATA_DB_HOST,
@@ -19,6 +20,7 @@ export const ContactDataDBConfig = z
     contactDataDBPassword: c.CONTACT_DATA_DB_PASSWORD,
     contactDataDBPort: c.CONTACT_DATA_DB_PORT,
     contactDataDBUseSSL: c.CONTACT_DATA_DB_USE_SSL,
+    contactDataDBSchema: c.CONTACT_DATA_DB_SCHEMA,
   }));
 
 export type ContactDataDBConfig = z.infer<typeof ContactDataDBConfig>;
