@@ -1,0 +1,21 @@
+meta {
+  name: Get producer dashboard archiving
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{host-catalog}}/producers/dashboard/archiving?offset=0&limit=10
+  body: none
+  auth: none
+}
+
+params:query {
+  offset: 0
+  limit: 10
+}
+
+headers {
+  Authorization: {{JWT}}
+  X-Correlation-Id: {{correlation-id}}
+}

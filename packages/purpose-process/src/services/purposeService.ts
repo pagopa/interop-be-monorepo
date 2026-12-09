@@ -49,12 +49,14 @@ import {
   PurposeVersionId,
   PurposeVersionSignedDocument,
   PurposeVersionStamps,
+  PurposeVersionState,
   RiskAnalysis,
   RiskAnalysisId,
   Tenant,
   TenantId,
   TenantKind,
   WithMetadata,
+  DescriptorId,
   eserviceMode,
   generateId,
   purposeEventToBinaryData,
@@ -70,7 +72,12 @@ import type { RiskAnalysisReviewAssignment } from "./workflowReviewerProcessor.j
 
 import { config } from "../config/config.js";
 import {
+  attributeKindToApiAttributeKind,
+  purposeVersionStateToApiPurposeVersionState,
+} from "../model/domain/apiConverter.js";
+import {
   agreementNotFound,
+  descriptorNotFound,
   eserviceNotFound,
   eserviceRiskAnalysisNotFound,
   missingRiskAnalysis,
@@ -149,8 +156,13 @@ import {
   toCreateEventPurposeDescriptionUpdated,
 } from "../model/domain/toEvent.js";
 import {
+  getEffectiveQuota,
+  toCustomizedQuotaRules,
+} from "./customizedQuotaRules.js";
+import {
   GetPurposesFilters as ReadModelGetPurposesFilters,
   ReadModelServiceSQL,
+  producerDashboardDescriptorStates,
 } from "./readModelServiceSQL.js";
 import { assignRiskAnalysisReviewerLogic } from "./workflowReviewerProcessor.js";
 
@@ -327,6 +339,14 @@ const retrieveRiskAnalysis = (
 
   return riskAnalysis;
 };
+
+const computeSaturationPercentage = (
+  approvedDailyCalls: number,
+  dailyCallsTotal: number
+): number =>
+  dailyCallsTotal > 0
+    ? Math.round((approvedDailyCalls / dailyCallsTotal) * 100)
+    : 0;
 
 async function retrieveTenantKind(
   tenantId: TenantId,
@@ -1946,6 +1966,7 @@ export function purposeServiceBuilder(
       const createdAt = new Date();
 
       const eservice = await retrieveEService(eserviceId, readModelService);
+      assertEserviceMode(eservice, eserviceMode.deliver);
 
       const tenantKindToWriteInRA = await retrieveTenantKind(
         unsafeBrandId<TenantId>(purposeSeed.consumerId),
@@ -2637,6 +2658,400 @@ export function purposeServiceBuilder(
       return {
         remainingDailyCallsPerConsumer,
         remainingDailyCallsTotal,
+      };
+    },
+    async getProducerDashboardSaturation(
+      {
+        q,
+        sortBy,
+        offset,
+        limit,
+      }: {
+        q: string | undefined;
+        sortBy: purposeApi.SaturationSortBy;
+        offset: number;
+        limit: number;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<purposeApi.ProducerDashboardSaturation> {
+      logger.info(
+        `Retrieving producer dashboard saturation for q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const { results, totalCount, summary } =
+        await readModelService.getProducerDashboardSaturation(
+          authData.organizationId,
+          { q, sortBy },
+          { offset, limit }
+        );
+
+      return {
+        summary,
+        results: results.map((r) => ({
+          eservice: { id: r.eserviceId, name: r.eserviceName },
+          descriptorId: r.descriptorId,
+          version: r.version,
+          activePurposesCount: r.activePurposesCount,
+          approvedDailyCalls: r.approvedDailyCalls,
+          dailyCallsTotal: r.dailyCallsTotal,
+          percentage: computeSaturationPercentage(
+            r.approvedDailyCalls,
+            r.dailyCallsTotal
+          ),
+          waitingForApprovalDailyCalls: r.waitingForApprovalDailyCalls,
+        })),
+        pagination: { offset, limit, totalCount },
+      };
+    },
+    async getProducerDashboardConsumers(
+      {
+        q,
+        sortBy,
+        offset,
+        limit,
+      }: {
+        q: string | undefined;
+        sortBy: purposeApi.ProducerConsumersSortBy;
+        offset: number;
+        limit: number;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<purposeApi.ProducerDashboardConsumers> {
+      logger.info(
+        `Retrieving producer dashboard consumers for q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const { results, totalCount, totalConsumers } =
+        await readModelService.getProducerDashboardConsumers(
+          authData.organizationId,
+          { q, sortBy },
+          { offset, limit }
+        );
+
+      return {
+        totalConsumers,
+        results: results.map((consumer) => ({
+          consumer: {
+            id: consumer.consumerId,
+            name: consumer.consumerName,
+            ...(consumer.consumerKind ? { kind: consumer.consumerKind } : {}),
+          },
+          eservicesCount: consumer.eservicesCount,
+          activePurposesCount: consumer.activePurposesCount,
+        })),
+        pagination: { offset, limit, totalCount },
+      };
+    },
+    async getProducerEServiceMonitoringPurposes(
+      eserviceId: EServiceId,
+      descriptorId: DescriptorId,
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<purposeApi.ProducerEServiceMonitoringPurposes> {
+      logger.info(
+        `Retrieving purposes monitoring for e-service ${eserviceId} and descriptor ${descriptorId}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const eservice = await retrieveEService(eserviceId, readModelService);
+
+      assertRequesterCanActAsProducer(
+        eservice,
+        authData,
+        await readModelService.getActiveProducerDelegationByEserviceId(
+          eserviceId
+        )
+      );
+
+      const descriptor = eservice.descriptors.find(
+        (d) => d.id === descriptorId
+      );
+      if (!descriptor) {
+        throw descriptorNotFound(eserviceId, descriptorId);
+      }
+
+      const [approvedDailyCalls, waitingCounts] = await Promise.all([
+        readModelService.getDescriptorActiveDailyCalls(
+          eserviceId,
+          descriptorId
+        ),
+        readModelService.getWaitingForApprovalPurposesCounts(
+          eserviceId,
+          descriptorId
+        ),
+      ]);
+
+      return {
+        approvedDailyCalls,
+        dailyCallsTotal: descriptor.dailyCallsTotal,
+        percentage: computeSaturationPercentage(
+          approvedDailyCalls,
+          descriptor.dailyCallsTotal
+        ),
+        waitingForApprovalNewPurposes: waitingCounts.newPurposes,
+        waitingForApprovalQuotaChanges: waitingCounts.quotaChanges,
+      };
+    },
+    async getProducerEServiceMonitoringSaturation(
+      eserviceId: EServiceId,
+      descriptorId: DescriptorId,
+      {
+        q,
+        sortBy,
+        offset,
+        limit,
+      }: {
+        q: string | undefined;
+        sortBy: purposeApi.SaturationSortBy;
+        offset: number;
+        limit: number;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<purposeApi.ProducerEServiceMonitoringSaturation> {
+      logger.info(
+        `Retrieving consumer saturation for e-service ${eserviceId}, descriptor ${descriptorId}, q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const eservice = await retrieveEService(eserviceId, readModelService);
+
+      assertRequesterCanActAsProducer(
+        eservice,
+        authData,
+        await readModelService.getActiveProducerDelegationByEserviceId(
+          eserviceId
+        )
+      );
+
+      const descriptor = eservice.descriptors.find(
+        (d) => d.id === descriptorId
+      );
+      if (!descriptor) {
+        throw descriptorNotFound(eserviceId, descriptorId);
+      }
+
+      const customizedQuotaRules = toCustomizedQuotaRules(
+        descriptor,
+        isFeatureFlagEnabled(config, "featureFlagAttributeCertifiedDiscrete")
+      );
+
+      const saturation =
+        await readModelService.getProducerEServiceMonitoringSaturation(
+          eserviceId,
+          descriptorId,
+          {
+            defaultDailyCallsPerConsumer: descriptor.dailyCallsPerConsumer,
+            customizedQuotaRules,
+          },
+          { q, sortBy },
+          { offset, limit }
+        );
+
+      const otherVersions = eservice.descriptors
+        .filter(
+          (otherDescriptor) =>
+            otherDescriptor.id !== descriptorId &&
+            producerDashboardDescriptorStates.includes(otherDescriptor.state)
+        )
+        .sort((a, b) => Number(a.version) - Number(b.version))
+        .map(({ id, version }) => ({ descriptorId: id, version }));
+
+      return {
+        eservice: { id: eservice.id, name: eservice.name },
+        version: descriptor.version,
+        otherVersions,
+        dailyCallsPerConsumer: descriptor.dailyCallsPerConsumer,
+        dailyCallsTotal: descriptor.dailyCallsTotal,
+        customizedQuotaConsumers: saturation.customizedQuotaConsumers,
+        activeConsumers: saturation.activeConsumers,
+        results: saturation.results.map((consumer) => ({
+          consumer: {
+            id: consumer.consumerId,
+            name: consumer.consumerName,
+            ...(consumer.consumerKind ? { kind: consumer.consumerKind } : {}),
+          },
+          activePurposesCount: consumer.activePurposesCount,
+          approvedDailyCalls: consumer.approvedDailyCalls,
+          dailyCallsPerConsumer: consumer.dailyCallsPerConsumer,
+          percentage: Math.round(consumer.percentage),
+          waitingForApprovalDailyCalls: consumer.waitingForApprovalDailyCalls,
+        })),
+        pagination: {
+          offset,
+          limit,
+          totalCount: saturation.totalCount,
+        },
+      };
+    },
+    async getProducerEServiceMonitoringConsumerPurposes(
+      eserviceId: EServiceId,
+      descriptorId: DescriptorId,
+      consumerId: TenantId,
+      {
+        q,
+        sortBy,
+        states,
+        includeArchived,
+        offset,
+        limit,
+      }: {
+        q: string | undefined;
+        sortBy: purposeApi.DateNameSortBy;
+        states: PurposeVersionState[];
+        includeArchived: boolean;
+        offset: number;
+        limit: number;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<purposeApi.ProducerEServiceMonitoringConsumerPurposes> {
+      logger.info(
+        `Retrieving purposes of consumer ${consumerId} for e-service ${eserviceId}, descriptor ${descriptorId}, q ${q}, sortBy ${sortBy}, states ${states}, includeArchived ${includeArchived}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const eservice = await retrieveEService(eserviceId, readModelService);
+
+      assertRequesterCanActAsProducer(
+        eservice,
+        authData,
+        await readModelService.getActiveProducerDelegationByEserviceId(
+          eserviceId
+        )
+      );
+
+      const descriptor = eservice.descriptors.find(
+        (d) => d.id === descriptorId
+      );
+      if (!descriptor) {
+        throw descriptorNotFound(eserviceId, descriptorId);
+      }
+
+      const summary = {
+        eservice: { id: eservice.id, name: eservice.name },
+        version: descriptor.version,
+      };
+
+      // Same agreement rule of the descriptor load: the consumer must have an
+      // Active or Suspended agreement on the requested descriptor. Otherwise
+      // the response is empty and does not disclose any consumer data.
+      const hasAgreement = await readModelService.hasLoadAgreementOnDescriptor(
+        eserviceId,
+        descriptorId,
+        consumerId
+      );
+      if (!hasAgreement) {
+        return {
+          ...summary,
+          dailyCallsPerConsumer: descriptor.dailyCallsPerConsumer,
+          approvedDailyCalls: 0,
+          percentage: 0,
+          waitingForApprovalPurposes: 0,
+          results: [],
+          pagination: { offset, limit, totalCount: 0 },
+        };
+      }
+
+      const consumer = await retrieveTenant(consumerId, readModelService);
+
+      const effectiveQuota = getEffectiveQuota(
+        descriptor,
+        consumer.attributes,
+        isFeatureFlagEnabled(config, "featureFlagAttributeCertifiedDiscrete")
+      );
+
+      const [
+        customizedByAttributes,
+        { consumerDailyCalls: approvedDailyCalls },
+        waitingForApprovalPurposes,
+        purposes,
+      ] = await Promise.all([
+        // Sorted by name and id: the first one is displayed on ties
+        readModelService.getCertifiedAttributesByIds(
+          effectiveQuota.customizedByAttributeIds
+        ),
+        readModelService.getActiveVersionsDailyCalls(
+          eserviceId,
+          consumerId,
+          descriptorId
+        ),
+        readModelService.getConsumerWaitingForApprovalPurposesCount(
+          eserviceId,
+          descriptorId,
+          consumerId
+        ),
+        readModelService.getProducerEServiceMonitoringConsumerPurposes(
+          eserviceId,
+          consumerId,
+          {
+            q,
+            sortBy,
+            states,
+            includeArchived,
+          },
+          { offset, limit }
+        ),
+      ]);
+
+      const [customizedByAttribute] = customizedByAttributes;
+      if (
+        effectiveQuota.customizedByAttributeIds.length > 0 &&
+        !customizedByAttribute
+      ) {
+        logger.warn(
+          `Attributes ${effectiveQuota.customizedByAttributeIds} customizing the daily calls per consumer of consumer ${consumerId} not found`
+        );
+      }
+
+      return {
+        ...summary,
+        consumer: {
+          id: consumer.id,
+          name: consumer.name,
+          ...(consumer.kind ? { kind: consumer.kind } : {}),
+        },
+        dailyCallsPerConsumer: effectiveQuota.dailyCallsPerConsumer,
+        ...(customizedByAttribute
+          ? {
+              customizedByAttribute: {
+                id: customizedByAttribute.id,
+                name: customizedByAttribute.name,
+                kind: attributeKindToApiAttributeKind(
+                  customizedByAttribute.kind
+                ),
+              },
+            }
+          : {}),
+        approvedDailyCalls,
+        percentage: computeSaturationPercentage(
+          approvedDailyCalls,
+          effectiveQuota.dailyCallsPerConsumer
+        ),
+        waitingForApprovalPurposes,
+        results: purposes.results.map((purpose) => ({
+          purposeId: purpose.purposeId,
+          title: purpose.title,
+          dailyCalls: purpose.dailyCalls,
+          state: purposeVersionStateToApiPurposeVersionState(purpose.state),
+          ...(purpose.suspendedByConsumer !== undefined
+            ? { suspendedByConsumer: purpose.suspendedByConsumer }
+            : {}),
+          ...(purpose.suspendedByProducer !== undefined
+            ? { suspendedByProducer: purpose.suspendedByProducer }
+            : {}),
+          updatedAt: purpose.updatedAt.toISOString(),
+          hasPendingQuotaChange: purpose.hasPendingQuotaChange,
+        })),
+        pagination: {
+          offset,
+          limit,
+          totalCount: purposes.totalCount,
+        },
       };
     },
   };
