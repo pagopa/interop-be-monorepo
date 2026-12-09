@@ -1,16 +1,28 @@
 import { randomUUID } from "crypto";
-import { describeError, logger } from "pagopa-interop-commons";
+import { runConsumer } from "kafka-iam-auth";
+import { EachMessagePayload } from "kafkajs";
+import { logger } from "pagopa-interop-commons";
 import {
   connectContactDB,
   insertContact,
 } from "pagopa-interop-contact-data-db-models";
-import { ContactId, unsafeBrandId } from "pagopa-interop-models";
+import {
+  ContactId,
+  CorrelationId,
+  generateId,
+  unsafeBrandId,
+} from "pagopa-interop-models";
 import pg from "pg";
 
 import { config } from "./config/config.js";
-import { runMigration } from "./migration/runMigration.js";
+import { converterConsumerBuilder } from "./consumer/converterConsumer.js";
+import {
+  dryRunEventStore,
+  eventStoreBuilder,
+} from "./eventStore/eventStore.js";
 
-const loggerInstance = logger({ serviceName: "tenant-events-v3-converter" });
+const serviceName = "tenant-events-v3-converter";
+const genericLogger = logger({ serviceName });
 
 const pool = new pg.Pool({
   host: config.eventStoreDbHost,
@@ -20,29 +32,64 @@ const pool = new pg.Pool({
   port: config.eventStoreDbPort,
   ssl: config.eventStoreDbUseSSL ? { rejectUnauthorized: false } : undefined,
 });
-const contactDB = connectContactDB(config);
+const persistentEventStore = eventStoreBuilder(
+  pool,
+  `${config.eventStoreDbSchema}.events`,
+  `${config.targetEventStoreDbSchema}.events`
+);
+// In dry run the V3 are written only in memory.
+const eventStore = config.dryRun
+  ? dryRunEventStore(persistentEventStore)
+  : persistentEventStore;
 
-try {
-  const stats = await runMigration({
-    pool,
-    sourceTable: `${config.eventStoreDbSchema}.events`,
-    targetTable: `${config.targetEventStoreDbSchema}.events`,
-    pageSize: config.migrationPageSize,
-    logger: loggerInstance,
-    createContact: async (email: string): Promise<ContactId> => {
-      const id = unsafeBrandId<ContactId>(randomUUID());
-      await insertContact(contactDB, id, email);
-      return id;
-    },
-  });
-  loggerInstance.info(
-    `Tenant events V3 conversion completed: ${JSON.stringify(stats, null, 2)}`
-  );
-} catch (error) {
-  loggerInstance.error(
-    `Tenant events V3 conversion failed: ${describeError(error)}`
-  );
-  process.exitCode = 1;
-} finally {
-  await Promise.all([pool.end(), contactDB.$client.end()]);
+// In dry run the contacts get an id but are not persisted.
+const contactDB = config.dryRun ? undefined : connectContactDB(config);
+const createContact = async (email: string): Promise<ContactId> => {
+  const id = unsafeBrandId<ContactId>(randomUUID());
+  if (contactDB) {
+    await insertContact(contactDB, id, email);
+  }
+  return id;
+};
+
+const converter = converterConsumerBuilder({
+  eventStore,
+  createContact,
+  dryRun: config.dryRun,
+  loggerFor: (source) =>
+    source
+      ? logger({
+          serviceName,
+          eventType: source.type,
+          eventVersion: source.eventVersion,
+          streamId: source.streamId,
+          streamVersion: source.version,
+          correlationId: source.correlationId
+            ? unsafeBrandId<CorrelationId>(source.correlationId)
+            : generateId<CorrelationId>(),
+        })
+      : genericLogger,
+});
+
+// eslint-disable-next-line functional/no-let
+let messages = 0;
+
+async function processMessage({ message }: EachMessagePayload): Promise<void> {
+  await converter.processMessage(message);
+  messages++;
+  if (messages % config.statsLogInterval === 0) {
+    genericLogger.info(
+      `${config.dryRun ? "[dry-run] " : ""}Conversion stats: ${JSON.stringify(
+        converter.stats
+      )}`
+    );
+  }
 }
+
+if (config.dryRun) {
+  genericLogger.warn(
+    `Dry run: no V3 event or contact will be written (consumer group ${config.kafkaGroupId})`
+  );
+}
+
+await runConsumer(config, [config.tenantTopic], processMessage, serviceName);
