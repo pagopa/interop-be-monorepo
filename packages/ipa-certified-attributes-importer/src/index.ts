@@ -22,7 +22,7 @@ import {
   buildTenantsIndex,
   createTenantProcessClient,
   createNewAttributes,
-  createMissingMainEntityAttributes,
+  createMainEntityAttributesForSubunits,
   enableSubunitPropagationOnMainEntityAttributes,
   excludeFailedAttributesFromSeeds,
   getAttributesToAssign,
@@ -89,7 +89,7 @@ try {
 
   if (isFeatureFlagEnabled(config, "featureFlagAooUoAttributes")) {
     const mainEntityAttributeCreationResult =
-      await createMissingMainEntityAttributes(
+      await createMainEntityAttributesForSubunits(
         registryData,
         tenants,
         initialAttributes,

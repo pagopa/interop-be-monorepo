@@ -9,7 +9,7 @@ import type { TenantSeed } from "../src/services/ipaCertifiedAttributesImporterS
 import type { InternalCertifiedAttribute } from "../src/services/openDataService.js";
 
 const enableSubunitPropagationOnMainEntityAttributesMock = vi.fn();
-const createMissingMainEntityAttributesMock = vi.fn(
+const createMainEntityAttributesForSubunitsMock = vi.fn(
   async (): Promise<{
     attributes: Attribute[];
     failedMainEntityAttributeCodes: Set<string>;
@@ -76,7 +76,8 @@ vi.mock("../src/services/ipaCertifiedAttributesImporterService.js", () => ({
   updateTenantsParent: vi.fn(async () => 0),
   enableSubunitPropagationOnMainEntityAttributes:
     enableSubunitPropagationOnMainEntityAttributesMock,
-  createMissingMainEntityAttributes: createMissingMainEntityAttributesMock,
+  createMainEntityAttributesForSubunits:
+    createMainEntityAttributesForSubunitsMock,
   getTenantUpsertData: getTenantUpsertDataMock,
   getNewAttributes: getNewAttributesMock,
   createNewAttributes: createNewAttributesMock,
@@ -121,7 +122,7 @@ describe("IPA importer subunit propagation", () => {
     expect(
       enableSubunitPropagationOnMainEntityAttributesMock
     ).not.toHaveBeenCalled();
-    expect(createMissingMainEntityAttributesMock).not.toHaveBeenCalled();
+    expect(createMainEntityAttributesForSubunitsMock).not.toHaveBeenCalled();
   });
 
   it("should set the exit code to 1 when a propagation update fails", async () => {
@@ -131,7 +132,7 @@ describe("IPA importer subunit propagation", () => {
       origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       code: mainEntityIpaCode,
     };
-    createMissingMainEntityAttributesMock.mockResolvedValueOnce({
+    createMainEntityAttributesForSubunitsMock.mockResolvedValueOnce({
       attributes: [attribute],
       failedMainEntityAttributeCodes: new Set(),
     });
@@ -185,7 +186,7 @@ describe("IPA importer subunit propagation", () => {
       name: "Comuni",
       description: "Comuni",
     };
-    createMissingMainEntityAttributesMock.mockResolvedValueOnce({
+    createMainEntityAttributesForSubunitsMock.mockResolvedValueOnce({
       attributes: [],
       failedMainEntityAttributeCodes: new Set([mainEntityIpaCode]),
     });
@@ -233,7 +234,7 @@ describe("IPA importer subunit propagation", () => {
       origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
       code: mainEntityIpaCode,
     };
-    createMissingMainEntityAttributesMock.mockResolvedValueOnce({
+    createMainEntityAttributesForSubunitsMock.mockResolvedValueOnce({
       attributes: [attribute],
       failedMainEntityAttributeCodes: new Set([mainEntityIpaCode]),
     });
@@ -269,7 +270,7 @@ describe("IPA importer subunit propagation", () => {
       code: mainEntityIpaCode,
       subunitPropagationEnabled: true,
     };
-    createMissingMainEntityAttributesMock.mockResolvedValueOnce({
+    createMainEntityAttributesForSubunitsMock.mockResolvedValueOnce({
       attributes: [],
       failedMainEntityAttributeCodes: new Set([mainEntityIpaCode]),
     });

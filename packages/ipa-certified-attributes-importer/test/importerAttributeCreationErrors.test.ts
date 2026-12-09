@@ -5,7 +5,7 @@ import type { TenantSeed } from "../src/services/ipaCertifiedAttributesImporterS
 import type { InternalCertifiedAttribute } from "../src/services/openDataService.js";
 
 const enableSubunitPropagationOnMainEntityAttributesMock = vi.fn();
-const createMissingMainEntityAttributesMock = vi.fn(async () => ({
+const createMainEntityAttributesForSubunitsMock = vi.fn(async () => ({
   attributes: [],
   failedMainEntityAttributeCodes: new Set<string>(),
 }));
@@ -74,7 +74,8 @@ vi.mock("../src/services/ipaCertifiedAttributesImporterService.js", () => ({
   updateTenantsParent: updateTenantsParentMock,
   enableSubunitPropagationOnMainEntityAttributes:
     enableSubunitPropagationOnMainEntityAttributesMock,
-  createMissingMainEntityAttributes: createMissingMainEntityAttributesMock,
+  createMainEntityAttributesForSubunits:
+    createMainEntityAttributesForSubunitsMock,
   getTenantUpsertData: getTenantUpsertDataMock,
   getNewAttributes: getNewAttributesMock,
   createNewAttributes: createNewAttributesMock,
@@ -171,7 +172,7 @@ describe("IPA importer subunit propagation and attribute creation", () => {
 
   it("should include failed main entity and category attribute creations in the summary", async () => {
     const mainEntityIpaCode = "c_h501";
-    createMissingMainEntityAttributesMock.mockResolvedValueOnce({
+    createMainEntityAttributesForSubunitsMock.mockResolvedValueOnce({
       attributes: [],
       failedMainEntityAttributeCodes: new Set([mainEntityIpaCode]),
     });

@@ -36,7 +36,7 @@ vi.mock("pagopa-interop-api-clients", async () => {
 });
 
 const {
-  createMissingMainEntityAttributes,
+  createMainEntityAttributesForSubunits,
   enableSubunitPropagationOnMainEntityAttributes,
   getTenantUpsertData,
 } = await import("../src/services/ipaCertifiedAttributesImporterService.js");
@@ -202,7 +202,7 @@ describe("Enable subunit propagation", () => {
       .mockResolvedValueOnce([enabledAttribute]);
     const readModel = { getAttributes } as never;
 
-    const creation = await createMissingMainEntityAttributes(
+    const creation = await createMainEntityAttributesForSubunits(
       registryWithMainEntity,
       [aooTenant],
       [],
@@ -264,7 +264,7 @@ describe("Enable subunit propagation", () => {
       }
       const getAttributes = vi.fn(async (): Promise<Attribute[]> => []);
       const readModel = { getAttributes } as never;
-      const result = await createMissingMainEntityAttributes(
+      const result = await createMainEntityAttributesForSubunits(
         registryWithMainEntity,
         [aooTenant],
         [],
@@ -284,7 +284,7 @@ describe("Enable subunit propagation", () => {
       ).not.toHaveBeenCalled();
 
       getAttributes.mockResolvedValue([attribute]);
-      const retry = await createMissingMainEntityAttributes(
+      const retry = await createMainEntityAttributesForSubunits(
         registryWithMainEntity,
         [aooTenant],
         [],
@@ -316,7 +316,7 @@ describe("Enable subunit propagation", () => {
         [],
       ],
     ] satisfies Array<[RegistryData, Tenant[], Attribute[]]>) {
-      await createMissingMainEntityAttributes(
+      await createMainEntityAttributesForSubunits(
         data,
         tenants,
         attributes,
@@ -332,7 +332,7 @@ describe("Enable subunit propagation", () => {
   });
 
   it("should report a missing main entity in IPA data without attempting creation", async () => {
-    const result = await createMissingMainEntityAttributes(
+    const result = await createMainEntityAttributesForSubunits(
       registryData,
       [aooTenant],
       [],
@@ -383,7 +383,7 @@ describe("Enable subunit propagation", () => {
     createInternalCertifiedAttributeMock
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error("creation failed"));
-    const result = await createMissingMainEntityAttributes(
+    const result = await createMainEntityAttributesForSubunits(
       {
         institutions: [
           mainEntity,

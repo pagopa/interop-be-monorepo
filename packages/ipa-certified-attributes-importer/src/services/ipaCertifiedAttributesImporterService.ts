@@ -216,7 +216,7 @@ function getEntityCodesWithOnboardedSubUnits(
   );
 }
 
-export async function createMissingMainEntityAttributes(
+export async function createMainEntityAttributesForSubunits(
   registryData: RegistryData,
   platformTenants: Tenant[],
   platformAttributes: Attribute[],
