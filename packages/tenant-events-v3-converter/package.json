@@ -25,7 +25,6 @@
   },
   "dependencies": {
     "dotenv-flow": "catalog:",
-    "drizzle-orm": "catalog:",
     "pagopa-interop-commons": "workspace:*",
     "pagopa-interop-contact-data-db-models": "workspace:*",
     "pagopa-interop-models": "workspace:*",
