@@ -19,6 +19,7 @@ import {
   createTenantProcessClient,
   createNewAttributes,
   enableSubunitPropagationOnMainEntityAttributes,
+  excludeFailedAttributesFromSeeds,
   getAttributesToAssign,
   getAttributesToRevoke,
   getNewAttributes,
@@ -109,14 +110,14 @@ try {
   const newAttributes = getNewAttributes(
     registryData,
     tenantUpsertData,
-    attributes
+    attributes,
+    loggerInstance
   );
-
   const tenantProcessClient = createTenantProcessClient(
     config.tenantProcessUrl
   );
 
-  const failedCreations = await createNewAttributes(
+  const failedAttributes = await createNewAttributes(
     newAttributes,
     readModelServiceSQL,
     headers,
@@ -125,20 +126,25 @@ try {
     config.attributeCreationWaitTime,
     config.defaultPollingMaxRetries
   );
-
   const tenantsIndex = buildTenantsIndex(tenants);
+  const availableAttributes = await readModelServiceSQL.getAttributes();
 
   loggerInstance.info("Assigning new attributes");
 
   const attributesToAssign = await getAttributesToAssign(
     tenantsIndex,
     attributes,
-    tenantUpsertData,
+    excludeFailedAttributesFromSeeds(
+      tenantUpsertData,
+      availableAttributes,
+      failedAttributes,
+      loggerInstance
+    ),
     config,
     loggerInstance
   );
 
-  const failedUpserts = await assignNewAttributes(
+  const failedTenantUpserts = await assignNewAttributes(
     attributesToAssign,
     tenantProcessClient,
     readModelServiceSQL,
@@ -186,15 +192,15 @@ try {
   );
 
   loggerInstance.info(
-    `IPA certified attributes import completed. Failed propagation updates: ${failedPropagationUpdates}, failed creations: ${failedCreations}, failed upserts: ${failedUpserts}, failed revocations: ${failedRevocations}, failed parent updates: ${failedParentUpdates}`
+    `IPA certified attributes import completed. Failed propagation updates: ${failedPropagationUpdates}, failed attribute creations/retrievals: ${failedAttributes.length}, failed tenant upserts: ${failedTenantUpserts}, failed revocations: ${failedRevocations}, failed parent updates: ${failedParentUpdates}`
   );
 
   if (
-    failedCreations > 0 ||
-    failedUpserts > 0 ||
+    failedPropagationUpdates > 0 ||
+    failedAttributes.length > 0 ||
+    failedTenantUpserts > 0 ||
     failedRevocations > 0 ||
-    failedParentUpdates > 0 ||
-    failedPropagationUpdates > 0
+    failedParentUpdates > 0
   ) {
     process.exitCode = 1;
   }

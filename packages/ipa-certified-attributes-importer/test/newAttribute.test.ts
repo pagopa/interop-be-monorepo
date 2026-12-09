@@ -1,13 +1,16 @@
 import { randomUUID } from "crypto";
+import { logger } from "pagopa-interop-commons";
 import { getMockAttribute } from "pagopa-interop-commons-test";
 import {
   Attribute,
+  CorrelationId,
+  generateId,
   ECONOMIC_ACCOUNT_COMPANIES_PUBLIC_SERVICE_IDENTIFIER,
   PUBLIC_ADMINISTRATIONS_IDENTIFIER,
   PUBLIC_ADMINISTRATIONS_TYPOLOGY,
   unsafeBrandId,
 } from "pagopa-interop-models";
-import { expect, describe, it, beforeEach } from "vitest";
+import { expect, describe, it, beforeEach, vi } from "vitest";
 
 import type {
   Classification,
@@ -23,6 +26,11 @@ import {
 import { agency, aoo, attributes, uo } from "./expectation.js";
 
 describe("NewAttributes", async () => {
+  const loggerInstance = logger({
+    serviceName: "ipa-certified-attributes-importer-test",
+    correlationId: generateId<CorrelationId>(),
+  });
+  const error = vi.spyOn(loggerInstance, "error");
   const getMockInstitution = ({
     originId,
     classification,
@@ -107,6 +115,7 @@ describe("NewAttributes", async () => {
 
   beforeEach(() => {
     config.featureFlagAooUoAttributes = false;
+    error.mockClear();
   });
 
   it("create only attribute that are not present and that will be assigned to a tenant", async () => {
@@ -140,7 +149,8 @@ describe("NewAttributes", async () => {
     const newAttributes = getNewAttributes(
       registryData,
       tenantSeed,
-      platformAttributes
+      platformAttributes,
+      loggerInstance
     );
 
     expect(newAttributes).toEqual(assignedAttributes);
@@ -182,7 +192,8 @@ describe("NewAttributes", async () => {
     const newAttributes = getNewAttributes(
       registryData,
       tenantSeed,
-      platformAttributes
+      platformAttributes,
+      loggerInstance
     );
 
     expect(newAttributes).toEqual([]);
@@ -208,14 +219,17 @@ describe("NewAttributes", async () => {
     const newAttributes = getNewAttributes(
       registryData,
       tenantSeed,
-      platformAttributes
+      platformAttributes,
+      loggerInstance
     );
 
     expect(newAttributes).toEqual([]);
   });
 
   it("should not return AOO/UO attributes when the feature flag is disabled", () => {
-    expect(getNewAttributes(aooUoRegistryData, aooUoSeeds, [])).toEqual([]);
+    expect(
+      getNewAttributes(aooUoRegistryData, aooUoSeeds, [], loggerInstance)
+    ).toEqual([]);
   });
 
   it("should return AOO/UO attributes with composed names, handling collisions and excluding SCEC", () => {
@@ -226,7 +240,12 @@ describe("NewAttributes", async () => {
       "Ufficio per la transizione al Digitale di LICEO SCIENTIFICO STATALE GALILEO GALILEI";
 
     config.featureFlagAooUoAttributes = true;
-    const result = getNewAttributes(aooUoRegistryData, aooUoSeeds, []);
+    const result = getNewAttributes(
+      aooUoRegistryData,
+      aooUoSeeds,
+      [],
+      loggerInstance
+    );
     expect(result.map((a) => [a.code, a.name])).toEqual([
       ["A001", aooAttributeName],
       ["U001", uoWithAooAttributeName],
@@ -256,13 +275,14 @@ describe("NewAttributes", async () => {
     const result = getNewAttributes(
       aooUoRegistryData,
       aooUoSeeds,
-      platformAttributes
+      platformAttributes,
+      loggerInstance
     );
     expect(result.map((a) => a.code)).toEqual(["U001", "U002", "U003"]);
     expect(result[0].name).toBe(`${uoWithAooAttributeName} (U001)`);
   });
 
-  it("should return AOO/UO attributes case-insensitively and avoid suffixed name collisions", () => {
+  it("should return AOO/UO attributes case-insensitively and omit suffixed name collisions", () => {
     const aooAttributeName = "SCPGI di Scuola Primaria Giovanni Pascoli";
     const uoWithAooAttributeName =
       "Ufficio per la transizione al Digitale di SCPGI di Scuola Primaria Giovanni Pascoli";
@@ -290,12 +310,143 @@ describe("NewAttributes", async () => {
     const result = getNewAttributes(
       { institutions: aooUoInstitutions, attributes: [] },
       aooUoSeeds,
-      platformAttributes
+      platformAttributes,
+      loggerInstance
     );
     expect(result.map((a) => [a.code, a.name])).toEqual([
       ["A001", aooAttributeName],
       ["U001", `${uoWithAooAttributeName} (U001)`],
       ["U003", `${uoWithoutAooAttributeName} (U003)`],
     ]);
+    expect(error).toHaveBeenCalledWith(
+      `Skipping creation of certified attribute identifying an AOO/UO IPA/U002 with name "${uoWithoutAooAttributeNameWithCode}": generated attribute name is already in use`
+    );
+  });
+
+  it("should omit a suffix colliding with an earlier new attribute name", () => {
+    config.featureFlagAooUoAttributes = true;
+    const institutions = ["A000", "A001", "A002"].map((originId) =>
+      getMockInstitution({
+        originId,
+        classification: "AOO",
+        subUnit: {
+          name: "Unit",
+          entityName: originId === "A000" ? "Entity (A001)" : "Entity",
+          entityIpaCode: "ROOT",
+        },
+        category: "SA",
+      })
+    );
+    const seeds = institutions.map((i) => ({
+      origin: i.origin,
+      originId: i.originId,
+      description: i.description,
+      attributes: [],
+    }));
+
+    const result = getNewAttributes(
+      { institutions, attributes: [] },
+      seeds,
+      [],
+      loggerInstance
+    );
+
+    expect(result.map((a) => a.code)).toEqual(["A000", "A002"]);
+    expect(result[1].name).toBe("Unit di Entity (A002)");
+    expect(error).toHaveBeenCalledWith(
+      'Skipping creation of certified attribute identifying an AOO/UO IPA/A001 with name "Unit di Entity (A001)": generated attribute name is already in use'
+    );
+  });
+
+  it("should omit a suffix colliding with the generated name of an existing certified attribute identifying an AOO/UO", () => {
+    config.featureFlagAooUoAttributes = true;
+    const institutions = ["A001", "A002", "A003"].map((originId) =>
+      getMockInstitution({
+        originId,
+        classification: "AOO",
+        subUnit: {
+          name: "Unit",
+          entityName: originId === "A001" ? "Entity (A002)" : "Entity",
+          entityIpaCode: "ROOT",
+        },
+        category: "SA",
+      })
+    );
+    const seeds = institutions.map((institution) => ({
+      origin: institution.origin,
+      originId: institution.originId,
+      description: institution.description,
+      attributes: [],
+    }));
+    const platformAttributes = [
+      {
+        ...getMockAttribute(),
+        kind: "Certified" as const,
+        origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
+        code: "A001",
+        name: "Existing name",
+      },
+    ];
+
+    const result = getNewAttributes(
+      { institutions, attributes: [] },
+      seeds,
+      platformAttributes,
+      loggerInstance
+    );
+
+    expect(result.map((attribute) => attribute.code)).toEqual(["A003"]);
+  });
+
+  it("should omit a certified attribute identifying an AOO/UO already in the platform", () => {
+    config.featureFlagAooUoAttributes = true;
+    const institutions = [
+      getMockInstitution({
+        originId: "A001",
+        classification: "AOO",
+        subUnit: {
+          name: "Unit",
+          entityName: "Entity (A002)",
+          entityIpaCode: "ROOT",
+        },
+        category: "SA",
+      }),
+      ...["A002", "A003"].map((originId) =>
+        getMockInstitution({
+          originId,
+          classification: "AOO",
+          subUnit: {
+            name: "Unit",
+            entityName: "Entity",
+            entityIpaCode: "ROOT",
+          },
+          category: "SA",
+        })
+      ),
+    ];
+    const seeds = institutions.map((institution) => ({
+      origin: institution.origin,
+      originId: institution.originId,
+      description: institution.description,
+      attributes: [],
+    }));
+    const platformAttributes = [
+      {
+        ...getMockAttribute(),
+        kind: "Certified" as const,
+        origin: PUBLIC_ADMINISTRATIONS_IDENTIFIER,
+        code: "A002",
+      },
+    ];
+
+    const result = getNewAttributes(
+      { institutions, attributes: [] },
+      seeds,
+      platformAttributes,
+      loggerInstance
+    );
+
+    expect(result.map((attribute) => attribute.code)).toEqual(["A001", "A003"]);
+    expect(error).not.toHaveBeenCalled();
   });
 });

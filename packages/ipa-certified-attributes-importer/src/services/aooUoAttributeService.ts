@@ -1,3 +1,5 @@
+import type { Logger } from "pagopa-interop-commons";
+
 import {
   attributeKind,
   Attribute,
@@ -24,7 +26,8 @@ export function getAooUoAttributes(
   registryData: RegistryData,
   tenantUpsertData: TenantSeed[],
   platformAttributes: Attribute[],
-  newRegistryAttributes: InternalCertifiedAttribute[]
+  newRegistryAttributes: InternalCertifiedAttribute[],
+  loggerInstance: Logger
 ): InternalCertifiedAttribute[] {
   const tenantKeysToUpsert = new Set(
     tenantUpsertData.map((tenant) =>
@@ -100,15 +103,22 @@ export function getAooUoAttributes(
     platformAttributes,
     registryData.attributes
   );
-
-  const aooUoAttributesWithResolvedNameCollisions =
-    resolveAooUoAttributeNameCollisions(
+  const attributeKeysToCreate = new Set(
+    removeDuplicateAooUoAttributes(
       aooUoAttributeSeeds,
-      attributeNamesAlreadyUsed
-    );
+      platformAttributes,
+      newRegistryAttributes
+    ).map(toAttributeKey)
+  );
+  const aooUoAttributes = resolveAooUoAttributeNameCollisions(
+    aooUoAttributeSeeds,
+    attributeNamesAlreadyUsed,
+    attributeKeysToCreate,
+    loggerInstance
+  );
 
   return removeDuplicateAooUoAttributes(
-    aooUoAttributesWithResolvedNameCollisions,
+    aooUoAttributes,
     platformAttributes,
     newRegistryAttributes
   );
@@ -193,35 +203,51 @@ function getDuplicateAttributeNames(
 // Resolves name collisions for generated AOO/UO attributes, both among themselves
 // and against names already used by attributes in the platform or registry.
 // Conflicting names are suffixed with the institution code (e.g. "Name (code)").
-// TODO(WI 11, PIN-11248): If the suffixed name is also taken, the attribute is reported and counted as
-// failed, then omitted from creation.
 function resolveAooUoAttributeNameCollisions(
   attributes: InternalCertifiedAttribute[],
-  attributeNamesAlreadyUsed: Set<string>
+  attributeNamesAlreadyUsed: Set<string>,
+  attributeKeysToCreate: Set<string>,
+  loggerInstance: Logger
 ): InternalCertifiedAttribute[] {
   const duplicateAttributeNames = getDuplicateAttributeNames(attributes);
+  const resolvedAttributes: InternalCertifiedAttribute[] = [];
 
-  return attributes.flatMap((attribute) => {
+  for (const attribute of attributes) {
     const name = normalizeAttributeName(attribute.name);
     const hasNameCollision =
       duplicateAttributeNames.has(name) || attributeNamesAlreadyUsed.has(name);
 
-    if (!hasNameCollision) return [attribute];
+    if (!hasNameCollision) {
+      attributeNamesAlreadyUsed.add(name);
+      resolvedAttributes.push(attribute);
+      continue;
+    }
 
     const suffixedName = `${attribute.name} (${attribute.code})`;
     const normalizedSuffixedName = normalizeAttributeName(suffixedName);
-    // TODO(WI 11, PIN-11248): Report and count this AOO/UO attribute as failed
-    // while allowing the rest of the import to continue.
-    if (attributeNamesAlreadyUsed.has(normalizedSuffixedName)) return [];
+    const suffixedNameAlreadyUsed = attributeNamesAlreadyUsed.has(
+      normalizedSuffixedName
+    );
 
     attributeNamesAlreadyUsed.add(normalizedSuffixedName);
 
-    return [
-      {
-        ...attribute,
-        name: suffixedName,
-        description: `${attribute.description} (${attribute.code})`,
-      },
-    ];
-  });
+    const suffixedAttribute = {
+      ...attribute,
+      name: suffixedName,
+      description: `${attribute.description} (${attribute.code})`,
+    };
+
+    if (suffixedNameAlreadyUsed) {
+      if (attributeKeysToCreate.has(toAttributeKey(attribute))) {
+        loggerInstance.error(
+          `Skipping creation of certified attribute identifying an AOO/UO ${attribute.origin}/${attribute.code} with name "${suffixedName}": generated attribute name is already in use`
+        );
+      }
+      continue;
+    }
+
+    resolvedAttributes.push(suffixedAttribute);
+  }
+
+  return resolvedAttributes;
 }
