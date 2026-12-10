@@ -72,6 +72,17 @@ export type {{@key}} = z.infer<typeof {{@key}}>;
 			response: z.instanceof(Buffer),
 		{{else if (and (eq method "get") (eq path "/eservices/:eServiceId/consumers"))}}
 			response: z.instanceof(Buffer),
+		{{else if (and (eq method "get") (or
+			(eq path "/producers/dashboard/export")
+			(eq path "/producers/dashboard/saturation/export")
+			(eq path "/producers/dashboard/consumers/export")
+			(eq path "/producers/dashboard/consumers/:consumerId/export")
+			(eq path "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/export")
+			(eq path "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/saturation/export")
+			(eq path "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/archivingAgreements/export")
+			(eq path "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/consumers/:consumerId/purposes/export")
+		))}}
+			response: z.instanceof(Buffer),
 		{{else if (and (eq method "post") (eq path "/agreements/:agreementId/consumer-documents"))}}
 			response: z.instanceof(Buffer),
 		{{else if (and (eq method "get") (eq path "/agreements/:agreementId/consumer-documents"))}}
