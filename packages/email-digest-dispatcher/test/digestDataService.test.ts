@@ -26,6 +26,11 @@ import {
   daysAgo,
   readModelDB,
   TEST_TIME_WINDOWS,
+  createVerifiedAttributeScenario,
+  createRevokedAttributeScenario,
+  createCertifiedAssignedAttributeScenario,
+  createCertifiedRevokedAttributeScenario,
+  createCertifiedDiscreteAttributeScenario,
 } from "./integrationUtils.js";
 
 const KNOWN_PRIORITY_PRODUCER_ID = unsafeBrandId<TenantId>(
@@ -190,6 +195,89 @@ describe("digestDataService - delegated received purposes", () => {
     );
     expect(delegateDigest.publishedReceivedPurposes?.items).not.toContainEqual(
       expect.objectContaining({ name: "Active purpose remains with producer" })
+    );
+  });
+});
+
+describe("digestDataService - attribute ordering", () => {
+  test("should order verified and certified attributes together by action date descending", async () => {
+    const log = logger({
+      serviceName: "email-notification-digest-test",
+      correlationId: generateId<CorrelationId>(),
+    });
+    const digestDataService = digestDataServiceBuilder(
+      readModelService,
+      log,
+      []
+    );
+    const tenantId = generateId<TenantId>();
+
+    const { tenant: verifiedAssignedTenant } =
+      await createVerifiedAttributeScenario({
+        tenantId,
+        verifierId: generateId<TenantId>(),
+        attributeName: "Verified assigned mid",
+        verificationDaysAgo: 3,
+      });
+    const { tenant: certifiedAssignedTenant } =
+      await createCertifiedAssignedAttributeScenario({
+        tenantId,
+        attributeName: "Certified assigned old",
+        assignmentDaysAgo: 5,
+      });
+    const { tenant: discreteAssignedTenant } =
+      await createCertifiedDiscreteAttributeScenario({
+        tenantId,
+        attributeName: "Certified assigned new",
+        assignmentDaysAgo: 1,
+      });
+
+    const { tenant: verifiedRevokedTenant } =
+      await createRevokedAttributeScenario({
+        tenantId,
+        revokerId: generateId<TenantId>(),
+        attributeName: "Verified revoked mid",
+        verificationDaysAgo: 5,
+        revocationDaysAgo: 3,
+      });
+    const { tenant: certifiedRevokedTenant } =
+      await createCertifiedRevokedAttributeScenario({
+        tenantId,
+        attributeName: "Certified revoked old",
+        assignmentDaysAgo: 10,
+        revocationDaysAgo: 5,
+      });
+    const { tenant: discreteRevokedTenant } =
+      await createCertifiedDiscreteAttributeScenario({
+        tenantId,
+        attributeName: "Certified revoked new",
+        assignmentDaysAgo: 10,
+        revocationDaysAgo: 1,
+      });
+
+    await addOneTenant({
+      ...verifiedAssignedTenant,
+      attributes: [
+        ...verifiedAssignedTenant.attributes,
+        ...certifiedAssignedTenant.attributes,
+        ...discreteAssignedTenant.attributes,
+        ...verifiedRevokedTenant.attributes,
+        ...certifiedRevokedTenant.attributes,
+        ...discreteRevokedTenant.attributes,
+      ],
+    });
+
+    const digestData = await digestDataService.getDigestDataForTenant(tenantId);
+
+    expect(
+      digestData.receivedAttributes?.items.map(({ name }) => name)
+    ).toEqual([
+      "Certified assigned new",
+      "Verified assigned mid",
+      "Certified assigned old",
+    ]);
+    expect(digestData.revokedAttributes?.items.map(({ name }) => name)).toEqual(
+      ["Certified revoked new", "Verified revoked mid", "Certified revoked old"]
     );
   });
 });
