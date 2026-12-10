@@ -1043,6 +1043,7 @@ export const getMockBffApiCompactOrganization = ({
     contactMail: generateMock(bffApi.Mail.optional()),
     ...(subUnitType !== undefined ? { subUnitType } : {}),
     ...(parentTenants !== undefined ? { parentTenants } : {}),
+    selfcareId: generateId(),
   };
 };
 
@@ -1175,6 +1176,7 @@ export const getMockAgreementApiCompactOrganization = ({
     name: generateMock(z.string()),
     ...(subUnitType !== undefined ? { subUnitType } : {}),
     ...(parentTenants !== undefined ? { parentTenants } : {}),
+    selfcareId: generateId(),
   };
 };
 

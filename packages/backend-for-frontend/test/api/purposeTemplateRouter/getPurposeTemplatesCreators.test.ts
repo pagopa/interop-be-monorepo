@@ -15,7 +15,10 @@ describe("API GET /purposeTemplates/filter/creators test", () => {
   const mockProcessCreators: purposeTemplateApi.CompactOrganizations = {
     results: [
       getMockBffApiCompactOrganization(),
-      getMockBffApiCompactOrganization({ populateHierarchy: true }),
+      {
+        ...getMockBffApiCompactOrganization({ populateHierarchy: true }),
+        selfcareId: undefined,
+      },
     ],
     totalCount: 20,
   };
