@@ -127,7 +127,7 @@ describe("Attribute creation polling", () => {
     expect(getAttributes).toHaveBeenCalledTimes(3);
     expect(failedAttributes).toEqual(newAttributes);
     expect(logger.error).toHaveBeenCalledWith(
-      'Failed retrieval of attribute IPA/A1 with name "attribute 1". Attribute not found in the read model after 3 attempts'
+      "Failed retrieval of attribute IPA/A1. Attribute not found in the read model after 3 attempts"
     );
   });
 
@@ -224,7 +224,7 @@ describe("Attribute creation errors", () => {
     expect(failedAttributes).toEqual([newAttributes[0]]);
     expect(getAttributes).toHaveBeenCalledTimes(1);
     expect(logger.error).toHaveBeenCalledWith(
-      'Failed creation of attribute IPA/A1 with name "attribute 1". Error: An attribute with name attribute 1 already exists'
+      "Failed creation of attribute IPA/A1. Error: An attribute with name attribute 1 already exists"
     );
   });
 });
