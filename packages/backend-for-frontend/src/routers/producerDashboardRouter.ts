@@ -54,6 +54,24 @@ const producerDashboardRouter = (
     }
   };
 
+  producerDashboardRouter.get("/producers/dashboard", async (req, res) => {
+    const ctx = fromBffAppContext(req.ctx, req.headers);
+
+    try {
+      const result = await producerDashboardService.getProducerDashboard(ctx);
+
+      return res.status(200).send(bffApi.ProducerDashboard.parse(result));
+    } catch (error) {
+      const errorRes = makeApiProblem(
+        error,
+        emptyErrorMapper,
+        ctx,
+        "Error retrieving producer dashboard"
+      );
+      return res.status(errorRes.status).send(errorRes);
+    }
+  });
+
   producerDashboardRouter.get(
     "/producers/dashboard/archiving",
     async (req, res) => {
@@ -150,8 +168,6 @@ const producerDashboardRouter = (
       }
     }
   );
-
-  producerDashboardRouter.get(
     "/producers/dashboard/saturation",
     async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);
@@ -214,8 +230,6 @@ const producerDashboardRouter = (
       }
     }
   );
-
-  producerDashboardRouter.get(
     "/producers/eservices/:eserviceId/monitoring/archiving",
     async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);
@@ -304,8 +318,6 @@ const producerDashboardRouter = (
       }
     }
   );
-
-  producerDashboardRouter.get(
     "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/saturation",
     async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);
@@ -374,8 +386,6 @@ const producerDashboardRouter = (
       }
     }
   );
-
-  producerDashboardRouter.get(
     "/producers/dashboard/consumers/:consumerId",
     async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);
@@ -441,8 +451,6 @@ const producerDashboardRouter = (
       }
     }
   );
-
-  producerDashboardRouter.get(
     "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/consumers/:consumerId/purposes",
     async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);
@@ -516,8 +524,6 @@ const producerDashboardRouter = (
       }
     }
   );
-
-  producerDashboardRouter.get(
     "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring",
     async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);

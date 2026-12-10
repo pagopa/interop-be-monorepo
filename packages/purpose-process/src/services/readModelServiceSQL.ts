@@ -236,7 +236,6 @@ const addWaitingForApprovalPurposesJoinsAndFilters = <T extends PgSelect>(
       )
     );
 
-
 export const producerDashboardDescriptorStates: DescriptorState[] = [
   descriptorState.published,
   descriptorState.deprecated,
@@ -828,7 +827,6 @@ const buildProducerDashboardConsumersQuery = (
 
   return { consumerEServices, consumerPurposes, scope };
 };
-
 
 export function readModelServiceBuilderSQL({
   readModelDB,

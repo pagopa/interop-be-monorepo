@@ -11,6 +11,10 @@ import { match } from "ts-pattern";
 
 import {
   toBffMonitoringArchiving,
+  toBffProducerDashboard,
+  toBffProducerDashboardConsumer,
+  toBffProducerEServiceMonitoringArchivingAgreements,
+} from "../api/catalogApiConverter.js";
   toBffProducerDashboardConsumer,
   toBffProducerEServiceMonitoringArchivingAgreements,
 } from "../api/catalogApiConverter.js";
@@ -104,11 +108,28 @@ function toPurposeStateLabel(
     .exhaustive();
 }
 
+
 export function producerDashboardServiceBuilder({
   purposeProcessClient,
   catalogProcessClient,
 }: PagoPAInteropBeClients) {
   return {
+    async getProducerDashboard({
+      headers,
+      logger,
+      authData,
+    }: WithLogger<BffAppContext>): Promise<bffApi.ProducerDashboard> {
+      logger.info(
+        `Retrieving producer dashboard for ${authData.organizationId}`
+      );
+
+      const result = await catalogProcessClient.getProducerDashboardEServices({
+        headers,
+      });
+
+      return toBffProducerDashboard(result);
+    },
+
     async getProducerDashboardArchiving(
       queries: { offset: number; limit: number },
       { headers, logger }: WithLogger<BffAppContext>
@@ -179,6 +200,7 @@ export function producerDashboardServiceBuilder({
         ])
       );
     },
+
     async getProducerDashboardSaturation(
       queries: {
         offset: number;
@@ -230,6 +252,7 @@ export function producerDashboardServiceBuilder({
         ])
       );
     },
+
     async getProducerEServiceMonitoringArchiving(
       eserviceId: EServiceId,
       queries: { offset: number; limit: number },
@@ -293,6 +316,7 @@ export function producerDashboardServiceBuilder({
         ])
       );
     },
+
     async getProducerEServiceMonitoringSaturation(
       eserviceId: string,
       descriptorId: string,
@@ -350,6 +374,7 @@ export function producerDashboardServiceBuilder({
         ])
       );
     },
+
     async getProducerDashboardConsumer(
       consumerId: string,
       queries: {
@@ -406,6 +431,7 @@ export function producerDashboardServiceBuilder({
         ])
       );
     },
+
     async getProducerEServiceMonitoringConsumerPurposes(
       eserviceId: string,
       descriptorId: string,
@@ -478,6 +504,7 @@ export function producerDashboardServiceBuilder({
         ])
       );
     },
+
     async getProducerEServiceMonitoring(
       eserviceId: string,
       descriptorId: string,

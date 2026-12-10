@@ -102,6 +102,7 @@ export type NewEserviceTemplate = {
 
 type AttributeBase = {
   attributeName: string;
+  actionDate: string;
   totalCount: number;
 };
 
@@ -1736,6 +1737,8 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
             attributeName: attributeInReadmodelAttribute.name,
             verifierId:
               tenantVerifiedAttributeVerifierInReadmodelTenant.tenantVerifierId,
+            actionDate:
+              tenantVerifiedAttributeVerifierInReadmodelTenant.verificationDate,
           })
         )
         .from(tenantVerifiedAttributeVerifierInReadmodelTenant)
@@ -1759,7 +1762,9 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
           )
         )
         .orderBy(
-          asc(tenantVerifiedAttributeVerifierInReadmodelTenant.verificationDate)
+          desc(
+            tenantVerifiedAttributeVerifierInReadmodelTenant.verificationDate
+          )
         )
         .limit(5);
 
@@ -1769,6 +1774,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
 
       return results.map((row) => ({
         attributeName: row.attributeName,
+        actionDate: row.actionDate,
         state: "assigned" as const,
         actionPerformer: unsafeBrandId<TenantId>(row.verifierId),
         totalCount: row.totalCount,
@@ -1791,6 +1797,8 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
             attributeName: attributeInReadmodelAttribute.name,
             revokerId:
               tenantVerifiedAttributeRevokerInReadmodelTenant.tenantRevokerId,
+            actionDate:
+              tenantVerifiedAttributeRevokerInReadmodelTenant.revocationDate,
           })
         )
         .from(tenantVerifiedAttributeRevokerInReadmodelTenant)
@@ -1814,7 +1822,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
           )
         )
         .orderBy(
-          asc(tenantVerifiedAttributeRevokerInReadmodelTenant.revocationDate)
+          desc(tenantVerifiedAttributeRevokerInReadmodelTenant.revocationDate)
         )
         .limit(5);
 
@@ -1824,6 +1832,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
 
       return results.map((row) => ({
         attributeName: row.attributeName,
+        actionDate: row.actionDate,
         state: "revoked" as const,
         actionPerformer: unsafeBrandId<TenantId>(row.revokerId),
         totalCount: row.totalCount,
@@ -1850,6 +1859,10 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
         .select(
           withTotalCount({
             attributeName: attributeInReadmodelAttribute.name,
+            actionDate:
+              sql<string>`COALESCE(${tenantCertifiedAttributeInReadmodelTenant.assignmentTimestamp}, ${tenantCertifiedDiscreteAttributeInReadmodelTenant.assignmentTimestamp})`.as(
+                "action_date"
+              ),
             certifierName:
               sql<string>`COALESCE(${certifierTenant.name}, ${attributeInReadmodelAttribute.origin})`.as(
                 "certifier_name"
@@ -1921,6 +1934,11 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
             )
           )
         )
+        .orderBy(
+          desc(
+            sql`COALESCE(${tenantCertifiedAttributeInReadmodelTenant.assignmentTimestamp}, ${tenantCertifiedDiscreteAttributeInReadmodelTenant.assignmentTimestamp})`
+          )
+        )
         .limit(SECTION_LIST_LIMIT);
 
       logger.info(
@@ -1929,6 +1947,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
 
       return results.map((row) => ({
         attributeName: row.attributeName,
+        actionDate: row.actionDate,
         certifierName: row.certifierName,
         state: "assigned" as const,
         totalCount: row.totalCount,
@@ -1955,6 +1974,10 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
         .select(
           withTotalCount({
             attributeName: attributeInReadmodelAttribute.name,
+            actionDate:
+              sql<string>`COALESCE(${tenantCertifiedAttributeInReadmodelTenant.revocationTimestamp}, ${tenantCertifiedDiscreteAttributeInReadmodelTenant.revocationTimestamp})`.as(
+                "action_date"
+              ),
             certifierName:
               sql<string>`COALESCE(${certifierTenant.name}, ${attributeInReadmodelAttribute.origin})`.as(
                 "certifier_name"
@@ -2020,6 +2043,11 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
             )
           )
         )
+        .orderBy(
+          desc(
+            sql`COALESCE(${tenantCertifiedAttributeInReadmodelTenant.revocationTimestamp}, ${tenantCertifiedDiscreteAttributeInReadmodelTenant.revocationTimestamp})`
+          )
+        )
         .limit(SECTION_LIST_LIMIT);
 
       logger.info(
@@ -2028,6 +2056,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
 
       return results.map((row) => ({
         attributeName: row.attributeName,
+        actionDate: row.actionDate,
         certifierName: row.certifierName,
         state: "revoked" as const,
         totalCount: row.totalCount,

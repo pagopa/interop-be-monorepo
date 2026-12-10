@@ -1,7 +1,7 @@
+import AdmZip from "adm-zip";
 /* eslint-disable max-params */
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 /* eslint-disable functional/immutable-data */
-import AdmZip from "adm-zip";
 import { isAxiosError } from "axios";
 import { randomUUID } from "crypto";
 import {
@@ -57,6 +57,7 @@ import {
   enhanceEServiceToBffCatalogApiProducerDescriptorEService,
   enhanceEServiceRiskAnalysisArray,
 } from "../api/catalogApiConverter.js";
+import { toBffApiParentTenants } from "../api/tenantApiConverter.js";
 import {
   AuthorizationProcessClient,
   DelegationProcessClient,
@@ -80,7 +81,6 @@ import {
 import {
   getLastArchivingRequest,
   getLatestActiveDescriptor,
-  getLatestTenantContactEmail,
 } from "../model/modelMappingUtils.js";
 import { ConfigurationEservice } from "../model/types.js";
 import { BffAppContext, Headers } from "../utilities/context.js";
@@ -89,6 +89,7 @@ import {
   createDescriptorDocumentZipFile,
 } from "../utilities/fileUtils.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
+import { getOptionalTenantContact } from "../utilities/tenantContact.js";
 import { getUseCases } from "../utilities/useCasesUtils.js";
 import {
   getAllAgreements,
@@ -249,14 +250,16 @@ const checkNewTemplateVersionAvailable = (
   );
 };
 
-const enhanceProducerEService = (
+const enhanceProducerEService = async (
+  tenantProcessClient: TenantProcessClient,
+  { headers, logger }: WithLogger<BffAppContext>,
   eservice: catalogApi.EService,
   requesterId: TenantId,
   delegations: delegationApi.Delegation[],
   delegationTenants: Map<string, tenantApi.Tenant>,
   eserviceTemplates: eserviceTemplateApi.EServiceTemplate[],
   hasNotifications: boolean
-): bffApi.ProducerEService => {
+): Promise<bffApi.ProducerEService> => {
   const activeDescriptor = getLatestActiveDescriptor(eservice, true);
   const draftDescriptor = eservice.descriptors.find(isInvalidDescriptor);
 
@@ -276,6 +279,17 @@ const enhanceProducerEService = (
     (t) => t.id === eservice.templateId
   );
 
+  const [delegatorContactMail, delegateContactMail] =
+    delegation && delegator && delegate
+      ? await Promise.all(
+          [delegator, delegate].map(({ id: tenantId }) =>
+            getOptionalTenantContact(tenantProcessClient, tenantId, {
+              headers,
+              logger,
+            })
+          )
+        )
+      : [];
   return {
     id: eservice.id,
     name: eservice.name,
@@ -302,13 +316,17 @@ const enhanceProducerEService = (
               id: delegator.id,
               name: delegator.name,
               kind: delegator.kind,
-              contactMail: getLatestTenantContactEmail(delegator),
+              contactMail: delegatorContactMail,
+              subUnitType: delegator.subUnitType,
+              parentTenants: toBffApiParentTenants(delegator.parentTenants),
             },
             delegate: {
               id: delegate.id,
               name: delegate.name,
               kind: delegate.kind,
-              contactMail: getLatestTenantContactEmail(delegate),
+              contactMail: delegateContactMail,
+              subUnitType: delegate.subUnitType,
+              parentTenants: toBffApiParentTenants(delegate.parentTenants),
             },
           }
         : undefined,
@@ -731,12 +749,25 @@ export function catalogServiceBuilder(
           })
         : undefined;
 
+      const [producerTenantContactMail, delegateContactMail] =
+        await Promise.all([
+          getOptionalTenantContact(tenantProcessClient, producerTenant.id, {
+            headers,
+            logger,
+          }),
+          delegate &&
+            getOptionalTenantContact(tenantProcessClient, delegate.id, {
+              headers,
+              logger,
+            }),
+        ]);
       const producerDescriptorEService =
         await enhanceEServiceToBffCatalogApiProducerDescriptorEService(
           eservice,
           producerTenant,
           hasProducerKeychain,
-          hasProducerKeychainKeys
+          hasProducerKeychainKeys,
+          producerTenantContactMail
         );
 
       return {
@@ -793,13 +824,19 @@ export function catalogServiceBuilder(
                   id: delegate.id,
                   name: delegate.name,
                   kind: delegate.kind,
-                  contactMail: getLatestTenantContactEmail(delegate),
+                  contactMail: delegateContactMail,
+                  subUnitType: delegate.subUnitType,
+                  parentTenants: toBffApiParentTenants(delegate.parentTenants),
                 },
                 delegator: {
                   id: producerTenant.id,
                   name: producerTenant.name,
                   kind: producerTenant.kind,
-                  contactMail: getLatestTenantContactEmail(producerTenant),
+                  contactMail: producerTenantContactMail,
+                  subUnitType: producerTenant.subUnitType,
+                  parentTenants: toBffApiParentTenants(
+                    producerTenant.parentTenants
+                  ),
                 },
               }
             : undefined,
@@ -1184,14 +1221,18 @@ export function catalogServiceBuilder(
       );
 
       return {
-        results: results.map((result) =>
-          enhanceProducerEService(
-            result,
-            requesterId,
-            delegations,
-            delegationTenants,
-            eserviceTemplates,
-            notifications.includes(result.id)
+        results: await Promise.all(
+          results.map((result) =>
+            enhanceProducerEService(
+              tenantProcessClient,
+              ctx,
+              result,
+              requesterId,
+              delegations,
+              delegationTenants,
+              eserviceTemplates,
+              notifications.includes(result.id)
+            )
           )
         ),
         pagination: {
@@ -1292,6 +1333,11 @@ export function catalogServiceBuilder(
         headers
       );
 
+      const producerTenantContactMail = await getOptionalTenantContact(
+        tenantProcessClient,
+        producerTenant.id,
+        { headers, logger }
+      );
       return {
         id: descriptor.id,
         version: descriptor.version,
@@ -1325,7 +1371,8 @@ export function catalogServiceBuilder(
           requesterTenant,
           consumerDelegators,
           hasProducerKeychain,
-          hasProducerKeychainKeys
+          hasProducerKeychainKeys,
+          producerTenantContactMail
         ),
         archivingSchedule: descriptor.archivingSchedule,
         templateRef:
@@ -2675,18 +2722,6 @@ export function catalogServiceBuilder(
           }
         );
       return { id: eservice.id };
-    },
-    getEserviceTemplateById: async (
-      templateId: EServiceTemplateId,
-      { headers, logger }: WithLogger<BffAppContext>
-    ): Promise<eserviceTemplateApi.EServiceTemplate> => {
-      logger.info(`Retrieving e-service template with id = ${templateId}`);
-      return await eserviceTemplateProcessClient.getEServiceTemplateById({
-        headers,
-        params: {
-          templateId,
-        },
-      });
     },
   };
 }

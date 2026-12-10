@@ -13,11 +13,13 @@
     "lint": "eslint .",
     "lint:openapi": "spectral lint ./open-api/!\\(selfcareV2ClientApi.yml\\|authorizationManagementApi.yaml\\|notifierApi.yml\\|apiGatewayApi.yml\\) --ruleset ../../.spectral.yaml",
     "check:openapi-additive": "tsx ./scripts/openApiAdditiveCheck.ts",
+    "check:openapi-existing-definitions": "tsx ./scripts/openApiExistingDefinitionsCheck.ts",
     "lint:autofix": "eslint . --fix",
     "start": "tsx -r 'dotenv-flow/config' --watch ./src/index.ts",
     "build": "tsc",
     "generate-model": "tsx ./generate.ts",
-    "clean-generated": "pnpm exec rm ./src/generated/*.ts"
+    "clean-generated": "pnpm exec rm ./src/generated/*.ts",
+    "test": "vitest run --config vitest.config.ts"
   },
   "keywords": [],
   "devDependencies": {

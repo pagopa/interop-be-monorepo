@@ -27,6 +27,10 @@ import {
   RiskAnalysisFormToValidate,
   MaintenanceAuthData,
   explicitPropertiesChecker,
+  deleteFiles,
+  PersonalDataPrevention,
+  DetectionRequest,
+  readPersonalDataRejection,
 } from "pagopa-interop-commons";
 import {
   agreementApprovalPolicy,
@@ -74,6 +78,7 @@ import {
   AsyncExchangeProperties,
   Technology,
   GracePeriodDays,
+  InternalError,
 } from "pagopa-interop-models";
 import { match, P } from "ts-pattern";
 
@@ -94,6 +99,7 @@ import {
   DEFAULT_DAILY_CALLS_TOTAL,
 } from "../model/domain/constants.js";
 import {
+  personalDataRejected,
   attributeNotFound,
   audienceCannotBeEmpty,
   descriptorAttributeGroupSupersetMissingInAttributesSeed,
@@ -145,6 +151,7 @@ import {
   ConsumerEServicesSortBy,
   defaultConsumerEServicesSortBy,
   defaultEServiceSortBy,
+  ProducerDashboardEServices,
   ProducerEServiceMonitoringAgreements,
   ProducerDashboardConsumerResult,
 } from "../model/domain/models.js";
@@ -1000,10 +1007,26 @@ async function cloneDocumentWithNewId(
 export function catalogServiceBuilder(
   dbInstance: DB,
   readModelService: ReadModelServiceSQL,
-  fileManager: FileManager
+  fileManager: FileManager,
+  personalDataPrevention: PersonalDataPrevention
 ) {
   const repository = eventRepository(dbInstance, catalogEventToBinaryData);
   return {
+    async getProducerDashboardEServices({
+      authData,
+      logger,
+    }: WithLogger<
+      AppContext<UIAuthData>
+    >): Promise<ProducerDashboardEServices> {
+      logger.info(`Getting producer dashboard for ${authData.organizationId}`);
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      return readModelService.getProducerDashboardEServices(
+        authData.organizationId
+      );
+    },
+
     async getEServiceById(
       eserviceId: EServiceId,
       {
@@ -1414,7 +1437,7 @@ export function catalogServiceBuilder(
       seed: catalogApi.EServiceSeed,
       ctx: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<EService>> {
-      ctx.logger.info(`Creating EService with name ${seed.name}`);
+      ctx.logger.info(`Creating EService`);
 
       await assertEServiceNameAvailableForProducer(
         seed.name,
@@ -1429,6 +1452,17 @@ export function catalogServiceBuilder(
       const { eService, events } = await innerCreateEService(
         { seed, template: undefined },
         readModelService,
+        ctx
+      );
+
+      await assertEserviceTextAllowed(
+        {
+          fields: [
+            { fieldId: "name", text: seed.name },
+            { fieldId: "description", text: seed.description },
+          ],
+        },
+        personalDataPrevention,
         ctx
       );
 
@@ -1451,6 +1485,7 @@ export function catalogServiceBuilder(
       return updateDraftEService(
         eserviceId,
         { type: "put", seed: eserviceSeed },
+        personalDataPrevention,
         readModelService,
         fileManager,
         repository,
@@ -1496,27 +1531,43 @@ export function catalogServiceBuilder(
         readModelService
       );
 
-      if (isDraft) {
-        const updatedEservice = prepareDraftEServiceUpdate(eservice.data, {
-          type: "patch",
-          seed: eserviceSeed,
-        });
+      const updatedDraftEservice = isDraft
+        ? prepareDraftEServiceUpdate(eservice.data, {
+            type: "patch",
+            seed: eserviceSeed,
+          })
+        : undefined;
 
-        await deleteEServiceInterfacesOnTechnologyChange(
-          eservice.data,
+      const fields = [
+        ...(name !== undefined ? [{ fieldId: "name", text: name }] : []),
+        ...(description !== undefined
+          ? [{ fieldId: "description", text: description }]
+          : []),
+      ];
+      await assertEserviceTextAllowed({ fields }, personalDataPrevention, ctx);
+
+      if (updatedDraftEservice !== undefined) {
+        const updatedEservice = updatedDraftEservice;
+
+        const interfacePathsToDelete =
+          getEServiceInterfacePathsOnTechnologyChange(
+            eservice.data,
+            updatedEservice
+          );
+        const updateEvent = toCreateEventEServiceUpdated(
+          eserviceId,
+          eservice.metadata.version,
           updatedEservice,
-          fileManager,
-          ctx.logger
+          ctx.correlationId
         );
 
-        const event = await repository.createEvent(
-          toCreateEventEServiceUpdated(
-            eserviceId,
-            eservice.metadata.version,
-            updatedEservice,
-            ctx.correlationId
-          )
-        );
+        const event = await repository.createEvent(updateEvent);
+        await deleteFiles({
+          fileManager,
+          bucket: config.s3Bucket,
+          paths: interfacePathsToDelete,
+          logger: ctx.logger,
+        });
 
         return {
           data: updatedEservice,
@@ -1665,11 +1716,9 @@ export function catalogServiceBuilder(
         );
         await repository.createEvent(eserviceDeletionEvent);
       } else {
-        const eserviceWithoutDescriptors = await deleteInactiveDescriptorLogic(
+        const eserviceWithoutDescriptors = removeDescriptor(
           eservice.data,
-          eservice.data.descriptors[0],
-          fileManager,
-          logger
+          eservice.data.descriptors[0]
         );
         const descriptorDeletionEvent =
           toCreateEventEServiceDraftDescriptorDeleted(
@@ -1683,10 +1732,18 @@ export function catalogServiceBuilder(
           eserviceWithoutDescriptors,
           correlationId
         );
-        await repository.createEvents([
-          descriptorDeletionEvent,
-          eserviceDeletionEvent,
-        ]);
+        const documentPathsToDelete = getDescriptorDocumentPaths(
+          eservice.data.descriptors[0]
+        );
+        const deletionEvents = [descriptorDeletionEvent, eserviceDeletionEvent];
+
+        await repository.createEvents(deletionEvents);
+        await deleteFiles({
+          fileManager,
+          bucket: config.s3Bucket,
+          paths: documentPathsToDelete,
+          logger,
+        });
       }
     },
 
@@ -1721,13 +1778,8 @@ export function catalogServiceBuilder(
         body.gracePeriodDays
       );
 
-      const updatedEService = await processEserviceArchiving(
-        requestDate,
-        eservice.data,
-        body,
-        fileManager,
-        logger
-      );
+      const { eservice: updatedEService, documentPathsToDelete } =
+        await processEserviceArchiving(requestDate, eservice.data, body);
 
       const event = toCreateEventEServiceArchivingScheduled(
         eservice.metadata.version,
@@ -1735,6 +1787,12 @@ export function catalogServiceBuilder(
         correlationId
       );
       const createdEvent = await repository.createEvent(event);
+      await deleteFiles({
+        fileManager,
+        bucket: config.s3Bucket,
+        paths: documentPathsToDelete,
+        logger,
+      });
 
       return {
         data: updatedEService,
@@ -1795,24 +1853,26 @@ export function catalogServiceBuilder(
         eserviceId
       );
 
-      const archivableEservice = await processEserviceArchiving(
-        now,
-        updatedEService,
-        {
+      const { eservice: archivableEservice, documentPathsToDelete } =
+        await processEserviceArchiving(now, updatedEService, {
           gracePeriodDays: lastRequest.gracePeriodDays,
           archivingReason: lastRequest.archivingReason,
-        },
-        fileManager,
-        logger
-      );
+        });
 
-      const event = await repository.createEvent(
+      const approvalEvent =
         toCreateEventEServiceArchivingRequestApprovedByDelegator(
           eservice.metadata.version,
           archivableEservice,
           correlationId
-        )
-      );
+        );
+
+      const event = await repository.createEvent(approvalEvent);
+      await deleteFiles({
+        fileManager,
+        bucket: config.s3Bucket,
+        paths: documentPathsToDelete,
+        logger,
+      });
       return {
         data: archivableEservice,
         metadata: {
@@ -1970,8 +2030,6 @@ export function catalogServiceBuilder(
         assertDocumentDeletableDescriptorState(descriptor);
       }
 
-      await fileManager.delete(config.s3Bucket, document.path, logger);
-
       const newEservice: EService = {
         ...eservice.data,
         descriptors: eservice.data.descriptors.map((d: Descriptor) =>
@@ -2022,6 +2080,12 @@ export function catalogServiceBuilder(
             );
 
       const createdEvent = await repository.createEvent(event);
+      await deleteFiles({
+        fileManager,
+        bucket: config.s3Bucket,
+        paths: [document.path],
+        logger,
+      });
 
       return {
         data: newEservice,
@@ -2324,13 +2388,10 @@ export function catalogServiceBuilder(
         throw notValidDescriptorState(descriptorId, descriptor.state);
       }
 
-      const eserviceAfterDescriptorDeletion =
-        await deleteInactiveDescriptorLogic(
-          eservice.data,
-          descriptor,
-          fileManager,
-          logger
-        );
+      const eserviceAfterDescriptorDeletion = removeDescriptor(
+        eservice.data,
+        descriptor
+      );
 
       const descriptorDeletionEvent =
         toCreateEventEServiceDraftDescriptorDeleted(
@@ -2339,6 +2400,7 @@ export function catalogServiceBuilder(
           descriptorId,
           correlationId
         );
+      const documentPathsToDelete = getDescriptorDocumentPaths(descriptor);
 
       if (eserviceAfterDescriptorDeletion.descriptors.length === 0) {
         const eserviceDeletionEvent = toCreateEventEServiceDeleted(
@@ -2346,14 +2408,25 @@ export function catalogServiceBuilder(
           eserviceAfterDescriptorDeletion,
           correlationId
         );
-        await repository.createEvents([
-          descriptorDeletionEvent,
-          eserviceDeletionEvent,
-        ]);
+        const deletionEvents = [descriptorDeletionEvent, eserviceDeletionEvent];
+
+        await repository.createEvents(deletionEvents);
+        await deleteFiles({
+          fileManager,
+          bucket: config.s3Bucket,
+          paths: documentPathsToDelete,
+          logger,
+        });
 
         return undefined;
       } else {
         const event = await repository.createEvent(descriptorDeletionEvent);
+        await deleteFiles({
+          fileManager,
+          bucket: config.s3Bucket,
+          paths: documentPathsToDelete,
+          logger,
+        });
 
         return {
           data: eserviceAfterDescriptorDeletion,
@@ -3630,6 +3703,12 @@ export function catalogServiceBuilder(
 
       assertUpdatedDescriptionDiffersFromCurrent(description, eservice.data);
 
+      await assertEserviceTextAllowed(
+        { fields: [{ fieldId: "description", text: description }] },
+        personalDataPrevention,
+        { correlationId, logger }
+      );
+
       const event = await repository.createEvent(
         toCreateEventEServiceDescriptionUpdated(
           eservice.metadata.version,
@@ -3780,6 +3859,12 @@ export function catalogServiceBuilder(
         ...eservice.data,
         name,
       };
+
+      await assertEserviceTextAllowed(
+        { fields: [{ fieldId: "name", text: name }] },
+        personalDataPrevention,
+        { correlationId, logger }
+      );
 
       const event = await repository.createEvent(
         toCreateEventEServiceNameUpdated(
@@ -4867,14 +4952,12 @@ export function catalogServiceBuilder(
         return;
       }
 
-      await fileManager.delete(config.s3Bucket, document.path, logger);
-
       const newEservice: EService = replaceDescriptor(eservice.data, {
         ...descriptor,
         docs: descriptor.docs.filter((doc) => doc.id !== documentId),
       });
 
-      await repository.createEvent(
+      const deletionEvent =
         toCreateEventEServiceDescriptorDocumentDeletedByTemplateUpdate(
           eserviceId,
           eservice.metadata.version,
@@ -4884,8 +4967,15 @@ export function catalogServiceBuilder(
             eservice: newEservice,
           },
           correlationId
-        )
-      );
+        );
+
+      await repository.createEvent(deletionEvent);
+      await deleteFiles({
+        fileManager,
+        bucket: config.s3Bucket,
+        paths: [document.path],
+        logger,
+      });
     },
 
     async innerUpdateTemplateInstanceDescriptorDocument(
@@ -5729,10 +5819,8 @@ export function catalogServiceBuilder(
 async function processEserviceArchiving(
   requestDate: Date,
   eservice: EService,
-  body: catalogApi.EServiceArchivingSeed,
-  fileManager: FileManager,
-  logger: Logger
-): Promise<EService> {
+  body: catalogApi.EServiceArchivingSeed
+): Promise<{ eservice: EService; documentPathsToDelete: string[] }> {
   const draftOrWaiting = eservice.descriptors.find(
     (d) =>
       d.state === descriptorState.draft ||
@@ -5740,12 +5828,7 @@ async function processEserviceArchiving(
   );
 
   const eserviceAfterCleanup = draftOrWaiting
-    ? await deleteInactiveDescriptorLogic(
-        eservice,
-        draftOrWaiting,
-        fileManager,
-        logger
-      )
+    ? removeDescriptor(eservice, draftOrWaiting)
     : eservice;
 
   const descriptors = await Promise.all(
@@ -5783,28 +5866,27 @@ async function processEserviceArchiving(
   );
 
   return {
-    ...eservice,
-    archivingReason: body.archivingReason,
-    descriptors,
+    eservice: {
+      ...eservice,
+      archivingReason: body.archivingReason,
+      descriptors,
+    },
+    documentPathsToDelete: draftOrWaiting
+      ? getDescriptorDocumentPaths(draftOrWaiting)
+      : [],
   };
 }
 
-async function deleteInactiveDescriptorLogic(
+function removeDescriptor(
   eservice: EService,
-  descriptor: Descriptor,
-  fileManager: FileManager,
-  logger: Logger
-): Promise<EService> {
-  await deleteDescriptorInterfaceAndDocs(descriptor, fileManager, logger);
-
-  const eserviceAfterDescriptorDeletion: EService = {
+  descriptor: Descriptor
+): EService {
+  return {
     ...eservice,
     descriptors: eservice.descriptors.filter(
       (d: Descriptor) => d.id !== descriptor.id
     ),
   };
-
-  return eserviceAfterDescriptorDeletion;
 }
 
 async function processDescriptorArchiving(
@@ -5959,32 +6041,12 @@ async function applyVisibilityToEService(
   throw eServiceNotFound(eservice.id);
 }
 
-const deleteDescriptorInterfaceAndDocs = async (
-  descriptor: Descriptor,
-  fileManager: FileManager,
-  logger: Logger
-): Promise<void> => {
-  const descriptorInterface = descriptor.interface;
-  if (descriptorInterface !== undefined) {
-    await fileManager.delete(config.s3Bucket, descriptorInterface.path, logger);
-  }
-
-  const asyncExchangeCallbackInterface =
-    descriptor.asyncExchangeCallbackInterface;
-  if (asyncExchangeCallbackInterface !== undefined) {
-    await fileManager.delete(
-      config.s3Bucket,
-      asyncExchangeCallbackInterface.path,
-      logger
-    );
-  }
-
-  const deleteDescriptorDocs = descriptor.docs.map((doc: Document) =>
-    fileManager.delete(config.s3Bucket, doc.path, logger)
-  );
-
-  await Promise.all(deleteDescriptorDocs);
-};
+const getDescriptorDocumentPaths = (descriptor: Descriptor): string[] =>
+  [
+    descriptor.interface,
+    descriptor.asyncExchangeCallbackInterface,
+    ...descriptor.docs,
+  ].flatMap((document) => (document ? [document.path] : []));
 
 const processDescriptorPublication = async (
   eservice: EService,
@@ -6373,38 +6435,51 @@ async function validateNewEserviceDescriptionAndName(
   }
 }
 
-async function deleteEServiceInterfacesOnTechnologyChange(
+function getEServiceInterfacePathsOnTechnologyChange(
   eservice: EService,
-  updatedEService: EService,
-  fileManager: FileManager,
-  logger: Logger
-): Promise<void> {
+  updatedEService: EService
+): string[] {
   if (updatedEService.technology === eservice.technology) {
+    return [];
+  }
+  return eservice.descriptors.flatMap((descriptor) =>
+    [descriptor.interface, descriptor.asyncExchangeCallbackInterface].flatMap(
+      (document) => (document ? [document.path] : [])
+    )
+  );
+}
+
+async function assertEserviceTextAllowed(
+  request: DetectionRequest,
+  personalDataPrevention: PersonalDataPrevention,
+  { correlationId, logger }: WithLogger<Pick<AppContext, "correlationId">>
+): Promise<void> {
+  if (
+    request.fields.length === 0 ||
+    !isFeatureFlagEnabled(config, "featureFlagPersonalDataPrevention")
+  ) {
     return;
   }
-  await Promise.all(
-    eservice.descriptors.map(async (descriptor) => {
-      if (descriptor.interface !== undefined) {
-        await fileManager.delete(
-          config.s3Bucket,
-          descriptor.interface.path,
-          logger
-        );
-      }
-      if (descriptor.asyncExchangeCallbackInterface !== undefined) {
-        await fileManager.delete(
-          config.s3Bucket,
-          descriptor.asyncExchangeCallbackInterface.path,
-          logger
-        );
-      }
-    })
-  );
+  try {
+    await personalDataPrevention.assertAllowed(request, {
+      correlationId,
+      logger,
+    });
+  } catch (error) {
+    if (
+      error instanceof InternalError &&
+      error.code === "PERSONAL_DATA_REJECTED"
+    ) {
+      throw personalDataRejected(readPersonalDataRejection(error));
+    }
+    throw error;
+  }
 }
 
 async function updateDraftEService(
   eserviceId: EServiceId,
   typeAndSeed: { type: "put"; seed: catalogApi.UpdateEServiceSeed },
+  personalDataPrevention: PersonalDataPrevention,
   readModelService: ReadModelServiceSQL,
   fileManager: FileManager,
   repository: ReturnType<typeof eventRepository<EServiceEvent>>,
@@ -6431,21 +6506,35 @@ async function updateDraftEService(
     typeAndSeed
   );
 
-  await deleteEServiceInterfacesOnTechnologyChange(
-    eservice.data,
-    updatedEService,
-    fileManager,
-    logger
+  await assertEserviceTextAllowed(
+    {
+      fields: [
+        { fieldId: "name", text: typeAndSeed.seed.name },
+        { fieldId: "description", text: typeAndSeed.seed.description },
+      ],
+    },
+    personalDataPrevention,
+    { correlationId, logger }
   );
 
-  const event = await repository.createEvent(
-    toCreateEventEServiceUpdated(
-      eserviceId,
-      eservice.metadata.version,
-      updatedEService,
-      correlationId
-    )
+  const interfacePathsToDelete = getEServiceInterfacePathsOnTechnologyChange(
+    eservice.data,
+    updatedEService
   );
+  const updateEvent = toCreateEventEServiceUpdated(
+    eserviceId,
+    eservice.metadata.version,
+    updatedEService,
+    correlationId
+  );
+
+  const event = await repository.createEvent(updateEvent);
+  await deleteFiles({
+    fileManager,
+    bucket: config.s3Bucket,
+    paths: interfacePathsToDelete,
+    logger,
+  });
   return { data: updatedEService, metadata: { version: event.newVersion } };
 }
 

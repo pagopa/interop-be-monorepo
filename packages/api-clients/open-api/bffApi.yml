@@ -833,51 +833,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-  "/agreements/{agreementId}/contract":
-    parameters:
-      - name: agreementId
-        in: path
-        description: The identifier of the agreement
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      tags:
-        - agreements
-      summary: retrieves the agreement contract
-      description: returns the agreement contract for a given agreementId
-      operationId: getAgreementContract
-      responses:
-        "200":
-          description: Agreement contract retrieved
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-          headers:
-            "X-Rate-Limit-Limit":
-              schema:
-                type: integer
-                format: int32
-              description: Max allowed requests within time interval
-            "X-Rate-Limit-Remaining":
-              schema:
-                type: integer
-                format: int32
-              description: Remaining requests within time interval
-            "X-Rate-Limit-Interval":
-              schema:
-                type: integer
-                format: int32
-              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
   "/agreements/{agreementId}/submit":
     post:
       tags:
@@ -3937,7 +3892,8 @@ paths:
       tags:
         - eservices
       summary: Update an e-service description
-      description: Update an e-service description
+      description: >-
+        Update an e-service description
       operationId: updateEServiceDescription
       parameters:
         - name: eServiceId
@@ -4081,6 +4037,8 @@ paths:
                 type: integer
                 format: int32
               description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -5715,7 +5673,7 @@ paths:
       tags:
         - purposes
       operationId: createPurpose
-      description: Creates the Purpose
+      description: Creates a purpose for an e-service in DELIVER mode
       responses:
         "200":
           description: Purpose created
@@ -6079,67 +6037,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-  /purposes/{purposeId}/versions/{versionId}/documents/{documentId}:
-    get:
-      security:
-        - bearerAuth: []
-      tags:
-        - purposes
-      summary: Get an Risk Analysis document
-      description: Get a Risk Analysis document
-      operationId: getRiskAnalysisDocument
-      parameters:
-        - name: purposeId
-          in: path
-          description: the purpose id
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: versionId
-          in: path
-          description: the version Id
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: documentId
-          in: path
-          description: the document id
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "200":
-          description: Risk Analysis document retrieved
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-          headers:
-            "X-Rate-Limit-Limit":
-              schema:
-                type: integer
-                format: int32
-              description: Max allowed requests within time interval
-            "X-Rate-Limit-Remaining":
-              schema:
-                type: integer
-                format: int32
-              description: Remaining requests within time interval
-            "X-Rate-Limit-Interval":
-              schema:
-                type: integer
-                format: int32
-              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
   /purposes/{purposeId}/versions/{versionId}/signedDocuments/{documentId}:
     get:
       security:
@@ -7015,6 +6912,7 @@ paths:
       summary: Link a resource to a purpose template
       description: |
         Link a single resource (concrete e-service or e-service template) to a purpose template.
+        E-service templates in RECEIVE mode cannot be linked.
         The kind of resource is specified by the `resourceKind` discriminator in the request body.
         Symmetric to the unified retrieval endpoint `/linkableResources`.
         Returns the created link with its `resourceKind` discriminator (raw link, no enrichment).
@@ -7611,51 +7509,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-  /purposeTemplates/{purposeTemplateId}/riskAnalysisDocument:
-    parameters:
-      - name: purposeTemplateId
-        in: path
-        description: The identifier of the Purpose Template
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      tags:
-        - purposeTemplates
-      summary: Downloads the unsigned Risk Analysis Template document
-      description: Returns the unsigned Risk Analysis Template document file for a given purposeTemplateId
-      operationId: getRiskAnalysisTemplateDocument
-      responses:
-        "200":
-          description: Risk Analysis Template unsigned document retrieved
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-          headers:
-            "X-Rate-Limit-Limit":
-              schema:
-                type: integer
-                format: int32
-              description: Max allowed requests within time interval
-            "X-Rate-Limit-Remaining":
-              schema:
-                type: integer
-                format: int32
-              description: Remaining requests within time interval
-            "X-Rate-Limit-Interval":
-              schema:
-                type: integer
-                format: int32
-              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
   /purposeTemplates/{purposeTemplateId}/riskAnalysisDocument/signed:
     parameters:
       - name: purposeTemplateId
@@ -9257,6 +9110,85 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /tenants/{tenantId}/contact:
+    parameters:
+      - name: tenantId
+        in: path
+        description: the tenant id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - tenants
+      summary: Set or replace the current tenant contact
+      description: Creates a new contact and assigns it to the tenant, including when the same address is submitted again.
+      operationId: setTenantContact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantContactSeed"
+      responses:
+        "204":
+          description: Tenant contact assigned
+          headers:
+            "X-Rate-Limit-Limit":
+              schema:
+                type: integer
+                format: int32
+              description: Max allowed requests within time interval
+            "X-Rate-Limit-Remaining":
+              schema:
+                type: integer
+                format: int32
+              description: Remaining requests within time interval
+            "X-Rate-Limit-Interval":
+              schema:
+                type: integer
+                format: int32
+              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags:
+        - tenants
+      summary: Remove the current tenant contact if present
+      description: Removes the current association and succeeds even when the tenant already has no contact.
+      operationId: deleteTenantContact
+      responses:
+        "204":
+          description: Tenant contact absent
+          headers:
+            "X-Rate-Limit-Limit":
+              schema:
+                type: integer
+                format: int32
+              description: Max allowed requests within time interval
+            "X-Rate-Limit-Remaining":
+              schema:
+                type: integer
+                format: int32
+              description: Remaining requests within time interval
+            "X-Rate-Limit-Interval":
+              schema:
+                type: integer
+                format: int32
+              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   "/tenants":
     parameters:
       - in: query
@@ -11966,56 +11898,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-  "/delegations/{delegationId}/contracts/{contractId}":
-    parameters:
-      - name: delegationId
-        in: path
-        schema:
-          type: string
-          format: uuid
-        required: true
-      - name: contractId
-        in: path
-        schema:
-          type: string
-          format: uuid
-        required: true
-    get:
-      tags:
-        - delegations
-      summary: Retrieve a contract of a delegation
-      description: Retrieve a contract of a delegation
-      operationId: getDelegationContract
-      responses:
-        "200":
-          description: Contract retrieved
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-          headers:
-            "X-Rate-Limit-Limit":
-              schema:
-                type: integer
-                format: int32
-              description: Max allowed requests within time interval
-            "X-Rate-Limit-Remaining":
-              schema:
-                type: integer
-                format: int32
-              description: Remaining requests within time interval
-            "X-Rate-Limit-Interval":
-              schema:
-                type: integer
-                format: int32
-              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
   /delegations/{delegationId}/signedContract/{contractId}:
     parameters:
       - name: delegationId
@@ -16509,8 +16391,6 @@ components:
           type: boolean
         suspendedByPlatform:
           type: boolean
-        isContractPresent:
-          type: boolean
         consumerNotes:
           type: string
         rejectionReason:
@@ -16544,7 +16424,6 @@ components:
         - declaredAttributes
         - consumerDocuments
         - createdAt
-        - isContractPresent
         - isDocumentReady
     Agreements:
       type: object
@@ -17267,6 +17146,15 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         kind:
           $ref: "#/components/schemas/TenantKind"
         contactMail:
@@ -17274,6 +17162,8 @@ components:
         hasUnreadNotifications:
           type: boolean
           description: Indicates if there are unread notifications for this organization
+        selfcareId:
+          type: string
     CatalogTenant:
       type: object
       additionalProperties: false
@@ -17286,6 +17176,15 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         hasUnreadNotifications:
           type: boolean
           description: Indicates if there are unread notifications for this organization
@@ -18141,6 +18040,7 @@ components:
           $ref: "#/components/schemas/KeyUse"
         alg:
           type: string
+          maxLength: 20
           description: "The algorithm type of the key."
         name:
           type: string
@@ -18516,8 +18416,6 @@ components:
           format: int32
           minimum: 1
           maximum: 1000000000
-        riskAnalysisDocument:
-          $ref: "#/components/schemas/PurposeVersionDocument"
         rejectionReason:
           type: string
         signedContract:
@@ -18528,22 +18426,6 @@ components:
         - dailyCalls
         - createdAt
       description: business representation of a purpose version
-    PurposeVersionDocument:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - contentType
-        - createdAt
-      properties:
-        id:
-          type: string
-          format: uuid
-        contentType:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
     PurposeVersionResource:
       type: object
       additionalProperties: false
@@ -18934,6 +18816,9 @@ components:
         creationTime:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - id
         - description
@@ -18993,6 +18878,15 @@ components:
           format: uuid
         tenantName:
           type: string
+        tenantSubUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         attributeId:
           type: string
           format: uuid
@@ -19162,6 +19056,15 @@ components:
       required:
         - kind
         - address
+    TenantContactSeed:
+      type: object
+      additionalProperties: false
+      required:
+        - address
+      properties:
+        address:
+          type: string
+          format: email
     Tenants:
       title: Tenants
       type: object
@@ -19239,6 +19142,15 @@ components:
           type: string
         logoUrl:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
       required:
         - id
         - name
@@ -19275,6 +19187,13 @@ components:
           format: date-time
         subUnitType:
           $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         selfcareInstitutionType:
           type: string
         remoteIds:
@@ -19293,6 +19212,21 @@ components:
       enum:
         - AOO
         - UO
+    ParentTenant:
+      type: object
+      additionalProperties: false
+      description: Parent tenant in the organizational hierarchy.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+      required:
+        - id
+        - name
     TenantAttributes:
       type: object
       additionalProperties: false
@@ -19420,6 +19354,9 @@ components:
         revocationTimestamp:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - kind
         - id
@@ -19451,6 +19388,9 @@ components:
           format: int32
           minimum: 1
           maximum: 1000000000
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - kind
         - id
@@ -19745,6 +19685,15 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
       required:
         - id
         - name
@@ -19777,6 +19726,15 @@ components:
           format: uuid
         producerName:
           type: string
+        producerSubUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        producerParentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         descriptors:
           type: array
           items:
@@ -19800,10 +19758,6 @@ components:
           $ref: "#/components/schemas/DelegationTenant"
         delegator:
           $ref: "#/components/schemas/DelegationTenant"
-        activationContract:
-          $ref: "#/components/schemas/Document"
-        revocationContract:
-          $ref: "#/components/schemas/Document"
         createdAt:
           type: string
           format: date-time
@@ -19888,6 +19842,8 @@ components:
       properties:
         rejectionReason:
           type: string
+          minLength: 1
+          maxLength: 250
       required:
         - rejectionReason
     EServiceTemplateNameUpdateSeed:
@@ -20287,6 +20243,14 @@ components:
           format: uuid
         producerName:
           type: string
+        producerSubUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        producerParentTenants:
+          type: array
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         latestDescriptor:
           $ref: "#/components/schemas/CompactDescriptor"
         descriptors:
