@@ -1,12 +1,8 @@
 import { ZodiosEndpointDefinitions } from "@zodios/core";
 import { ZodiosRouter, zodiosRouter } from "@zodios/express";
 import { constants } from "http2";
-import {
-  CorrelationId,
-  generateId,
-  Problem,
-  ProblemSchema,
-} from "pagopa-interop-models";
+import { CorrelationId, generateId, Problem } from "pagopa-interop-models";
+import { z } from "zod";
 
 import { ExpressContext } from "../context/context.js";
 
@@ -14,7 +10,7 @@ type RequiresHealthStatus = [
   {
     method: "get";
     path: "/status";
-    response: typeof ProblemSchema;
+    response: z.ZodType<Problem>;
   },
 ];
 

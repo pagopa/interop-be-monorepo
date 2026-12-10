@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS domains.attribute (
   origin VARCHAR(2048),
   name VARCHAR(2048) NOT NULL,
   creation_time TIMESTAMP WITH TIME ZONE NOT NULL,
+  subunit_propagation_enabled BOOLEAN,
   deleted BOOLEAN,
   PRIMARY KEY (id)
 );
@@ -433,6 +434,9 @@ CREATE TABLE IF NOT EXISTS domains.tenant (
   name VARCHAR(2048) NOT NULL,
   onboarded_at TIMESTAMP WITH TIME ZONE,
   sub_unit_type VARCHAR(2048),
+  parent_tenant_id VARCHAR(36),
+  root_tenant_id VARCHAR(36),
+  contact_id VARCHAR(36),
   deleted BOOLEAN,
   PRIMARY KEY (id)
 );
@@ -445,18 +449,6 @@ CREATE TABLE IF NOT EXISTS domains.tenant_remote_id (
   assignment_timestamp TIMESTAMP WITH TIME ZONE NOT NULL,
   deleted BOOLEAN,
   PRIMARY KEY (tenant_id, origin)
-);
-
-CREATE TABLE IF NOT EXISTS domains.tenant_mail (
-  id VARCHAR(2048),
-  tenant_id VARCHAR(36) NOT NULL REFERENCES domains.tenant (id),
-  metadata_version INTEGER NOT NULL,
-  kind VARCHAR(2048) NOT NULL,
-  address VARCHAR(2048) NOT NULL,
-  description VARCHAR(2048) NULL,
-  created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-  deleted BOOLEAN,
-  PRIMARY KEY (id, tenant_id, created_at)
 );
 
 CREATE TABLE IF NOT EXISTS domains.tenant_certified_attribute (
