@@ -240,7 +240,7 @@ function resolveAooUoAttributeNameCollisions(
     if (suffixedNameAlreadyUsed) {
       if (attributeKeysToCreate.has(toAttributeKey(attribute))) {
         loggerInstance.error(
-          `Skipping creation of certified attribute identifying an AOO/UO ${attribute.origin}/${attribute.code} with name "${suffixedName}": generated attribute name is already in use`
+          `Skipping creation of certified attribute identifying an AOO/UO ${attribute.origin}/${attribute.code}: generated attribute name is already in use`
         );
       }
       continue;

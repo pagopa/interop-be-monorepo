@@ -321,7 +321,7 @@ describe("NewAttributes", async () => {
       ["U003", `${uoWithoutAooAttributeName} (U003)`],
     ]);
     expect(error).toHaveBeenCalledWith(
-      `Skipping creation of certified attribute identifying an AOO/UO IPA/U002 with name "${uoWithoutAooAttributeNameWithCode}": generated attribute name is already in use`
+      "Skipping creation of certified attribute identifying an AOO/UO IPA/U002: generated attribute name is already in use"
     );
   });
 
@@ -356,7 +356,7 @@ describe("NewAttributes", async () => {
     expect(result.map((a) => a.code)).toEqual(["A000", "A002"]);
     expect(result[1].name).toBe("Unit di Entity (A002)");
     expect(error).toHaveBeenCalledWith(
-      'Skipping creation of certified attribute identifying an AOO/UO IPA/A001 with name "Unit di Entity (A001)": generated attribute name is already in use'
+      "Skipping creation of certified attribute identifying an AOO/UO IPA/A001: generated attribute name is already in use"
     );
   });
 

@@ -543,7 +543,7 @@ export async function createNewAttributes(
       createdAttributes.push(attribute);
     } catch (error: unknown) {
       loggerInstance.error(
-        `Failed creation of attribute ${attribute.origin}/${attribute.code} with name "${attribute.name}". ${describeHttpError(error)}`
+        `Failed creation of attribute ${attribute.origin}/${attribute.code}. ${describeHttpError(error)}`
       );
       failures.push(attribute);
     }
@@ -571,7 +571,7 @@ export async function createNewAttributes(
 
   for (const attribute of missingAttributes) {
     loggerInstance.error(
-      `Failed retrieval of attribute ${attribute.origin}/${attribute.code} with name "${attribute.name}". Attribute not found in the read model after ${maxRetries} attempts`
+      `Failed retrieval of attribute ${attribute.origin}/${attribute.code}. Attribute not found in the read model after ${maxRetries} attempts`
     );
     failures.push(attribute);
   }
