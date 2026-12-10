@@ -1,5 +1,6 @@
 /* eslint-disable max-classes-per-file */
 import { AxiosError, isAxiosError } from "axios";
+import { DrizzleQueryError } from "drizzle-orm";
 import { constants } from "http2";
 import { P, match } from "ts-pattern";
 import { z, ZodError } from "zod";
@@ -22,6 +23,34 @@ const {
 
 export const emptyErrorMapper = (): number => HTTP_STATUS_INTERNAL_SERVER_ERROR;
 
+export const ProblemError = z.strictObject({
+  code: z.string(),
+  detail: z.string(),
+  fieldId: z.string().optional(),
+  detectedCategories: z.array(z.string()).optional(),
+});
+export type ProblemError = z.infer<typeof ProblemError>;
+
+type PublicProblemError = Pick<ProblemError, "code" | "detail">;
+
+function toPublicProblemError({
+  code,
+  detail,
+}: ProblemError): PublicProblemError {
+  return { code, detail };
+}
+
+type ApiErrorItem<T> = Omit<ProblemError, "code"> & { code: T };
+
+type ApiErrorInput<T> = {
+  code: T;
+  title: string;
+  detail: string;
+} & (
+  | { errors?: Error[]; problemErrors?: never }
+  | { errors?: never; problemErrors: Array<ApiErrorItem<T>> }
+);
+
 export class ApiError<T> extends Error {
   /* TODO consider refactoring how the code property is used:
     From the API point of view, it is an info present only in the single error
@@ -32,27 +61,37 @@ export class ApiError<T> extends Error {
   public code: T;
   public title: string;
   public detail: string;
-  public errors: Array<{ code: T; detail: string }>;
+  public errors: Array<ApiErrorItem<T>>;
 
   constructor({
     code,
     title,
     detail,
     errors,
-  }: {
-    code: T;
-    title: string;
-    detail: string;
-    errors?: Error[];
-  }) {
+    problemErrors,
+  }: ApiErrorInput<T>) {
     super(detail);
     this.code = code;
     this.title = title;
     this.detail = detail;
-    this.errors =
-      errors && errors.length > 0
-        ? errors.map((e) => ({ code, detail: e.message }))
-        : [{ code, detail }];
+    if (problemErrors !== undefined) {
+      try {
+        if (errors !== undefined) {
+          throw new Error("Conflicting API error inputs");
+        }
+        // Runtime validates the item shape; the caller supplies the local code type T.
+        this.errors = ProblemError.array()
+          .nonempty()
+          .parse(problemErrors) as unknown as Array<ApiErrorItem<T>>;
+      } catch {
+        throw new Error("Invalid structured API errors");
+      }
+    } else {
+      this.errors =
+        errors && errors.length > 0
+          ? errors.map((e) => ({ code, detail: e.message }))
+          : [{ code, detail }];
+    }
   }
 }
 
@@ -66,11 +105,6 @@ export class InternalError<T> extends Error {
     this.detail = detail;
   }
 }
-
-const ProblemError = z.strictObject({
-  code: z.string(),
-  detail: z.string(),
-});
 
 export const ProblemSchema = z.strictObject({
   type: z.string(),
@@ -157,9 +191,13 @@ export function makeApiProblemBuilder<T extends string>(
       status: httpStatus,
       detail,
       correlationId,
-      errors: errors.map(({ code, detail }) => ({
+      errors: errors.map(({ code, detail, fieldId, detectedCategories }) => ({
         code: `${serviceErrorCode}-${allErrors[code]}`,
         detail,
+        ...(fieldId !== undefined ? { fieldId } : {}),
+        ...(detectedCategories !== undefined
+          ? { detectedCategories: [...detectedCategories] }
+          : {}),
       })),
     });
 
@@ -240,7 +278,10 @@ export function makeApiProblemBuilder<T extends string>(
             }
 
             logger.warn(problemLogString);
-            return receivedProblem;
+            return {
+              ...receivedProblem,
+              errors: receivedProblem.errors?.map(toPublicProblemError),
+            };
           } else {
             logger.warn(
               makeProblemLogString(
@@ -258,6 +299,10 @@ export function makeApiProblemBuilder<T extends string>(
         // return a generic problem
         const zodError = fromZodError(error);
         logger.error(makeProblemLogString(genericProblem, zodError));
+        return genericProblem;
+      })
+      .with(P.instanceOf(DrizzleQueryError), (error) => {
+        logger.error(makeProblemLogString(genericProblem, error.cause));
         return genericProblem;
       })
       .otherwise((error: unknown): Problem => {

@@ -10,6 +10,10 @@ import {
   inAppNotificationApi,
 } from "pagopa-interop-api-clients";
 import {
+  getMockTenantHierarchy,
+  GetMockTenantHierarchyParams,
+} from "pagopa-interop-commons-test";
+import {
   AgreementId,
   DescriptorId,
   EServiceId,
@@ -35,8 +39,6 @@ export const getMockBffApiDelegation = (): bffApi.Delegation & {
   eservice: generateMock(bffApi.DelegationEService.optional()),
   delegate: generateMock(bffApi.DelegationTenant),
   delegator: generateMock(bffApi.DelegationTenant),
-  activationContract: generateMock(bffApi.Document.optional()),
-  revocationContract: generateMock(bffApi.Document.optional()),
   createdAt: generateMock(z.string().datetime({ offset: true })),
   updatedAt: generateMock(z.string().datetime({ offset: true }).optional()),
   state: generateMock(bffApi.DelegationState),
@@ -700,10 +702,19 @@ export const getMockBffApiRejectDelegationPayload =
     rejectionReason: "reason",
   });
 
-export const getMockBffApiDelegationTenant = (): bffApi.DelegationTenant => ({
-  id: generateId(),
-  name: generateMock(z.string()),
-});
+export const getMockBffApiDelegationTenant = ({
+  populateHierarchy,
+}: GetMockTenantHierarchyParams = {}): bffApi.DelegationTenant => {
+  const { subUnitType, parentTenants } = getMockTenantHierarchy({
+    populateHierarchy,
+  });
+  return {
+    id: generateId(),
+    name: generateMock(z.string()),
+    ...(subUnitType !== undefined ? { subUnitType } : {}),
+    ...(parentTenants !== undefined ? { parentTenants } : {}),
+  };
+};
 
 export const getMockBffApiCompactEService = (): bffApi.CompactEService => ({
   id: generateId(),
@@ -915,12 +926,21 @@ export const getMockBffApiTenant = (): bffApi.Tenant & { id: TenantId } => ({
   subUnitType: generateMock(bffApi.TenantUnitType.optional()),
 });
 
-export const getMockBffApiCompactTenant = (): bffApi.CompactTenant => ({
-  id: generateId(),
-  selfcareId: generateMock(z.string().optional()),
-  name: generateMock(z.string()),
-  logoUrl: generateMock(z.string().optional()),
-});
+export const getMockBffApiCompactTenant = ({
+  populateHierarchy,
+}: GetMockTenantHierarchyParams = {}): bffApi.CompactTenant => {
+  const { subUnitType, parentTenants } = getMockTenantHierarchy({
+    populateHierarchy,
+  });
+  return {
+    id: generateId(),
+    selfcareId: generateMock(z.string().optional()),
+    name: generateMock(z.string()),
+    logoUrl: generateMock(z.string().optional()),
+    ...(subUnitType !== undefined ? { subUnitType } : {}),
+    ...(parentTenants !== undefined ? { parentTenants } : {}),
+  };
+};
 
 export const getMockBffApiVerifiedAttributesResponse =
   (): bffApi.VerifiedAttributesResponse => ({
@@ -963,6 +983,7 @@ export const getMockBffApiCertifiedAttributesResponse =
         z.union([
           z.object({
             kind: z.literal(tenantAttributeKind.certified),
+            subunitPropagationEnabled: z.boolean().optional(),
             id: z.string().uuid(),
             name: z.string(),
             description: z.string(),
@@ -974,6 +995,7 @@ export const getMockBffApiCertifiedAttributesResponse =
           }),
           z.object({
             kind: z.literal(tenantAttributeKind.certifiedDiscrete),
+            subunitPropagationEnabled: z.boolean().optional(),
             id: z.string().uuid(),
             name: z.string(),
             description: z.string(),
@@ -989,22 +1011,41 @@ export const getMockBffApiCertifiedAttributesResponse =
     ),
   });
 
-export const getMockBffApiRequesterCertifiedAttribute =
-  (): bffApi.RequesterCertifiedAttribute => ({
+export const getMockBffApiRequesterCertifiedAttribute = ({
+  populateTenantHierarchy,
+}: {
+  populateTenantHierarchy?: boolean;
+} = {}): bffApi.RequesterCertifiedAttribute => {
+  const { subUnitType, parentTenants } = getMockTenantHierarchy({
+    populateHierarchy: populateTenantHierarchy,
+  });
+  return {
     tenantId: generateId(),
     tenantName: generateMock(z.string()),
     attributeId: generateId(),
     attributeName: generateMock(z.string()),
     kind: tenantAttributeKind.certified,
-  });
+    ...(subUnitType !== undefined ? { tenantSubUnitType: subUnitType } : {}),
+    ...(parentTenants !== undefined ? { parentTenants } : {}),
+  };
+};
 
-export const getMockBffApiCompactOrganization =
-  (): bffApi.CompactOrganization => ({
+export const getMockBffApiCompactOrganization = ({
+  populateHierarchy,
+}: GetMockTenantHierarchyParams = {}): bffApi.CompactOrganization => {
+  const { subUnitType, parentTenants } = getMockTenantHierarchy({
+    populateHierarchy,
+  });
+  return {
     id: generateId(),
     name: generateMock(z.string()),
     kind: generateMock(bffApi.TenantKind.optional()),
     contactMail: generateMock(bffApi.Mail.optional()),
-  });
+    ...(subUnitType !== undefined ? { subUnitType } : {}),
+    ...(parentTenants !== undefined ? { parentTenants } : {}),
+    selfcareId: generateId(),
+  };
+};
 
 export const getMockBffApiUpdateEServiceTemplateVersionDocumentSeed =
   (): bffApi.UpdateEServiceTemplateVersionDocumentSeed => ({
@@ -1076,7 +1117,6 @@ export const getMockBffApiAgreement = (): bffApi.Agreement & {
   suspendedByConsumer: generateMock(z.boolean().optional()),
   suspendedByPlatform: generateMock(z.boolean().optional()),
   suspendedByProducer: generateMock(z.boolean().optional()),
-  isContractPresent: generateMock(z.boolean()),
   consumerNotes: generateMock(z.string().optional()),
   rejectionReason: generateMock(z.string().optional()),
   consumerDocuments: generateMock(z.array(bffApi.Document)),
@@ -1125,11 +1165,20 @@ export const getMockBffApiHasCertifiedAttributes =
     hasCertifiedAttributes: generateMock(z.boolean()),
   });
 
-export const getMockAgreementApiCompactOrganization =
-  (): agreementApi.CompactOrganization => ({
+export const getMockAgreementApiCompactOrganization = ({
+  populateHierarchy,
+}: GetMockTenantHierarchyParams = {}): agreementApi.CompactOrganization => {
+  const { subUnitType, parentTenants } = getMockTenantHierarchy({
+    populateHierarchy,
+  });
+  return {
     id: generateId(),
     name: generateMock(z.string()),
-  });
+    ...(subUnitType !== undefined ? { subUnitType } : {}),
+    ...(parentTenants !== undefined ? { parentTenants } : {}),
+    selfcareId: generateId(),
+  };
+};
 
 export const toBffCompactEServiceLight = (
   compactEService: agreementApi.CompactEService

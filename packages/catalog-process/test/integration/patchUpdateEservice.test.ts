@@ -36,7 +36,7 @@ import {
 } from "pagopa-interop-models";
 import { upsertEService } from "pagopa-interop-readmodel/testUtils";
 import { match } from "ts-pattern";
-import { vi, expect, describe, it } from "vitest";
+import { vi, expect, describe, it, beforeEach, afterEach } from "vitest";
 
 import { config } from "../../src/config/config.js";
 import {
@@ -62,6 +62,10 @@ import {
   postgresDB,
   readModelService,
   readModelDB,
+  prevention,
+  tokenGet,
+  detectionTransport,
+  countEserviceEvents,
 } from "../integrationUtils.js";
 
 function decodeEServicePatchEvent(
@@ -106,6 +110,240 @@ async function readPatchEvents(
   );
 }
 
+describe("patch personal data prevention", () => {
+  const originalFlag = config.featureFlagPersonalDataPrevention;
+  beforeEach(() => {
+    config.featureFlagPersonalDataPrevention = true;
+  });
+  afterEach(() => {
+    config.featureFlagPersonalDataPrevention = originalFlag;
+  });
+
+  describe.each([descriptorState.draft, descriptorState.published])(
+    "%s eservice",
+    (state) => {
+      it.each([
+        { name: "  Updated name  " },
+        { description: "  Updated description  " },
+        { name: "Updated name", description: "Updated description" },
+      ])("checks only supplied text in one batch: %j", async (seed) => {
+        const eservice = {
+          ...getMockEService(),
+          descriptors: [getMockDescriptor(state)],
+        };
+        await addOneEService(eservice);
+        const ctx = getMockContext({
+          authData: getMockAuthData(eservice.producerId),
+        });
+        const result = await catalogService.patchUpdateEService(
+          eservice.id,
+          seed,
+          ctx
+        );
+        expect(prevention.assertAllowed).toHaveBeenCalledExactlyOnceWith(
+          {
+            fields: Object.entries(seed).map(([fieldId, text]) => ({
+              fieldId,
+              text,
+            })),
+          },
+          { correlationId: ctx.correlationId, logger: ctx.logger }
+        );
+        expect(tokenGet).toHaveBeenCalledTimes(1);
+        expect(detectionTransport).toHaveBeenCalledTimes(1);
+        expect(result.data).toMatchObject(seed);
+        const events = await readPatchEvents(eservice.id);
+        expect(events).toHaveLength(
+          state === descriptorState.draft ? 1 : Object.keys(seed).length
+        );
+        expect(
+          decodeEServicePatchEvent(events[events.length - 1])
+        ).toMatchObject(seed);
+      });
+
+      it.each(["name", "description", "both"])(
+        "rejects %s without appending or deleting interfaces",
+        async (field) => {
+          const eservice: EService = {
+            ...getMockEService(),
+            technology: "Rest",
+            descriptors: [
+              { ...getMockDescriptor(state), interface: getMockDocument() },
+            ],
+          };
+          await addOneEService(eservice);
+          const seed = {
+            ...(field !== "description" ? { name: "Updated name" } : {}),
+            ...(field !== "name" ? { description: "Updated description" } : {}),
+            ...(state === descriptorState.draft
+              ? { technology: "SOAP" as const }
+              : {}),
+          };
+          detectionTransport.mockResolvedValueOnce({
+            results: Object.entries(seed)
+              .filter(([fieldId]) => fieldId !== "technology")
+              .map(([fieldId]) => ({
+                fieldId,
+                detectedCategories: ["EMAIL_ADDRESS"],
+              })),
+          });
+          const deletion = vi.spyOn(fileManager, "delete");
+          try {
+            await expect(
+              catalogService.patchUpdateEService(
+                eservice.id,
+                seed,
+                getMockContext({
+                  authData: getMockAuthData(eservice.producerId),
+                })
+              )
+            ).rejects.toMatchObject({ code: "personalDataRejected" });
+            expect(await countEserviceEvents(eservice.id)).toBe(1);
+            expect(await readPatchEvents(eservice.id)).toEqual([]);
+            expect(deletion).not.toHaveBeenCalled();
+          } finally {
+            deletion.mockRestore();
+          }
+        }
+      );
+
+      it("waits for the verdict before deleting interfaces or appending", async () => {
+        const eservice: EService = {
+          ...getMockEService(),
+          technology: "Rest",
+          descriptors: [
+            { ...getMockDescriptor(state), interface: getMockDocument() },
+          ],
+        };
+        await addOneEService(eservice);
+        let release!: () => void;
+        let entered!: () => void;
+        const started = new Promise<void>((resolve) => {
+          entered = resolve;
+        });
+        const verdict = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        prevention.assertAllowed.mockImplementationOnce(() => {
+          entered();
+          return verdict;
+        });
+        const deletion = vi
+          .spyOn(fileManager, "delete")
+          .mockResolvedValue(undefined);
+        const update = catalogService.patchUpdateEService(
+          eservice.id,
+          {
+            name: "Updated name",
+            description: "Updated description",
+            ...(state === descriptorState.draft
+              ? { technology: "SOAP" as const }
+              : {}),
+          },
+          getMockContext({ authData: getMockAuthData(eservice.producerId) })
+        );
+        try {
+          await started;
+          expect(await countEserviceEvents(eservice.id)).toBe(1);
+          expect(deletion).not.toHaveBeenCalled();
+        } finally {
+          release();
+          try {
+            await update;
+          } finally {
+            deletion.mockRestore();
+          }
+        }
+        expect(await countEserviceEvents(eservice.id)).toBe(
+          state === descriptorState.draft ? 2 : 3
+        );
+      });
+
+      it("skips prevention for omitted text", async () => {
+        const eservice = {
+          ...getMockEService(),
+          descriptors: [getMockDescriptor(state)],
+        };
+        await addOneEService(eservice);
+        await catalogService.patchUpdateEService(
+          eservice.id,
+          {},
+          getMockContext({ authData: getMockAuthData(eservice.producerId) })
+        );
+        expect(prevention.assertAllowed).not.toHaveBeenCalled();
+        expect(tokenGet).not.toHaveBeenCalled();
+        expect(detectionTransport).not.toHaveBeenCalled();
+      });
+
+      it("bypasses prevention with the flag off", async () => {
+        config.featureFlagPersonalDataPrevention = false;
+        const eservice = {
+          ...getMockEService(),
+          descriptors: [getMockDescriptor(state)],
+        };
+        await addOneEService(eservice);
+        const seed = {
+          name: "Updated name",
+          description: "Updated description",
+        };
+        const result = await catalogService.patchUpdateEService(
+          eservice.id,
+          seed,
+          getMockContext({ authData: getMockAuthData(eservice.producerId) })
+        );
+        expect(result.data).toMatchObject(seed);
+        expect(prevention.assertAllowed).not.toHaveBeenCalled();
+        expect(tokenGet).not.toHaveBeenCalled();
+        expect(detectionTransport).not.toHaveBeenCalled();
+      });
+
+      it("preserves capability fail-open on detector failure", async () => {
+        const eservice = {
+          ...getMockEService(),
+          descriptors: [getMockDescriptor(state)],
+        };
+        await addOneEService(eservice);
+        detectionTransport.mockRejectedValueOnce(
+          new Error("synthetic failure")
+        );
+        await expect(
+          catalogService.patchUpdateEService(
+            eservice.id,
+            { name: "Updated name", description: "Updated description" },
+            getMockContext({ authData: getMockAuthData(eservice.producerId) })
+          )
+        ).resolves.toMatchObject({
+          data: { name: "Updated name", description: "Updated description" },
+        });
+        expect(await countEserviceEvents(eservice.id)).toBe(
+          state === descriptorState.draft ? 2 : 3
+        );
+      });
+    }
+  );
+
+  it("keeps draft delegation validation before detection", async () => {
+    const eservice = {
+      ...getMockEService(),
+      descriptors: [getMockDescriptor(descriptorState.draft)],
+    };
+    await addOneEService(eservice);
+    await expect(
+      catalogService.patchUpdateEService(
+        eservice.id,
+        {
+          name: "Updated name",
+          isConsumerDelegable: false,
+          isClientAccessDelegable: true,
+        },
+        getMockContext({ authData: getMockAuthData(eservice.producerId) })
+      )
+    ).rejects.toThrowError(invalidDelegationFlags(false, true));
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(await countEserviceEvents(eservice.id)).toBe(1);
+  });
+});
+
 describe("patch update eService", () => {
   const mockEService: EService = {
     ...getMockEService(),
@@ -113,6 +351,10 @@ describe("patch update eService", () => {
     isSignalHubEnabled: false,
   };
   const mockDocument = getMockDocument();
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it.each([userRole.ADMIN_ROLE, userRole.API_ROLE])(
     "should atomically update metadata with UI role %s",
@@ -1095,34 +1337,51 @@ describe("patch update eService", () => {
     });
   });
 
-  it("should not persist an update when interface deletion fails", async () => {
+  it("should persist an update even when interface deletion fails", async () => {
+    const descriptor: Descriptor = {
+      ...getMockDescriptor(),
+      state: descriptorState.draft,
+      interface: mockDocument,
+    };
     const eservice: EService = {
       ...mockEService,
       technology: "Rest",
-      descriptors: [
-        {
-          ...getMockDescriptor(),
-          state: descriptorState.draft,
-          interface: mockDocument,
-        },
-      ],
+      descriptors: [descriptor],
     };
     await addOneEService(eservice);
-    const deletionError = new Error("Interface deletion failed");
     const deleteSpy = vi
       .spyOn(fileManager, "delete")
-      .mockRejectedValueOnce(deletionError);
+      .mockRejectedValueOnce(new Error("Interface deletion failed"));
+    const name = "Updated name";
 
-    await expect(
-      catalogService.patchUpdateEService(
-        eservice.id,
-        { name: "Updated name", technology: "SOAP" },
-        getMockContextM2MAdmin({ organizationId: eservice.producerId })
-      )
-    ).rejects.toThrow(deletionError);
+    const response = await catalogService.patchUpdateEService(
+      eservice.id,
+      { name, technology: "SOAP" },
+      getMockContextM2MAdmin({ organizationId: eservice.producerId })
+    );
 
-    expect(await readPatchEvents(eservice.id)).toEqual([]);
-    deleteSpy.mockRestore();
+    const expectedEService: EService = {
+      ...eservice,
+      name,
+      technology: "Soap",
+      descriptors: [{ ...descriptor, interface: undefined, serverUrls: [] }],
+    };
+    expect(response).toEqual({
+      data: expectedEService,
+      metadata: { version: 1 },
+    });
+    const events = await readPatchEvents(eservice.id);
+    expect(events).toMatchObject([
+      { type: "DraftEServiceUpdated", version: "1" },
+    ]);
+    expect(events.map(decodeEServicePatchEvent)).toEqual([
+      toEServiceV2(expectedEService),
+    ]);
+    expect(deleteSpy).toHaveBeenCalledWith(
+      config.s3Bucket,
+      mockDocument.path,
+      genericLogger
+    );
   });
 
   it("should write on event-store for the update of an e-service (delegate)", async () => {

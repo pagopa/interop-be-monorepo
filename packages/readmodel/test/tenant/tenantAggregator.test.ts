@@ -11,11 +11,13 @@ import {
 import {
   CertifiedDiscreteTenantAttribute,
   CertifiedTenantAttribute,
+  ContactId,
   DeclaredTenantAttribute,
   DelegationId,
   ExternalId,
   generateId,
   Tenant,
+  TenantId,
   TenantFeatureCertifier,
   TenantFeatureDelegatedConsumer,
   TenantFeatureDelegatedProducer,
@@ -118,6 +120,7 @@ describe("Tenant aggregators", () => {
       externalId,
       updatedAt: new Date(),
       mails: [tenantMail],
+      contactId: generateId<ContactId>(),
       attributes: [
         tenantCertifiedAttribute,
         tenantCertifiedDiscreteAttribute,
@@ -130,6 +133,8 @@ describe("Tenant aggregators", () => {
         TenantFeatureDelegatedProducer,
       ],
       remoteIds: [tenantRemoteId],
+      parentTenantId: generateId<TenantId>(),
+      rootTenantId: generateId<TenantId>(),
     };
 
     const {
