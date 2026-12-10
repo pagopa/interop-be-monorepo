@@ -35,8 +35,8 @@ function toOutboundTemplateInstanceInterfaceMetadataV2(
   TemplateInstanceInterfaceMetadataV2
 > {
   return {
-    contactEmail: interfaceMetadata.contactEmail,
-    contactName: interfaceMetadata.contactName,
+    contactEmail: undefined,
+    contactName: undefined,
     contactUrl: interfaceMetadata.contactUrl,
     termsAndConditionsUrl: interfaceMetadata.termsAndConditionsUrl,
   };
@@ -121,6 +121,9 @@ export function toOutboundEventV2(
       { type: "PurposeTemplateArchived" },
       { type: "RiskAnalysisTemplateDocumentGenerated" },
       { type: "RiskAnalysisTemplateSignedDocumentGenerated" },
+      { type: "PurposeTemplatePurposeTitleUpdated" },
+      { type: "PurposeTemplatePurposeDescriptionUpdated" },
+      { type: "PurposeTemplateTargetDescriptionUpdated" },
       (msg) => ({
         event_version: msg.event_version,
         type: msg.type,

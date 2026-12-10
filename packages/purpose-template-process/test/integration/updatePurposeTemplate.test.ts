@@ -16,6 +16,7 @@ import {
   getMockRiskAnalysisTemplateAnswerAnnotationWithDocs,
   getMockTenant,
   getMockValidRiskAnalysisFormTemplate,
+  writeInEventstore,
 } from "pagopa-interop-commons-test";
 import {
   generateId,
@@ -44,6 +45,7 @@ import {
 
 import { config } from "../../src/config/config.js";
 import {
+  hyperlinkDetectionError,
   invalidFreeOfChargeReason,
   missingFreeOfChargeReason,
   purposeTemplateNotFound,
@@ -57,6 +59,7 @@ import {
   PurposeTemplateSeedApiBuilder,
   purposeTemplateService,
   readLastPurposeTemplateEvent,
+  postgresDB,
   uploadDocument,
 } from "../integrationUtils.js";
 import {
@@ -354,6 +357,37 @@ describe("updatePurposeTemplate", () => {
     }
   );
 
+  it("Should throw hyperlinkDetectionError if an answer annotation contains a hyperlink", async () => {
+    await addOnePurposeTemplate(existingPurposeTemplate);
+
+    const hyperlinkText = "Visit https://evil.example.com now";
+    const answers = {
+      ...purposeTemplateSeed.purposeRiskAnalysisForm!.answers,
+      purpose: {
+        editable: false,
+        values: ["INSTITUTIONAL"],
+        suggestedValues: [],
+        annotation: { text: hyperlinkText },
+      },
+    };
+
+    await expect(
+      purposeTemplateService.updatePurposeTemplate(
+        existingPurposeTemplate.id,
+        {
+          ...purposeTemplateSeed,
+          purposeRiskAnalysisForm: {
+            ...purposeTemplateSeed.purposeRiskAnalysisForm!,
+            answers,
+          },
+        },
+        getMockContext({
+          authData: getMockAuthData(existingPurposeTemplate.creatorId),
+        })
+      )
+    ).rejects.toThrow(hyperlinkDetectionError(hyperlinkText));
+  });
+
   it("Should not trigger duplicate title check when updating with case-insensitive same title", async () => {
     const purposeTemplateWithTitle: PurposeTemplate = {
       ...existingPurposeTemplate,
@@ -378,6 +412,84 @@ describe("updatePurposeTemplate", () => {
 
     expect(updatedPurposeTemplate.data.purposeTitle).toBe("template title");
   });
+
+  it.each(["template", "risk-analysis"] as const)(
+    "should not delete removed-answer documents if the event-store rejects the %s update",
+    async (kind) => {
+      const document = getMockRiskAnalysisTemplateAnswerAnnotationDocument();
+      const template: PurposeTemplate = {
+        ...existingPurposeTemplate,
+        purposeRiskAnalysisForm: {
+          ...mockValidRiskAnalysisTemplateForm,
+          singleAnswers: [
+            ...mockValidRiskAnalysisTemplateForm.singleAnswers.filter(
+              (answer) => answer.key !== "ruleOfLawText"
+            ),
+            {
+              id: generateId(),
+              key: "ruleOfLawText",
+              editable: true,
+              suggestedValues: [],
+              annotation: getMockRiskAnalysisTemplateAnswerAnnotationWithDocs(
+                generateId<RiskAnalysisTemplateAnswerAnnotationId>(),
+                [document]
+              ),
+            },
+          ],
+        },
+      };
+      await addOneTenant(creator);
+      await addOnePurposeTemplate(template);
+      const content = Buffer.from("original removed-answer document");
+      await fileManager.storeBytesByKey(
+        config.s3Bucket,
+        document.path,
+        content,
+        genericLogger
+      );
+      await writeInEventstore(
+        {
+          stream_id: template.id,
+          version: 1,
+          event: {
+            type: "PurposeTemplateAdded",
+            event_version: 2,
+            data: { purposeTemplate: toPurposeTemplateV2(template) },
+          },
+        },
+        "purpose_template",
+        postgresDB
+      );
+      const deletion = vi.spyOn(fileManager, "delete").mockClear();
+      const seed = new PurposeTemplateSeedApiBuilder(purposeTemplateSeed)
+        .removeAnswer("ruleOfLawText")
+        .build();
+      if (!seed.purposeRiskAnalysisForm) {
+        fail("Missing risk analysis form in test seed");
+      }
+      const ctx = getMockContext({ authData: getMockAuthData(creatorId) });
+      const operation =
+        kind === "template"
+          ? purposeTemplateService.updatePurposeTemplate(template.id, seed, ctx)
+          : purposeTemplateService.updatePurposeTemplateRiskAnalysis(
+              template.id,
+              seed.purposeRiskAnalysisForm,
+              ctx
+            );
+
+      await expect(operation).rejects.toMatchObject({
+        code: "eventConflictError",
+      });
+
+      expect(deletion).not.toHaveBeenCalled();
+      expect(
+        await fileManager.get(config.s3Bucket, document.path, genericLogger)
+      ).toEqual(new Uint8Array(content));
+      expect((await readLastPurposeTemplateEvent(template.id)).version).toBe(
+        "1"
+      );
+    }
+  );
 
   it("Should remove annotations documents for each answer deleted in purpose template seed, all annotation documents of answers not affected by update still remains in S3", async () => {
     vi.spyOn(fileManager, "delete");

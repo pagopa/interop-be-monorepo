@@ -18,7 +18,10 @@ import {
   generateId,
   interfaceExtractingInfoError,
   invalidContentTypeDetected,
+  invalidInterfaceData,
   invalidInterfaceFileDetected,
+  invalidServerUrl,
+  openapiVersionNotRecognized,
   operationForbidden,
   technology,
   Technology,
@@ -208,6 +211,24 @@ describe("addEServiceTemplateInstanceInterface", () => {
           error: notValidDescriptorState(descriptor.id, descriptor.state),
           expectedStatus: 400,
         },
+        {
+          error: openapiVersionNotRecognized("1.0"),
+          expectedStatus: 400,
+        },
+        {
+          error: invalidInterfaceData({
+            id: eservice.id,
+            isEserviceTemplate: true,
+          }),
+          expectedStatus: 400,
+        },
+        {
+          error: invalidServerUrl({
+            id: eservice.id,
+            isEserviceTemplate: true,
+          }),
+          expectedStatus: 400,
+        },
       ])(
         "Should return $expectedStatus for $error.code",
         async ({ error, expectedStatus }) => {
@@ -269,11 +290,21 @@ describe("addEServiceTemplateInstanceInterface", () => {
           eservice.id,
           descriptor.id,
         ]);
+        invalidCases.push([
+          { ...restBody, serverUrls: ["wwwinvalidcom"] },
+          eservice.id,
+          descriptor.id,
+        ]);
       }
 
       if (technology === "Soap") {
         invalidCases.push([
           { serverUrls: "not-an-array" },
+          eservice.id,
+          descriptor.id,
+        ]);
+        invalidCases.push([
+          { serverUrls: ["wwwinvalidcom"] },
           eservice.id,
           descriptor.id,
         ]);

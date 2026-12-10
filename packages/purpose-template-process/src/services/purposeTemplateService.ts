@@ -13,6 +13,7 @@ import {
   riskAnalysisValidatedAnswerToRiskAnalysisAnswer,
   UIAuthData,
   WithLogger,
+  deleteFiles,
 } from "pagopa-interop-commons";
 import {
   DescriptorId,
@@ -50,6 +51,7 @@ import {
 } from "pagopa-interop-models";
 import { match } from "ts-pattern";
 
+import { config } from "../config/config.js";
 import { purposeTemplateToApiPurposeTemplateSeed } from "../model/domain/apiConverter.js";
 import {
   associationEServicesForPurposeTemplateFailed,
@@ -68,6 +70,7 @@ import {
   ruleSetNotFoundError,
   purposeTemplateRiskAnalysisTemplateSignedDocumentNotFound,
   purposeTemplateRiskAnalysisTemplateDocumentNotFound,
+  purposeTemplateNotInExpectedStates,
 } from "../model/domain/errors.js";
 import {
   toCreateEventPurposeTemplateAdded,
@@ -82,6 +85,9 @@ import {
   toCreateEventPurposeTemplateEServiceTemplateUnlinked,
   toCreateEventPurposeTemplateEServiceUnlinked,
   toCreateEventPurposeTemplatePublished,
+  toCreateEventPurposeTemplatePurposeTitleUpdated,
+  toCreateEventPurposeTemplatePurposeDescriptionUpdated,
+  toCreateEventPurposeTemplateTargetDescriptionUpdated,
   toCreateEventPurposeTemplateSuspended,
   toCreateEventPurposeTemplateUnsuspended,
   toCreateEventRiskAnalysisTemplateDocumentGenerated,
@@ -89,8 +95,7 @@ import {
 } from "../model/domain/toEvent.js";
 import {
   addAnnotationDocumentToUpdatedAnswerIfNeeded,
-  cleanupAnnotationDocsForRemovedAnswers,
-  deleteRiskAnalysisTemplateAnswerAnnotationDocuments,
+  getAnnotationDocumentPathsForRemovedAnswers,
 } from "../utilities/riskAnalysisDocUtils.js";
 import {
   GetPurposeTemplateEServiceDescriptorsFilters,
@@ -686,7 +691,6 @@ function applyVisibilityToPurposeTemplate(
   throw purposeTemplateNotFound(purposeTemplate.data.id);
 }
 
-// eslint-disable-next-line sonarjs/cognitive-complexity
 async function updateDraftPurposeTemplate(
   purposeTemplateId: PurposeTemplateId,
   typeAndSeed:
@@ -718,56 +722,107 @@ async function updateDraftPurposeTemplate(
     purposeTemplate.data.creatorId,
     authData
   );
-  assertPurposeTemplateHasRiskAnalysisForm(purposeTemplate.data);
+  const updatedPurposeTemplate = await prepareDraftPurposeTemplateUpdate(
+    purposeTemplate.data,
+    typeAndSeed,
+    readModelService
+  );
+  const documentPathsToDelete =
+    typeAndSeed.type === "put"
+      ? getAnnotationDocumentPathsForRemovedAnswers(
+          typeAndSeed.seed,
+          purposeTemplate.data
+        )
+      : [];
+  const updateEvent = toCreateEventPurposeTemplateDraftUpdated(
+    updatedPurposeTemplate,
+    correlationId,
+    purposeTemplate.metadata.version
+  );
+  const event = await repository.createEvent(updateEvent);
+  await deleteFiles({
+    fileManager,
+    bucket: config.s3Bucket,
+    paths: documentPathsToDelete,
+    logger,
+  });
 
-  const purposeTemplateWithRiskAnalysisForm = purposeTemplate.data;
+  return {
+    data: updatedPurposeTemplate,
+    metadata: {
+      version: event.newVersion,
+    },
+  };
+}
+
+async function validatePurposeTemplateMetadata(
+  purposeTemplate: PurposeTemplate,
+  seed: purposeTemplateApi.PatchUpdatePurposeTemplateSeed,
+  readModelService: ReadModelServiceSQL
+): Promise<void> {
+  validatePurposeTemplateFreeTextFields(seed);
+
+  if (
+    seed.purposeTitle !== undefined &&
+    seed.purposeTitle.toLowerCase() !==
+      purposeTemplate.purposeTitle.toLowerCase()
+  ) {
+    await assertPurposeTemplateTitleIsNotDuplicated({
+      readModelService,
+      title: seed.purposeTitle,
+    });
+  }
+}
+
+// eslint-disable-next-line sonarjs/cognitive-complexity
+async function prepareDraftPurposeTemplateUpdate(
+  purposeTemplate: PurposeTemplate,
+  typeAndSeed:
+    | {
+        type: "put";
+        seed: purposeTemplateApi.PurposeTemplateSeed;
+      }
+    | {
+        type: "patch";
+        seed: purposeTemplateApi.PatchUpdatePurposeTemplateSeed;
+      },
+  readModelService: ReadModelServiceSQL
+): Promise<PurposeTemplate> {
+  assertPurposeTemplateHasRiskAnalysisForm(purposeTemplate);
+
+  const purposeTemplateWithRiskAnalysisForm = purposeTemplate;
 
   const {
     targetTenantKind,
-    purposeTitle,
     purposeFreeOfChargeReason,
     purposeIsFreeOfCharge,
     purposeDailyCalls,
     handlesPersonalData,
   } = typeAndSeed.seed;
 
-  validatePurposeTemplateFreeTextFields(typeAndSeed.seed);
-
-  if (
-    purposeTitle &&
-    purposeTitle.toLowerCase() !==
-      purposeTemplate.data.purposeTitle.toLowerCase()
-  ) {
-    await assertPurposeTemplateTitleIsNotDuplicated({
-      readModelService,
-      title: purposeTitle,
-    });
-  }
+  await validatePurposeTemplateMetadata(
+    purposeTemplate,
+    typeAndSeed.seed,
+    readModelService
+  );
 
   const updatedTargetTenantKind =
-    targetTenantKind ?? purposeTemplate.data.targetTenantKind;
+    targetTenantKind ?? purposeTemplate.targetTenantKind;
 
   const updatedHandlesPersonalData =
     handlesPersonalData !== undefined
       ? handlesPersonalData
-      : purposeTemplate.data.handlesPersonalData;
+      : purposeTemplate.handlesPersonalData;
 
-  const updatedPurposeRiskAnalysisForm = await match(typeAndSeed)
-    .with({ type: "put" }, async ({ seed }) => {
+  const updatedPurposeRiskAnalysisForm = match(typeAndSeed)
+    .with({ type: "put" }, ({ seed }) => {
       const riskAnalysisTemplate = validateAndTransformRiskAnalysisTemplate(
         seed.purposeRiskAnalysisForm,
-        purposeTemplate.data.targetTenantKind,
+        purposeTemplate.targetTenantKind,
         updatedHandlesPersonalData
       );
 
       if (riskAnalysisTemplate) {
-        await cleanupAnnotationDocsForRemovedAnswers(
-          seed,
-          purposeTemplate.data,
-          fileManager,
-          logger
-        );
-
         return addAnnotationDocumentToUpdatedAnswerIfNeeded(
           seed,
           purposeTemplateWithRiskAnalysisForm.purposeRiskAnalysisForm,
@@ -780,11 +835,11 @@ async function updateDraftPurposeTemplate(
         purposeTemplateWithRiskAnalysisForm.purposeRiskAnalysisForm.id
       );
     })
-    .with({ type: "patch" }, () => purposeTemplate.data.purposeRiskAnalysisForm)
+    .with({ type: "patch" }, () => purposeTemplate.purposeRiskAnalysisForm)
     .exhaustive();
 
   const updatedPurposeIsFreeOfCharge =
-    purposeIsFreeOfCharge ?? purposeTemplate.data.purposeIsFreeOfCharge;
+    purposeIsFreeOfCharge ?? purposeTemplate.purposeIsFreeOfCharge;
 
   // Context: https://github.com/pagopa/interop-be-monorepo/pull/2954
   function updatePurposeFreeOfChargeReason(): string | undefined {
@@ -823,11 +878,11 @@ async function updateDraftPurposeTemplate(
     }
 
     // Fallback to the existing purposeFreeOfChargeReason in the purpose template
-    return purposeTemplate.data.purposeFreeOfChargeReason;
+    return purposeTemplate.purposeFreeOfChargeReason;
   }
 
   const updatedPurposeTemplate: PurposeTemplate = {
-    ...purposeTemplate.data,
+    ...purposeTemplate,
     ...typeAndSeed.seed,
     purposeIsFreeOfCharge: updatedPurposeIsFreeOfCharge,
     purposeFreeOfChargeReason: updatePurposeFreeOfChargeReason(),
@@ -835,7 +890,7 @@ async function updateDraftPurposeTemplate(
     purposeDailyCalls:
       purposeDailyCalls === null
         ? undefined
-        : (purposeDailyCalls ?? purposeTemplate.data.purposeDailyCalls),
+        : (purposeDailyCalls ?? purposeTemplate.purposeDailyCalls),
     updatedAt: new Date(),
   };
 
@@ -844,20 +899,7 @@ async function updateDraftPurposeTemplate(
     updatedPurposeTemplate.purposeFreeOfChargeReason
   );
 
-  const event = await repository.createEvent(
-    toCreateEventPurposeTemplateDraftUpdated(
-      updatedPurposeTemplate,
-      correlationId,
-      purposeTemplate.metadata.version
-    )
-  );
-
-  return {
-    data: updatedPurposeTemplate,
-    metadata: {
-      version: event.newVersion,
-    },
-  };
+  return updatedPurposeTemplate;
 }
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
@@ -1526,14 +1568,137 @@ export function purposeTemplateServiceBuilder(
       ctx.logger.info(
         `Partially updating PurposeTemplate ${purposeTemplateId}`
       );
-      return await updateDraftPurposeTemplate(
+
+      const purposeTemplate = await retrievePurposeTemplate(
         purposeTemplateId,
-        { type: "patch", seed: purposeTemplateSeed },
-        readModelService,
-        fileManager,
-        repository,
-        ctx
+        readModelService
       );
+
+      assertRequesterIsCreator(
+        purposeTemplateId,
+        purposeTemplate.data.creatorId,
+        ctx.authData
+      );
+
+      const {
+        purposeTitle,
+        purposeDescription,
+        targetDescription,
+        ...operationalSeed
+      } = purposeTemplateSeed;
+
+      const seedIncludesOperationalFields = Object.values(operationalSeed).some(
+        (value) => value !== undefined
+      );
+
+      const isDraft = isPurposeTemplateDraft(purposeTemplate.data.state);
+
+      const updatedPurposeTemplate = await match({
+        isDraft,
+        seedIncludesOperationalFields,
+      })
+        .with({ isDraft: false, seedIncludesOperationalFields: true }, () => {
+          throw purposeTemplateNotInExpectedStates(
+            purposeTemplate.data.id,
+            purposeTemplate.data.state,
+            [purposeTemplateState.draft]
+          );
+        })
+        .with({ isDraft: true, seedIncludesOperationalFields: true }, () =>
+          prepareDraftPurposeTemplateUpdate(
+            purposeTemplate.data,
+            { type: "patch", seed: purposeTemplateSeed },
+            readModelService
+          )
+        )
+        .with(
+          { isDraft: true, seedIncludesOperationalFields: false },
+          { isDraft: false, seedIncludesOperationalFields: false },
+          async () => {
+            await validatePurposeTemplateMetadata(
+              purposeTemplate.data,
+              purposeTemplateSeed,
+              readModelService
+            );
+            return {
+              ...purposeTemplate.data,
+              purposeTitle: purposeTitle ?? purposeTemplate.data.purposeTitle,
+              purposeDescription:
+                purposeDescription ?? purposeTemplate.data.purposeDescription,
+              targetDescription:
+                targetDescription ?? purposeTemplate.data.targetDescription,
+              updatedAt: new Date(),
+            };
+          }
+        )
+        .exhaustive();
+
+      if (isDraft) {
+        const event = await repository.createEvent(
+          toCreateEventPurposeTemplateDraftUpdated(
+            updatedPurposeTemplate,
+            ctx.correlationId,
+            purposeTemplate.metadata.version
+          )
+        );
+        return {
+          data: updatedPurposeTemplate,
+          metadata: { version: event.newVersion },
+        };
+      }
+
+      const purposeTitleUpdatedTemplate: PurposeTemplate = {
+        ...purposeTemplate.data,
+        purposeTitle: updatedPurposeTemplate.purposeTitle,
+        updatedAt: updatedPurposeTemplate.updatedAt,
+      };
+      const purposeDescriptionUpdatedTemplate: PurposeTemplate = {
+        ...purposeTitleUpdatedTemplate,
+        purposeDescription: updatedPurposeTemplate.purposeDescription,
+      };
+
+      const events = [
+        ...(purposeTitle !== undefined
+          ? [
+              toCreateEventPurposeTemplatePurposeTitleUpdated(
+                purposeTitleUpdatedTemplate,
+                ctx.correlationId,
+                purposeTemplate.metadata.version
+              ),
+            ]
+          : []),
+        ...(purposeDescription !== undefined
+          ? [
+              toCreateEventPurposeTemplatePurposeDescriptionUpdated(
+                purposeDescriptionUpdatedTemplate,
+                ctx.correlationId,
+                purposeTemplate.metadata.version
+              ),
+            ]
+          : []),
+        ...(targetDescription !== undefined
+          ? [
+              toCreateEventPurposeTemplateTargetDescriptionUpdated(
+                updatedPurposeTemplate,
+                ctx.correlationId,
+                purposeTemplate.metadata.version
+              ),
+            ]
+          : []),
+      ].map((event, index) => ({
+        ...event,
+        version: purposeTemplate.metadata.version + index,
+      }));
+
+      const createdEvents = await repository.createEvents(events);
+      return {
+        data: updatedPurposeTemplate,
+        metadata: {
+          version:
+            createdEvents.latestNewVersions.get(purposeTemplateId) ??
+            purposeTemplate.metadata.version,
+        },
+      };
     },
     async getRiskAnalysisTemplateDocument(
       purposeTemplateId: PurposeTemplateId,
@@ -2140,19 +2305,22 @@ export function purposeTemplateServiceBuilder(
           .filter((a) => a.annotation)
           .flatMap((a) => a.annotation?.docs || []);
 
-      await deleteRiskAnalysisTemplateAnswerAnnotationDocuments({
-        annotationDocumentsToRemove,
+      const documentPathsToDelete = annotationDocumentsToRemove.map(
+        (document) => document.path
+      );
+      const deletionEvent = toCreateEventPurposeTemplateDraftDeleted(
+        purposeTemplate.data,
+        correlationId,
+        purposeTemplate.metadata.version
+      );
+
+      await repository.createEvent(deletionEvent);
+      await deleteFiles({
         fileManager,
+        bucket: config.s3Bucket,
+        paths: documentPathsToDelete,
         logger,
       });
-
-      await repository.createEvent(
-        toCreateEventPurposeTemplateDraftDeleted(
-          purposeTemplate.data,
-          correlationId,
-          purposeTemplate.metadata.version
-        )
-      );
     },
     async deleteRiskAnalysisTemplateAnswerAnnotation({
       purposeTemplateId,
@@ -2184,19 +2352,22 @@ export function purposeTemplateServiceBuilder(
         readModelService
       );
 
-      await deleteRiskAnalysisTemplateAnswerAnnotationDocuments({
-        annotationDocumentsToRemove,
+      const documentPathsToDelete = annotationDocumentsToRemove.map(
+        (document) => document.path
+      );
+      const updateEvent = toCreateEventPurposeTemplateDraftUpdated(
+        updatedPurposeTemplate.data,
+        correlationId,
+        updatedPurposeTemplate.metadata.version
+      );
+
+      const event = await repository.createEvent(updateEvent);
+      await deleteFiles({
         fileManager,
+        bucket: config.s3Bucket,
+        paths: documentPathsToDelete,
         logger,
       });
-
-      const event = await repository.createEvent(
-        toCreateEventPurposeTemplateDraftUpdated(
-          updatedPurposeTemplate.data,
-          correlationId,
-          updatedPurposeTemplate.metadata.version
-        )
-      );
 
       return {
         data: updatedAnswer,
@@ -2231,20 +2402,21 @@ export function purposeTemplateServiceBuilder(
           readModelService,
         });
 
-      await deleteRiskAnalysisTemplateAnswerAnnotationDocuments({
-        annotationDocumentsToRemove: [removedAnnotationDocument],
-        fileManager,
-        logger,
-      });
-
-      const event = await repository.createEvent(
+      const deletionEvent =
         toCreateEventPurposeTemplateAnnotationDocumentDeleted({
           purposeTemplate: updatedPurposeTemplate.data,
           documentId,
           version: updatedPurposeTemplate.metadata.version,
           correlationId,
-        })
-      );
+        });
+
+      const event = await repository.createEvent(deletionEvent);
+      await deleteFiles({
+        fileManager,
+        bucket: config.s3Bucket,
+        paths: [removedAnnotationDocument.path],
+        logger,
+      });
 
       return {
         data: removedAnnotationDocument,
@@ -2325,20 +2497,24 @@ export function purposeTemplateServiceBuilder(
         updatedAt: new Date(),
       };
 
-      await cleanupAnnotationDocsForRemovedAnswers(
+      const documentPathsToDelete = getAnnotationDocumentPathsForRemovedAnswers(
         purposeTemplateToApiPurposeTemplateSeed(updatedPurposeTemplate),
-        purposeTemplate.data,
-        fileManager,
-        logger
+        purposeTemplate.data
       );
 
-      const event = await repository.createEvent(
-        toCreateEventPurposeTemplateDraftUpdated(
-          updatedPurposeTemplate,
-          correlationId,
-          purposeTemplate.metadata.version
-        )
+      const updateEvent = toCreateEventPurposeTemplateDraftUpdated(
+        updatedPurposeTemplate,
+        correlationId,
+        purposeTemplate.metadata.version
       );
+
+      const event = await repository.createEvent(updateEvent);
+      await deleteFiles({
+        fileManager,
+        bucket: config.s3Bucket,
+        paths: documentPathsToDelete,
+        logger,
+      });
 
       return {
         data: purposeRiskAnalysisFormWithDocuments,

@@ -1,3 +1,4 @@
+import { AxiosError, AxiosHeaders, InternalAxiosRequestConfig } from "axios";
 import { m2mGatewayApiV3 } from "pagopa-interop-api-clients";
 import {
   getMockedApiEservice,
@@ -56,6 +57,60 @@ describe("updateDraftEService", () => {
     mockGetEService.mockClear();
   });
 
+  it("propagates a multi-field Catalog PATCH rejection without polling", async () => {
+    const fields = ["name", "description"];
+    const detail = "Technical Catalog detail";
+    const problem = {
+      type: "about:blank",
+      status: 400,
+      title: "Personal data rejected",
+      detail,
+      correlationId: "catalog-patch-correlation",
+      errors: fields.map((fieldId) => ({
+        code: "001-0079",
+        detail,
+        fieldId,
+        detectedCategories: ["EMAIL_ADDRESS"],
+      })),
+    };
+    const original = structuredClone(problem);
+    const config = { headers: new AxiosHeaders() };
+    const error = new AxiosError(
+      "Catalog request failed",
+      undefined,
+      config,
+      undefined,
+      { data: problem, status: 400, statusText: "Failure", headers: {}, config }
+    );
+    mockPatchUpdateEService.mockRejectedValueOnce(error);
+
+    await expect(
+      eserviceService.updateDraftEService(
+        unsafeBrandId(mockEService.id),
+        mockEServiceSeed,
+        getMockM2MAdminAppContext()
+      )
+    ).rejects.toBe(error);
+
+    expect(mockPatchUpdateEService).toHaveBeenCalledOnce();
+    expectApiClientPostToHaveBeenCalledWith({
+      mockPost: mockPatchUpdateEService,
+      params: { eServiceId: mockEService.id },
+      body: mockEServiceSeed,
+    });
+    expect(mockGetEService).not.toHaveBeenCalled();
+    expect(problem).toEqual(original);
+    expect(error.response?.data).toBe(problem);
+    expect(problem.errors).toEqual(
+      fields.map((fieldId) => ({
+        code: "001-0079",
+        detail: "Technical Catalog detail",
+        fieldId,
+        detectedCategories: ["EMAIL_ADDRESS"],
+      }))
+    );
+  });
+
   it("Should succeed and perform service calls", async () => {
     const result = await eserviceService.updateDraftEService(
       unsafeBrandId(mockEService.id),
@@ -87,6 +142,61 @@ describe("updateDraftEService", () => {
     expect(
       mockInteropBeClients.catalogProcessClient.getEServiceById
     ).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    {},
+    { name: "Updated metadata name" },
+    { description: "Updated metadata description" },
+    { name: mockEService.name, description: mockEService.description },
+  ])(
+    "Should forward metadata-only or no-op seed %# and poll its returned version",
+    async (seed) => {
+      mockGetEService.mockImplementation(
+        mockPollingResponse(mockEServiceProcessGetResponse, 1)
+      );
+      const result = await eserviceService.updateDraftEService(
+        unsafeBrandId(mockEService.id),
+        seed,
+        getMockM2MAdminAppContext()
+      );
+      expect(result).toEqual(
+        testToM2mGatewayApiEService(mockEServiceProcessGetResponse.data)
+      );
+      expect(mockPatchUpdateEService).toHaveBeenCalledTimes(1);
+      expectApiClientPostToHaveBeenCalledWith({
+        mockPost: mockPatchUpdateEService,
+        params: { eServiceId: mockEService.id },
+        body: seed,
+      });
+      expect(mockGetEService).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it("Should propagate a conflict without polling or retrying", async () => {
+    const error = new AxiosError(
+      "Catalog conflict",
+      undefined,
+      undefined,
+      undefined,
+      {
+        status: 409,
+        statusText: "Conflict",
+        data: {},
+        config: {} as InternalAxiosRequestConfig,
+        headers: {},
+      }
+    );
+    mockPatchUpdateEService.mockRejectedValueOnce(error);
+    await expect(
+      eserviceService.updateDraftEService(
+        unsafeBrandId(mockEService.id),
+        mockEServiceSeed,
+        getMockM2MAdminAppContext()
+      )
+    ).rejects.toBe(error);
+    expect(mockPatchUpdateEService).toHaveBeenCalledTimes(1);
+    expect(mockGetEService).not.toHaveBeenCalled();
   });
 
   it("Should throw missingMetadata in case the eservice returned by the PATCH call has no metadata", async () => {

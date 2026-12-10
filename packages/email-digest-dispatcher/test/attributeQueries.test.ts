@@ -8,6 +8,7 @@ import {
   createVerifiedAttributeScenario,
   createRevokedAttributeScenario,
   createCertifiedAssignedAttributeScenario,
+  createCertifiedDiscreteAttributeScenario,
   createCertifiedRevokedAttributeScenario,
   createTenantWithMultipleAttributes,
   TEST_TIME_WINDOWS,
@@ -143,24 +144,39 @@ describe("ReadModelService - getVerifiedAssignedAttributes", () => {
   });
 
   describe("Ordering", () => {
-    test("should order results by verification date ascending", async () => {
+    test("should order results by verification date descending", async () => {
       // Create multiple verified attributes with different dates
       const verifierId = generateId<TenantId>();
       const tenantId = generateId<TenantId>();
 
       // First attribute verified 5 days ago
-      await createVerifiedAttributeScenario({
+      const { tenant: olderTenant } = await createVerifiedAttributeScenario({
         tenantId,
         verifierId,
         attributeName: "Older Attribute",
         verificationDaysAgo: TEST_TIME_WINDOWS.FIVE_DAYS_AGO,
       });
 
+      // Second attribute verified 3 days ago
+      const { tenant: newerTenant } = await createVerifiedAttributeScenario({
+        tenantId,
+        verifierId,
+        attributeName: "Newer Attribute",
+        verificationDaysAgo: TEST_TIME_WINDOWS.THREE_DAYS_AGO,
+      });
+
+      await addOneTenant({
+        ...olderTenant,
+        attributes: [...olderTenant.attributes, ...newerTenant.attributes],
+      });
+
       const result =
         await readModelService.getVerifiedAssignedAttributes(tenantId);
 
-      // Results should be ordered by verification date ascending (oldest first)
+      // Results should be ordered by verification date descending (newest first)
       expect(result.length).toBeGreaterThanOrEqual(1);
+      expect(result[0].attributeName).toBe("Newer Attribute");
+      expect(result[1].attributeName).toBe("Older Attribute");
     });
   });
 
@@ -180,7 +196,7 @@ describe("ReadModelService - getVerifiedAssignedAttributes", () => {
       const result =
         await readModelService.getVerifiedAssignedAttributes(tenantId);
 
-      expect(result.length).toBeLessThanOrEqual(TEST_LIMITS.MAX_RESULTS);
+      expect(result.length).toBeLessThanOrEqual(TEST_LIMITS.MAX_LIST_RESULTS);
     });
   });
 
@@ -204,6 +220,7 @@ describe("ReadModelService - getVerifiedAssignedAttributes", () => {
         attributeName: expect.any(String),
         state: "assigned",
         actionPerformer: expect.any(String),
+        actionDate: expect.any(String),
         totalCount: expect.any(Number),
       });
 
@@ -309,11 +326,11 @@ describe("ReadModelService - getVerifiedRevokedAttributes", () => {
   });
 
   describe("Ordering", () => {
-    test("should order results by revocation date ascending", async () => {
+    test("should order results by revocation date descending", async () => {
       const revokerId = generateId<TenantId>();
       const tenantId = generateId<TenantId>();
 
-      await createRevokedAttributeScenario({
+      const { tenant: olderTenant } = await createRevokedAttributeScenario({
         tenantId,
         revokerId,
         attributeName: "Older Revocation",
@@ -321,11 +338,26 @@ describe("ReadModelService - getVerifiedRevokedAttributes", () => {
         revocationDaysAgo: TEST_TIME_WINDOWS.FIVE_DAYS_AGO,
       });
 
+      const { tenant: newerTenant } = await createRevokedAttributeScenario({
+        tenantId,
+        revokerId,
+        attributeName: "Newer Revocation",
+        verificationDaysAgo: TEST_TIME_WINDOWS.FIVE_DAYS_AGO + 2,
+        revocationDaysAgo: TEST_TIME_WINDOWS.THREE_DAYS_AGO,
+      });
+
+      await addOneTenant({
+        ...olderTenant,
+        attributes: [...olderTenant.attributes, ...newerTenant.attributes],
+      });
+
       const result =
         await readModelService.getVerifiedRevokedAttributes(tenantId);
 
-      // Results should be ordered by revocation date ascending (oldest first)
+      // Results should be ordered by revocation date descending (newest first)
       expect(result.length).toBeGreaterThanOrEqual(1);
+      expect(result[0].attributeName).toBe("Newer Revocation");
+      expect(result[1].attributeName).toBe("Older Revocation");
     });
   });
 
@@ -345,7 +377,7 @@ describe("ReadModelService - getVerifiedRevokedAttributes", () => {
       const result =
         await readModelService.getVerifiedRevokedAttributes(tenantId);
 
-      expect(result.length).toBeLessThanOrEqual(TEST_LIMITS.MAX_RESULTS);
+      expect(result.length).toBeLessThanOrEqual(TEST_LIMITS.MAX_LIST_RESULTS);
     });
   });
 
@@ -370,6 +402,7 @@ describe("ReadModelService - getVerifiedRevokedAttributes", () => {
         attributeName: expect.any(String),
         state: "revoked",
         actionPerformer: expect.any(String),
+        actionDate: expect.any(String),
         totalCount: expect.any(Number),
       });
 
@@ -465,6 +498,59 @@ describe("ReadModelService - getCertifiedAssignedAttributes", () => {
       });
     });
 
+    test("should return discrete certified assigned attributes within the 7-day window", async () => {
+      const tenantId = generateId<TenantId>();
+
+      const { attribute, certifier } =
+        await createCertifiedDiscreteAttributeScenario({
+          tenantId,
+          attributeName: "Test Discrete Certified Assigned",
+          assignmentDaysAgo: TEST_TIME_WINDOWS.WITHIN_RANGE,
+        });
+
+      const result =
+        await readModelService.getCertifiedAssignedAttributes(tenantId);
+
+      expect(result).toEqual([
+        {
+          attributeName: attribute.name,
+          certifierName: certifier.name,
+          state: "assigned",
+          actionDate: expect.any(String),
+          totalCount: 1,
+        },
+      ]);
+    });
+
+    test("should order certified assigned attributes by date desc", async () => {
+      const tenantId = generateId<TenantId>();
+
+      const { tenant: olderTenant } =
+        await createCertifiedAssignedAttributeScenario({
+          tenantId,
+          attributeName: "Old Certified Assigned",
+          assignmentDaysAgo: 3,
+        });
+      const { tenant: newerTenant } =
+        await createCertifiedDiscreteAttributeScenario({
+          tenantId,
+          attributeName: "New Certified Assigned",
+          assignmentDaysAgo: 1,
+        });
+      await addOneTenant({
+        ...olderTenant,
+        attributes: [...olderTenant.attributes, ...newerTenant.attributes],
+      });
+
+      const result =
+        await readModelService.getCertifiedAssignedAttributes(tenantId);
+
+      expect(result.map(({ attributeName }) => attributeName)).toEqual([
+        "New Certified Assigned",
+        "Old Certified Assigned",
+      ]);
+    });
+
     test("should not return certified attributes assigned more than 7 days ago", async () => {
       const tenantId = generateId<TenantId>();
 
@@ -513,6 +599,7 @@ describe("ReadModelService - getCertifiedAssignedAttributes", () => {
         attributeName: expect.any(String),
         certifierName: expect.any(String),
         state: "assigned",
+        actionDate: expect.any(String),
         totalCount: expect.any(Number),
       });
 
@@ -554,6 +641,62 @@ describe("ReadModelService - getCertifiedRevokedAttributes", () => {
         state: "revoked",
         totalCount: 1,
       });
+    });
+
+    test("should return discrete certified revoked attributes within the 7-day window", async () => {
+      const tenantId = generateId<TenantId>();
+
+      const { attribute, certifier } =
+        await createCertifiedDiscreteAttributeScenario({
+          tenantId,
+          attributeName: "Test Discrete Certified Revoked",
+          assignmentDaysAgo: TEST_TIME_WINDOWS.OUTSIDE_RANGE,
+          revocationDaysAgo: TEST_TIME_WINDOWS.WITHIN_RANGE,
+        });
+
+      const result =
+        await readModelService.getCertifiedRevokedAttributes(tenantId);
+
+      expect(result).toEqual([
+        {
+          attributeName: attribute.name,
+          certifierName: certifier.name,
+          state: "revoked",
+          actionDate: expect.any(String),
+          totalCount: 1,
+        },
+      ]);
+    });
+
+    test("should order certified revoked attributes by date desc", async () => {
+      const tenantId = generateId<TenantId>();
+
+      const { tenant: olderTenant } =
+        await createCertifiedRevokedAttributeScenario({
+          tenantId,
+          attributeName: "Old Certified Revoked",
+          assignmentDaysAgo: TEST_TIME_WINDOWS.OUTSIDE_RANGE,
+          revocationDaysAgo: 3,
+        });
+      const { tenant: newerTenant } =
+        await createCertifiedDiscreteAttributeScenario({
+          tenantId,
+          attributeName: "New Certified Revoked",
+          assignmentDaysAgo: TEST_TIME_WINDOWS.OUTSIDE_RANGE,
+          revocationDaysAgo: 1,
+        });
+      await addOneTenant({
+        ...olderTenant,
+        attributes: [...olderTenant.attributes, ...newerTenant.attributes],
+      });
+
+      const result =
+        await readModelService.getCertifiedRevokedAttributes(tenantId);
+
+      expect(result.map(({ attributeName }) => attributeName)).toEqual([
+        "New Certified Revoked",
+        "Old Certified Revoked",
+      ]);
     });
 
     test("should not return certified attributes revoked more than 7 days ago", async () => {
@@ -605,6 +748,7 @@ describe("ReadModelService - getCertifiedRevokedAttributes", () => {
         attributeName: expect.any(String),
         certifierName: expect.any(String),
         state: "revoked",
+        actionDate: expect.any(String),
         totalCount: expect.any(Number),
       });
 
@@ -702,23 +846,25 @@ describe("TotalCount accuracy with separate queries", () => {
 
     // Verified assigned: 4 created, should return max 5 with totalCount = 4
     expect(verifiedAssigned.length).toBeLessThanOrEqual(
-      TEST_LIMITS.MAX_RESULTS
+      TEST_LIMITS.MAX_LIST_RESULTS
     );
     expect(verifiedAssigned[0].totalCount).toBe(4);
 
     // Verified revoked: 3 created, should return 3 with totalCount = 3
-    expect(verifiedRevoked.length).toBeLessThanOrEqual(TEST_LIMITS.MAX_RESULTS);
+    expect(verifiedRevoked.length).toBeLessThanOrEqual(
+      TEST_LIMITS.MAX_LIST_RESULTS
+    );
     expect(verifiedRevoked[0].totalCount).toBe(3);
 
     // Certified assigned: 4 created, should return max 5 with totalCount = 4
     expect(certifiedAssigned.length).toBeLessThanOrEqual(
-      TEST_LIMITS.MAX_RESULTS
+      TEST_LIMITS.MAX_LIST_RESULTS
     );
     expect(certifiedAssigned[0].totalCount).toBe(4);
 
     // Certified revoked: 3 created, should return 3 with totalCount = 3
     expect(certifiedRevoked.length).toBeLessThanOrEqual(
-      TEST_LIMITS.MAX_RESULTS
+      TEST_LIMITS.MAX_LIST_RESULTS
     );
     expect(certifiedRevoked[0].totalCount).toBe(3);
 
@@ -752,8 +898,8 @@ describe("TotalCount accuracy with separate queries", () => {
       await readModelService.getVerifiedRevokedAttributes(tenantId);
 
     // Items should be limited to 5
-    expect(verifiedAssigned.length).toBe(TEST_LIMITS.MAX_RESULTS);
-    expect(verifiedRevoked.length).toBe(TEST_LIMITS.MAX_RESULTS);
+    expect(verifiedAssigned.length).toBe(TEST_LIMITS.MAX_LIST_RESULTS);
+    expect(verifiedRevoked.length).toBe(TEST_LIMITS.MAX_LIST_RESULTS);
 
     // But totalCount should reflect the actual count in DB
     expect(verifiedAssigned[0].totalCount).toBe(6);

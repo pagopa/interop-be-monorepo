@@ -71,6 +71,7 @@ export const publishEServiceTemplateVersionErrorMapper = (
       "notValidEServiceTemplateVersionState",
       "riskAnalysisValidationFailed",
       "missingPersonalDataFlag",
+      "missingTemplateVersionDescription",
       "missingAsyncExchangeProperties",
       "missingAsyncExchangeCallbackInterface",
       "asyncExchangeBulkNotAllowedForSoap",
@@ -250,6 +251,20 @@ export const updateEServiceTemplateErrorMapper = (
     .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
     .with("eserviceTemplateNotInDraftState", () => HTTP_STATUS_BAD_REQUEST)
     .with("eserviceTemplateDuplicate", () => HTTP_STATUS_CONFLICT)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+export const patchUpdateEServiceTemplateErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("eserviceTemplateNotFound", () => HTTP_STATUS_NOT_FOUND)
+    .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
+    .with("eserviceTemplateNotInDraftState", () => HTTP_STATUS_BAD_REQUEST)
+    .with(
+      "eserviceTemplateDuplicate",
+      "instanceNameConflict",
+      () => HTTP_STATUS_CONFLICT
+    )
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
 export const updateDraftTemplateVersionErrorMapper = (

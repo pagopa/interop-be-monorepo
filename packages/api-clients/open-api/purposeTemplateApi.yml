@@ -302,9 +302,9 @@ paths:
     patch:
       tags:
         - purposeTemplate
-      summary: Partially updates Draft Purpose Template general information
+      summary: Partially updates Purpose Template general information
       operationId: patchUpdateDraftPurposeTemplateById
-      description: Partially updates the general information of the specified Draft Purpose Template
+      description: Partially updates the general information of the specified Purpose Template
       requestBody:
         required: true
         content:
@@ -340,7 +340,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: Name Conflict
+          description: Name or state conflict
           content:
             application/problem+json:
               schema:
@@ -454,7 +454,7 @@ paths:
         - purposeTemplate
       summary: Link E-Service Templates to Purpose Template
       operationId: linkEServiceTemplatesToPurposeTemplate
-      description: Link E-Service Templates to a purpose template (in Draft or Active state)
+      description: Link E-Service Templates in DELIVER mode to a purpose template (in Draft or Active state)
       requestBody:
         content:
           application/json:
@@ -2240,6 +2240,36 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
+        selfcareId:
+          type: string
+    TenantUnitType:
+      type: string
+      enum:
+        - AOO
+        - UO
+    ParentTenant:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
     CompactOrganizations:
       type: object
       additionalProperties: false

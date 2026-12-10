@@ -20,6 +20,7 @@ import {
   EService,
   EServiceDescriptorPurposeTemplate,
   EServiceId,
+  eserviceMode,
   EServiceTemplate,
   EServiceTemplateId,
   EServiceTemplateVersionId,
@@ -44,10 +45,12 @@ import { match } from "ts-pattern";
 import { config } from "../config/config.js";
 import {
   eserviceAlreadyAssociatedError,
+  eserviceInReceiveMode,
   eserviceIsInstanceOfEServiceTemplateError,
   eserviceNotAssociatedError,
   eserviceNotFound,
   eserviceTemplateAlreadyAssociatedError,
+  eserviceTemplateInReceiveMode,
   eserviceTemplateNotAssociatedError,
   eserviceTemplateNotFound,
   invalidDescriptorStateError,
@@ -241,6 +244,12 @@ export function validateAndTransformRiskAnalysisTemplate(
   if (!riskAnalysisFormTemplate) {
     return undefined;
   }
+
+  Object.values(riskAnalysisFormTemplate.answers).forEach((answer) => {
+    if (answer.annotation) {
+      validateRiskAnalysisAnswerAnnotationOrThrow(answer.annotation.text);
+    }
+  });
 
   const validatedForm = validateRiskAnalysisTemplateOrThrow({
     riskAnalysisFormTemplate,
@@ -481,6 +490,16 @@ async function validateEServiceExistence(
                   res.value,
                   purposeTemplate
                 ),
+              ],
+            };
+          }
+
+          if (res.value.mode === eserviceMode.receive) {
+            return {
+              ...acc,
+              validationIssues: [
+                ...acc.validationIssues,
+                eserviceInReceiveMode(res.value.id),
               ],
             };
           }
@@ -971,6 +990,7 @@ export async function validateEservicesDisassociations(
  * Validate the existence of e-service templates by their ids.
  * For each eservice template:
  * - Promise.fulfilled: return error if not found, or mismatch on the personalData flag
+ *   or if the e-service template is in RECEIVE mode.
  * - Promise.rejected: return a validation issue
  * Finally, return the valid e-service templates and the validation issues.
  */
@@ -1011,6 +1031,16 @@ async function validateEServiceTemplateExistence(
                   res.value,
                   purposeTemplate
                 ),
+              ],
+            };
+          }
+
+          if (res.value.mode === eserviceMode.receive) {
+            return {
+              ...acc,
+              validationIssues: [
+                ...acc.validationIssues,
+                eserviceTemplateInReceiveMode(res.value.id),
               ],
             };
           }

@@ -12,7 +12,11 @@ const DEEPLINK_BASE_PATH = "emailDeepLink";
  */
 function buildDeeplinkUrl(
   notificationType: DigestNotificationType,
-  params?: { entityId?: string; selfcareId?: string | null }
+  params?: {
+    entityId?: string;
+    selfcareId?: string | null;
+    states?: string;
+  }
 ): string {
   const url = new URL(`${DEEPLINK_BASE_PATH}/${notificationType}`, baseUrl);
 
@@ -21,6 +25,9 @@ function buildDeeplinkUrl(
   }
   if (params?.selfcareId) {
     url.searchParams.set("selfcareId", params.selfcareId);
+  }
+  if (params?.states) {
+    url.searchParams.set("states", params.states);
   }
 
   return url.href;
@@ -107,6 +114,36 @@ export function buildPurposeLink(
 }
 
 /**
+ * Reviewer risk analysis pages, as routed by the frontend from the
+ * reviewer workflow signing state:
+ * - infoCompile: ASSIGNED (risk analysis to fill)
+ * - approval: SUBMITTED (risk analysis to approve)
+ * - details: SIGNED/REJECTED
+ */
+export type ReviewerRiskAnalysisPage = "infoCompile" | "approval" | "details";
+
+const reviewerRiskAnalysisPageSuffix: Record<ReviewerRiskAnalysisPage, string> =
+  {
+    infoCompile: "",
+    approval: "/approvazione",
+    details: "/dettaglio",
+  };
+
+/**
+ * Builds a link to the reviewer risk analysis page of a purpose.
+ */
+export function buildReviewerRiskAnalysisLink(
+  purposeId: string,
+  page: ReviewerRiskAnalysisPage,
+  selfcareId: string | null
+): string {
+  return buildDeeplinkUrl("riskAnalysisToReviewer", {
+    entityId: `${purposeId}${reviewerRiskAnalysisPageSuffix[page]}`,
+    selfcareId,
+  });
+}
+
+/**
  * Builds a link for a delegation item.
  */
 export function buildDelegationLink(selfcareId: string | null): string {
@@ -126,6 +163,25 @@ export function viewAllSentAgreementsLink(selfcareId: string | null): string {
 
 export function viewAllSentPurposesLink(selfcareId: string | null): string {
   return buildDeeplinkUrl("purposeToConsumer", { selfcareId });
+}
+
+export function viewAllRiskAnalysisPurposesLink(
+  selfcareId: string | null
+): string {
+  return buildDeeplinkUrl("purposeToConsumer", {
+    selfcareId,
+    states: "DRAFT",
+  });
+}
+
+/**
+ * "View all" link for the reviewer digest: the risk analysis section
+ * (default "Da fare" tab) where the reviewer finds the assigned risk analyses.
+ */
+export function viewAllReviewerRiskAnalysesLink(
+  selfcareId: string | null
+): string {
+  return buildDeeplinkUrl("riskAnalysisToReviewer", { selfcareId });
 }
 
 export function viewAllReceivedAgreementsLink(
@@ -164,10 +220,10 @@ export function viewAllUpdatedEserviceTemplatesLink(
   return buildDeeplinkUrl("eserviceTemplateToCreator", { selfcareId });
 }
 
-export function viewAllPopularEserviceTemplatesLink(
+export function viewAllArchivingProducerLink(
   selfcareId: string | null
 ): string {
-  return buildDeeplinkUrl("eserviceTemplateToInstantiator", { selfcareId });
+  return buildDeeplinkUrl("eserviceCatalog", { selfcareId });
 }
 
 export function notificationSettingsLink(selfcareId: string | null): string {

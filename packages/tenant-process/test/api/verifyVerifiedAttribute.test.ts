@@ -19,6 +19,8 @@ import {
   eServiceNotFound,
   tenantNotFound,
   verifiedAttributeSelfVerificationNotAllowed,
+  tenantContactRequiresEventsV3,
+  tenantLegacyMailsNotMigrated,
 } from "../../src/model/domain/errors.js";
 import { api, tenantService } from "../vitest.api.setup.js";
 
@@ -27,6 +29,7 @@ describe("API POST /tenants/{tenantId}/attributes/verified test", () => {
   const defaultBody: tenantApi.VerifiedTenantAttributeSeed = {
     id: generateId(),
     agreementId: generateId(),
+    delegationId: generateId(),
   };
 
   const apiResponse = tenantApi.Tenant.parse(toApiTenant(tenant));
@@ -61,6 +64,16 @@ describe("API POST /tenants/{tenantId}/attributes/verified test", () => {
       expect(res.headers["x-metadata-version"]).toBe(
         serviceResponse.metadata.version.toString()
       );
+      expect(tenantService.verifyVerifiedAttribute).toHaveBeenLastCalledWith(
+        {
+          tenantId: tenant.id,
+          attributeId: defaultBody.id,
+          agreementId: defaultBody.agreementId,
+          delegationId: defaultBody.delegationId,
+          expirationDate: defaultBody.expirationDate,
+        },
+        expect.anything()
+      );
     }
   );
 
@@ -89,6 +102,8 @@ describe("API POST /tenants/{tenantId}/attributes/verified test", () => {
       error: attributeVerificationNotAllowed(generateId(), generateId()),
       expectedStatus: 403,
     },
+    { error: tenantContactRequiresEventsV3(generateId()), expectedStatus: 409 },
+    { error: tenantLegacyMailsNotMigrated(generateId()), expectedStatus: 409 },
   ])(
     "Should return $expectedStatus for $error.code",
     async ({ error, expectedStatus }) => {
@@ -107,6 +122,7 @@ describe("API POST /tenants/{tenantId}/attributes/verified test", () => {
     { body: { ...defaultBody, id: "invalid" } },
     { body: { ...defaultBody, agreementId: 1 } },
     { body: { ...defaultBody, agreementId: "invalid" } },
+    { body: { ...defaultBody, delegationId: "invalid" } },
     { body: { ...defaultBody, extraField: 1 } },
   ])(
     "Should return 400 if passed invalid data: %s",

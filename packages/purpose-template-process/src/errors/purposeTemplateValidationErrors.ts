@@ -20,10 +20,12 @@ type PurposeTemplateValidationIssueCode =
   | "invalidDescriptorState"
   | "unexpectedUnassociationEServiceError"
   | "purposeTemplateEServicePersonalDataFlagMismatch"
+  | "eserviceInReceiveMode"
   | "invalidDescriptorStateForPublicationError"
   | "eserviceIsInstanceOfEServiceTemplate"
   | "unexpectedEServiceTemplateError"
   | "eserviceTemplateNotFound"
+  | "eserviceTemplateInReceiveMode"
   | "unexpectedAssociationEServiceTemplateError"
   | "eserviceTemplateAlreadyAssociated"
   | "missingEServiceTemplateVersion"
@@ -161,6 +163,24 @@ export function purposeTemplateEServicePersonalDataFlagMismatch(
   return new PurposeTemplateValidationIssue({
     code: "purposeTemplateEServicePersonalDataFlagMismatch",
     detail: `EService ${eservice.id} personal data flag (${eservice.personalData}) does not match purpose template ${purposeTemplate.id} personal data flag (${purposeTemplate.handlesPersonalData}).`,
+  });
+}
+
+export function eserviceInReceiveMode(
+  eserviceId: EServiceId
+): PurposeTemplateValidationIssue {
+  return new PurposeTemplateValidationIssue({
+    code: "eserviceInReceiveMode",
+    detail: `EService ${eserviceId} is in receive mode and cannot be linked to a purpose template.`,
+  });
+}
+
+export function eserviceTemplateInReceiveMode(
+  eserviceTemplateId: EServiceTemplateId
+): PurposeTemplateValidationIssue {
+  return new PurposeTemplateValidationIssue({
+    code: "eserviceTemplateInReceiveMode",
+    detail: `E-service template ${eserviceTemplateId} is in RECEIVE mode and cannot be linked to a purpose template.`,
   });
 }
 
