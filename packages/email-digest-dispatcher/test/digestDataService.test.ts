@@ -1,10 +1,15 @@
 import { logger } from "pagopa-interop-commons";
+import { getMockDelegation } from "pagopa-interop-commons-test";
 import {
   TenantId,
   CorrelationId,
   generateId,
   unsafeBrandId,
+  delegationKind,
+  delegationState,
+  purposeVersionState,
 } from "pagopa-interop-models";
+import { upsertDelegation } from "pagopa-interop-readmodel/testUtils";
 import { describe, test, expect } from "vitest";
 
 import { digestDataServiceBuilder } from "../src/services/digestDataService.js";
@@ -13,9 +18,14 @@ import {
   addOneTenant,
   addOneEService,
   addOneAgreement,
+  addOnePurpose,
   createMockTenant,
   createMockAgreement,
   createRecentPublishedEService,
+  createPurposeWithVersion,
+  daysAgo,
+  readModelDB,
+  TEST_TIME_WINDOWS,
 } from "./integrationUtils.js";
 
 const KNOWN_PRIORITY_PRODUCER_ID = unsafeBrandId<TenantId>(
@@ -83,6 +93,103 @@ describe("digestDataService - priority producers", () => {
     expect(digestData.newEservices?.items.length).toBeGreaterThanOrEqual(2);
     expect(digestData.newEservices?.items[0].producerName).toBe(
       priorityProducer.name
+    );
+  });
+});
+
+describe("digestDataService - delegated received purposes", () => {
+  const log = logger({
+    serviceName: "email-notification-digest-test",
+    correlationId: generateId<CorrelationId>(),
+  });
+  const digestDataService = digestDataServiceBuilder(readModelService, log, []);
+
+  test("should include a pending purpose in the producer digest when no delegation exists", async () => {
+    const producer = createMockTenant();
+    const consumer = createMockTenant();
+    await addOneTenant(producer);
+    await addOneTenant(consumer);
+
+    const { eservice } = createRecentPublishedEService(producer.id);
+    await addOneEService(eservice);
+
+    const purpose = createPurposeWithVersion(
+      consumer.id,
+      eservice.id,
+      purposeVersionState.waitingForApproval,
+      new Date(),
+      { title: "Pending purpose without delegation" }
+    );
+    await addOnePurpose(purpose);
+
+    const digestData = await digestDataService.getDigestDataForTenant(
+      producer.id
+    );
+
+    expect(digestData.waitingForApprovalReceivedPurposes?.items).toContainEqual(
+      expect.objectContaining({ name: "Pending purpose without delegation" })
+    );
+  });
+
+  test("should include a delegated pending purpose only in the delegate digest", async () => {
+    const producer = createMockTenant();
+    const delegate = createMockTenant();
+    const consumer = createMockTenant();
+    await addOneTenant(producer);
+    await addOneTenant(delegate);
+    await addOneTenant(consumer);
+
+    const { eservice } = createRecentPublishedEService(producer.id);
+    await addOneEService(eservice);
+    await upsertDelegation(
+      readModelDB,
+      getMockDelegation({
+        kind: delegationKind.delegatedProducer,
+        eserviceId: eservice.id,
+        delegatorId: producer.id,
+        delegateId: delegate.id,
+        state: delegationState.active,
+      }),
+      0
+    );
+
+    const pendingPurpose = createPurposeWithVersion(
+      consumer.id,
+      eservice.id,
+      purposeVersionState.waitingForApproval,
+      new Date(),
+      { title: "Pending delegated purpose" }
+    );
+    const activePurpose = createPurposeWithVersion(
+      consumer.id,
+      eservice.id,
+      purposeVersionState.active,
+      daysAgo(TEST_TIME_WINDOWS.WITHIN_RANGE),
+      { title: "Active purpose remains with producer" }
+    );
+    await addOnePurpose(pendingPurpose);
+    await addOnePurpose(activePurpose);
+
+    const [producerDigest, delegateDigest] = await Promise.all([
+      digestDataService.getDigestDataForTenant(producer.id),
+      digestDataService.getDigestDataForTenant(delegate.id),
+    ]);
+
+    expect(
+      producerDigest.waitingForApprovalReceivedPurposes?.items
+    ).not.toContainEqual(
+      expect.objectContaining({ name: "Pending delegated purpose" })
+    );
+    expect(
+      delegateDigest.waitingForApprovalReceivedPurposes?.items
+    ).toContainEqual(
+      expect.objectContaining({ name: "Pending delegated purpose" })
+    );
+    expect(producerDigest.publishedReceivedPurposes?.items).toContainEqual(
+      expect.objectContaining({ name: "Active purpose remains with producer" })
+    );
+    expect(delegateDigest.publishedReceivedPurposes?.items).not.toContainEqual(
+      expect.objectContaining({ name: "Active purpose remains with producer" })
     );
   });
 });
