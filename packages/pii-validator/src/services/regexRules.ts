@@ -30,7 +30,9 @@ export const italianDriverLicensePatterns = {
   // Two letters, seven digits and a final letter.
   letterPrefixedSerial: /^[A-Z]{2}[0-9]{7}[A-Z]$/u,
   // UCO duplicates: U1, seven digits or letters in any position and a final
-  // letter. MIT circular 30039, 24 October 2011, excludes A, I, O and Q.
+  // letter. MIT circular 30039 (24 October 2011) excludes A, I, O and Q from
+  // new serials, but every letter is accepted so that licences outside that
+  // rule are not missed.
   // https://mit.gov.it/normativa/circolare-protocollo-30039-del-24102011
-  duplicateSerial: /^U1[0-9B-HJ-NPR-Z]{7}[A-Z]$/u,
+  duplicateSerial: /^U1[0-9A-Z]{7}[A-Z]$/u,
 };

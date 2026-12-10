@@ -207,10 +207,10 @@ describe("deterministic detection", () => {
     ["IT_DRIVER_LICENSE", "U1 B123456 C", false],
     ["IT_DRIVER_LICENSE", "éU1B123456C", false],
     ["IT_DRIVER_LICENSE", "U1B123456C_suffix", false],
-    ["IT_DRIVER_LICENSE", "U1I123456C", false],
+    ["IT_DRIVER_LICENSE", "U1I123456C", true],
     ["IT_DRIVER_LICENSE", "Patente di prova: U1K711J11M", true],
     ["IT_DRIVER_LICENSE", "Patente: MI1234567A.", true],
-    ["IT_DRIVER_LICENSE", "Patente di prova: U1QA00001X", false],
+    ["IT_DRIVER_LICENSE", "Patente di prova: U1QA00001X", true],
     ["IT_DRIVER_LICENSE", "u1b123456c", false],
     ["IT_IBAN_CODE", "DE89370400440532013000", false],
     ["IT_IBAN_CODE", "it60X0542811101000000123456", false],
@@ -284,6 +284,7 @@ describe("deterministic detection", () => {
       "IT_IBAN_CODE",
       "CREDIT_CARD",
       "IT_PHONE_NUMBER",
+      "IT_DRIVER_LICENSE",
     ]);
   });
 

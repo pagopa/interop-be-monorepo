@@ -74,6 +74,13 @@ describe("category validators", () => {
     "U1V123456C",
     "MI1234567A",
     "AA0123456B",
+    "U1A123456C",
+    "U1I123456C",
+    "U1O123456C",
+    "U1Q123456C",
+    "U1T86I309C",
+    "U1QA00001X",
+    "U1H00A000B",
   ])("recognizes a supported Italian licence format: %s", (text) => {
     expect(
       isItalianDriverLicenseCandidate(Object.freeze(candidate(text)))
@@ -85,13 +92,6 @@ describe("category validators", () => {
     "U112345678A",
     "U112345671",
     "U2B123456C",
-    "U1A123456C",
-    "U1I123456C",
-    "U1O123456C",
-    "U1Q123456C",
-    "U1T86I309C",
-    "U1QA00001X",
-    "U1H00A000B",
     "U1B12345O6C",
     "U1B1234567",
     "71C68F093D",
