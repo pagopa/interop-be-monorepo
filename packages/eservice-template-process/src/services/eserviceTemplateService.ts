@@ -15,9 +15,9 @@ import {
   retrieveOriginFromAuthData,
   isFeatureFlagEnabled,
   assertFeatureFlagEnabled,
-  Logger,
   RiskAnalysisFormToValidate,
   riskAnalysisValidatedFormToNewRiskAnalysis,
+  deleteFiles,
 } from "pagopa-interop-commons";
 import {
   AttributeId,
@@ -69,6 +69,7 @@ import {
   tenantKindNotFound,
   missingPersonalDataFlag,
   eserviceTemplatePersonalDataFlagCanOnlyBeSetOnce,
+  eserviceTemplateNotInDraftState,
 } from "../model/domain/errors.js";
 import {
   versionAttributeGroupSupersetMissingInAttributesSeed,
@@ -87,6 +88,7 @@ import {
   missingAsyncExchangeProperties,
   missingAsyncExchangeCallbackInterface,
   asyncExchangeBulkNotAllowedForSoap,
+  missingTemplateVersionDescription,
 } from "../model/domain/errors.js";
 import {
   toCreateEventEServiceTemplateVersionActivated,
@@ -135,6 +137,7 @@ import {
   versionStatesNotAllowingInterfaceOperations,
   assertAsyncExchangeReceiveTemplateNotAllowed,
   assertDiscreteConfigForCertifiedAttributesOnly,
+  isDraftEServiceTemplate,
 } from "./validators.js";
 
 const retrieveEServiceTemplate = async (
@@ -568,6 +571,13 @@ export function eserviceTemplateServiceBuilder(
         );
       }
 
+      if (!eserviceTemplateVersion.description) {
+        throw missingTemplateVersionDescription(
+          eserviceTemplateId,
+          eserviceTemplateVersionId
+        );
+      }
+
       if (
         isFeatureFlagEnabled(config, "featureFlagAsyncExchange") &&
         eserviceTemplate.data.asyncExchange === true
@@ -970,17 +980,22 @@ export function eserviceTemplateServiceBuilder(
 
       const isLastVersion = eserviceTemplate.data.versions.length === 1;
 
-      await deleteVersionInterfaceAndDocs(version, fileManager, logger);
+      const documentPathsToDelete = getVersionDocumentPaths(version);
 
       if (isLastVersion) {
-        await repository.createEvent(
-          toCreateEventEServiceTemplateDeleted(
-            eserviceTemplate.data.id,
-            eserviceTemplate.metadata.version,
-            eserviceTemplate.data,
-            correlationId
-          )
+        const deletionEvent = toCreateEventEServiceTemplateDeleted(
+          eserviceTemplate.data.id,
+          eserviceTemplate.metadata.version,
+          eserviceTemplate.data,
+          correlationId
         );
+        await repository.createEvent(deletionEvent);
+        await deleteFiles({
+          fileManager,
+          bucket: config.s3Bucket,
+          paths: documentPathsToDelete,
+          logger,
+        });
         return undefined;
       } else {
         const updatedEserviceTemplate: EServiceTemplate = {
@@ -990,15 +1005,20 @@ export function eserviceTemplateServiceBuilder(
           ),
         };
 
-        const event = await repository.createEvent(
-          toCreateEventEServiceTemplateDraftVersionDeleted(
-            eserviceTemplate.data.id,
-            eserviceTemplate.metadata.version,
-            eserviceTemplateVersionId,
-            updatedEserviceTemplate,
-            correlationId
-          )
+        const deletionEvent = toCreateEventEServiceTemplateDraftVersionDeleted(
+          eserviceTemplate.data.id,
+          eserviceTemplate.metadata.version,
+          eserviceTemplateVersionId,
+          updatedEserviceTemplate,
+          correlationId
         );
+        const event = await repository.createEvent(deletionEvent);
+        await deleteFiles({
+          fileManager,
+          bucket: config.s3Bucket,
+          paths: documentPathsToDelete,
+          logger,
+        });
         return {
           data: updatedEserviceTemplate,
           metadata: { version: event.newVersion },
@@ -1487,17 +1507,125 @@ export function eserviceTemplateServiceBuilder(
     async patchUpdateEServiceTemplate(
       templateId: EServiceTemplateId,
       eserviceTemplateSeed: eserviceTemplateApi.PatchUpdateEServiceTemplateSeed,
-      ctx: WithLogger<AppContext<M2MAdminAuthData>>
+      ctx: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<EServiceTemplate>> {
       ctx.logger.info(`Partially updating EService Template ${templateId}`);
-      return updateDraftEServiceTemplate(
+      const eserviceTemplate = await retrieveEServiceTemplate(
         templateId,
-        { type: "patch", seed: eserviceTemplateSeed },
-        readModelService,
-        fileManager,
-        repository,
-        ctx
+        readModelService
       );
+      assertRequesterEServiceTemplateCreator(
+        eserviceTemplate.data.creatorId,
+        ctx.authData
+      );
+
+      const { name, description, intendedTarget, ...operationalSeed } =
+        eserviceTemplateSeed;
+
+      const seedIncludesOperationalFields = Object.values(operationalSeed).some(
+        (value) => value !== undefined
+      );
+
+      const isDraft = isDraftEServiceTemplate(eserviceTemplate.data);
+
+      if (seedIncludesOperationalFields && !isDraft) {
+        throw eserviceTemplateNotInDraftState(eserviceTemplate.data.id);
+      }
+
+      await validateEServiceTemplateMetadataUpdate(
+        eserviceTemplate.data,
+        eserviceTemplateSeed,
+        readModelService
+      );
+
+      if (isDraft) {
+        const updatedEServiceTemplate = prepareDraftEServiceTemplateUpdate(
+          eserviceTemplate.data,
+          { type: "patch", seed: eserviceTemplateSeed }
+        );
+        const interfacePathsToDelete =
+          getEServiceTemplateInterfacePathsOnTechnologyChange(
+            eserviceTemplate.data,
+            updatedEServiceTemplate
+          );
+        const updateEvent = toCreateEventEServiceTemplateDraftUpdated(
+          templateId,
+          eserviceTemplate.metadata.version,
+          updatedEServiceTemplate,
+          ctx.correlationId
+        );
+
+        const event = await repository.createEvent(updateEvent);
+        await deleteFiles({
+          fileManager,
+          bucket: config.s3Bucket,
+          paths: interfacePathsToDelete,
+          logger: ctx.logger,
+        });
+
+        return {
+          data: updatedEServiceTemplate,
+          metadata: { version: event.newVersion },
+        };
+      }
+
+      const nameUpdatedEServiceTemplate: EServiceTemplate = {
+        ...eserviceTemplate.data,
+        name: name ?? eserviceTemplate.data.name,
+      };
+      const descriptionUpdatedEServiceTemplate: EServiceTemplate = {
+        ...nameUpdatedEServiceTemplate,
+        description: description ?? eserviceTemplate.data.description,
+      };
+      const updatedEServiceTemplate: EServiceTemplate = {
+        ...descriptionUpdatedEServiceTemplate,
+        intendedTarget: intendedTarget ?? eserviceTemplate.data.intendedTarget,
+      };
+
+      const events = [
+        ...(name !== undefined
+          ? [
+              toCreateEventEServiceTemplateNameUpdated(
+                templateId,
+                eserviceTemplate.metadata.version,
+                nameUpdatedEServiceTemplate,
+                eserviceTemplate.data.name,
+                ctx.correlationId
+              ),
+            ]
+          : []),
+        ...(description !== undefined
+          ? [
+              toCreateEventEServiceTemplateDescriptionUpdated(
+                templateId,
+                eserviceTemplate.metadata.version,
+                descriptionUpdatedEServiceTemplate,
+                ctx.correlationId
+              ),
+            ]
+          : []),
+        ...(intendedTarget !== undefined
+          ? [
+              toCreateEventEServiceTemplateIntendedTargetUpdated(
+                templateId,
+                eserviceTemplate.metadata.version,
+                updatedEServiceTemplate,
+                ctx.correlationId
+              ),
+            ]
+          : []),
+      ].map((event, index) => ({
+        ...event,
+        version: eserviceTemplate.metadata.version + index,
+      }));
+
+      const createdEvents = await repository.createEvents(events);
+      return {
+        data: updatedEServiceTemplate,
+        metadata: {
+          version: createdEvents.latestNewVersions.get(templateId) ?? 0,
+        },
+      };
     },
     async createEServiceTemplateVersion(
       eserviceTemplateId: EServiceTemplateId,
@@ -2043,8 +2171,6 @@ export function eserviceTemplateServiceBuilder(
         }
       }
 
-      await fileManager.delete(config.s3Bucket, document.path, logger);
-
       const updatedEServiceTemplate = replaceEServiceTemplateVersion(
         eserviceTemplate.data,
         {
@@ -2085,6 +2211,12 @@ export function eserviceTemplateServiceBuilder(
             );
 
       const createdEvent = await repository.createEvent(event);
+      await deleteFiles({
+        fileManager,
+        bucket: config.s3Bucket,
+        paths: [document.path],
+        logger,
+      });
 
       return {
         data: updatedEServiceTemplate,
@@ -2167,12 +2299,6 @@ export function eserviceTemplateServiceBuilder(
           );
         await repository.createEvent(eserviceTemplateDeletionEvent);
       } else {
-        await deleteVersionInterfaceAndDocs(
-          eserviceTemplate.data.versions[0],
-          fileManager,
-          logger
-        );
-
         const eserviceTemplateWithoutVersions: EServiceTemplate = {
           ...eserviceTemplate.data,
           versions: [],
@@ -2192,10 +2318,20 @@ export function eserviceTemplateServiceBuilder(
             eserviceTemplateWithoutVersions,
             correlationId
           );
-        await repository.createEvents([
+        const deletionEvents = [
           versionDeletionEvent,
           eserviceTemplateDeletionEvent,
-        ]);
+        ];
+        const documentPathsToDelete = getVersionDocumentPaths(
+          eserviceTemplate.data.versions[0]
+        );
+        await repository.createEvents(deletionEvents);
+        await deleteFiles({
+          fileManager,
+          bucket: config.s3Bucket,
+          paths: documentPathsToDelete,
+          logger,
+        });
       }
     },
   };
@@ -2232,18 +2368,20 @@ function applyVisibilityToEServiceTemplate(
   throw eserviceTemplateNotFound(eserviceTemplate.id);
 }
 
+type UpdateEServiceTemplateTypeAndSeed =
+  | {
+      type: "post";
+      seed: eserviceTemplateApi.UpdateEServiceTemplateSeed;
+    }
+  | {
+      type: "patch";
+      seed: eserviceTemplateApi.PatchUpdateEServiceTemplateSeed;
+    };
+
 // eslint-disable-next-line max-params
 async function updateDraftEServiceTemplate(
   eserviceTemplateId: EServiceTemplateId,
-  typeAndSeed:
-    | {
-        type: "post";
-        seed: eserviceTemplateApi.UpdateEServiceTemplateSeed;
-      }
-    | {
-        type: "patch";
-        seed: eserviceTemplateApi.PatchUpdateEServiceTemplateSeed;
-      },
+  typeAndSeed: UpdateEServiceTemplateTypeAndSeed,
   readModelService: ReadModelServiceSQL,
   fileManager: FileManager,
   repository: ReturnType<typeof eventRepository<EServiceTemplateEvent>>,
@@ -2265,6 +2403,82 @@ async function updateDraftEServiceTemplate(
 
   assertIsDraftEServiceTemplate(eserviceTemplate.data);
 
+  await validateEServiceTemplateMetadataUpdate(
+    eserviceTemplate.data,
+    typeAndSeed.seed,
+    readModelService
+  );
+
+  const updatedEServiceTemplate = prepareDraftEServiceTemplateUpdate(
+    eserviceTemplate.data,
+    typeAndSeed
+  );
+
+  const interfacePathsToDelete =
+    getEServiceTemplateInterfacePathsOnTechnologyChange(
+      eserviceTemplate.data,
+      updatedEServiceTemplate
+    );
+  const updateEvent = toCreateEventEServiceTemplateDraftUpdated(
+    eserviceTemplateId,
+    eserviceTemplate.metadata.version,
+    updatedEServiceTemplate,
+    correlationId
+  );
+  const event = await repository.createEvent(updateEvent);
+  await deleteFiles({
+    fileManager,
+    bucket: config.s3Bucket,
+    paths: interfacePathsToDelete,
+    logger,
+  });
+  return {
+    data: updatedEServiceTemplate,
+    metadata: { version: event.newVersion },
+  };
+}
+
+async function validateEServiceTemplateMetadataUpdate(
+  eserviceTemplate: EServiceTemplate,
+  {
+    name,
+    description,
+    intendedTarget,
+  }: UpdateEServiceTemplateTypeAndSeed["seed"],
+  readModelService: ReadModelServiceSQL
+): Promise<void> {
+  validateNoHyperlinksSafe(name);
+  validateNoHyperlinksSafe(description);
+  validateNoHyperlinksSafe(intendedTarget);
+
+  if (name !== undefined && name !== eserviceTemplate.name) {
+    await assertEServiceTemplateNameAvailable(name, readModelService);
+    if (
+      await readModelService.hasInstanceNameConflicts(eserviceTemplate, name)
+    ) {
+      throw instanceNameConflict(eserviceTemplate.id);
+    }
+  }
+}
+
+function getEServiceTemplateInterfacePathsOnTechnologyChange(
+  eserviceTemplate: EServiceTemplate,
+  updatedEServiceTemplate: EServiceTemplate
+): string[] {
+  if (updatedEServiceTemplate.technology === eserviceTemplate.technology) {
+    return [];
+  }
+  return eserviceTemplate.versions.flatMap((version) =>
+    [version.interface, version.asyncExchangeCallbackInterface].flatMap(
+      (document) => (document ? [document.path] : [])
+    )
+  );
+}
+
+function prepareDraftEServiceTemplateUpdate(
+  eserviceTemplate: EServiceTemplate,
+  typeAndSeed: UpdateEServiceTemplateTypeAndSeed
+): EServiceTemplate {
   const {
     name,
     description,
@@ -2273,54 +2487,25 @@ async function updateDraftEServiceTemplate(
     isSignalHubEnabled,
     intendedTarget,
   } = typeAndSeed.seed;
-
-  validateNoHyperlinksSafe(name);
-  validateNoHyperlinksSafe(description);
-  validateNoHyperlinksSafe(intendedTarget);
-
-  if (name && name !== eserviceTemplate.data.name) {
-    await assertEServiceTemplateNameAvailable(name, readModelService);
-  }
-
   const updatedTechnology = technology
     ? apiTechnologyToTechnology(technology)
-    : eserviceTemplate.data.technology;
+    : eserviceTemplate.technology;
 
   const interfaceHasToBeDeleted =
-    updatedTechnology !== eserviceTemplate.data.technology;
-
-  if (interfaceHasToBeDeleted) {
-    await Promise.all(
-      eserviceTemplate.data.versions.map(async (d) => {
-        if (d.interface !== undefined) {
-          await fileManager.delete(config.s3Bucket, d.interface.path, logger);
-        }
-
-        if (d.asyncExchangeCallbackInterface !== undefined) {
-          await fileManager.delete(
-            config.s3Bucket,
-            d.asyncExchangeCallbackInterface.path,
-            logger
-          );
-        }
-      })
-    );
-  }
+    updatedTechnology !== eserviceTemplate.technology;
 
   const updatedMode = mode
     ? apiEServiceModeToEServiceMode(mode)
-    : eserviceTemplate.data.mode;
+    : eserviceTemplate.mode;
 
   const checkedRiskAnalysis =
-    updatedMode === eserviceMode.receive
-      ? eserviceTemplate.data.riskAnalysis
-      : [];
+    updatedMode === eserviceMode.receive ? eserviceTemplate.riskAnalysis : [];
 
   const updatedIsSignalHubEnabled = match(typeAndSeed.type)
     .with("post", () => isSignalHubEnabled)
     .with(
       "patch",
-      () => isSignalHubEnabled ?? eserviceTemplate.data.isSignalHubEnabled
+      () => isSignalHubEnabled ?? eserviceTemplate.isSignalHubEnabled
     )
     .exhaustive();
 
@@ -2330,9 +2515,7 @@ async function updateDraftEServiceTemplate(
       { type: "patch" },
       ({ seed }) =>
         seed.personalData ??
-        (seed.personalData === null
-          ? undefined
-          : eserviceTemplate.data.personalData)
+        (seed.personalData === null ? undefined : eserviceTemplate.personalData)
     )
     .exhaustive();
 
@@ -2344,43 +2527,30 @@ async function updateDraftEServiceTemplate(
         seed.asyncExchange ??
         (seed.asyncExchange === null
           ? undefined
-          : eserviceTemplate.data.asyncExchange)
+          : eserviceTemplate.asyncExchange)
     )
     .exhaustive();
 
-  const updatedEServiceTemplate: EServiceTemplate = {
-    ...eserviceTemplate.data,
-    name: name ?? eserviceTemplate.data.name,
-    intendedTarget: intendedTarget ?? eserviceTemplate.data.intendedTarget,
-    description: description ?? eserviceTemplate.data.description,
+  return {
+    ...eserviceTemplate,
+    name: name ?? eserviceTemplate.name,
+    intendedTarget: intendedTarget ?? eserviceTemplate.intendedTarget,
+    description: description ?? eserviceTemplate.description,
     technology: updatedTechnology,
     mode: updatedMode,
     riskAnalysis: checkedRiskAnalysis,
     versions: interfaceHasToBeDeleted
-      ? eserviceTemplate.data.versions.map((d) => ({
+      ? eserviceTemplate.versions.map((d) => ({
           ...d,
           interface: undefined,
           asyncExchangeCallbackInterface: undefined,
         }))
-      : eserviceTemplate.data.versions,
+      : eserviceTemplate.versions,
     isSignalHubEnabled: updatedIsSignalHubEnabled,
     ...(isFeatureFlagEnabled(config, "featureFlagAsyncExchange")
       ? { asyncExchange: updatedAsyncExchange }
       : {}),
     personalData: updatedPersonalData,
-  };
-
-  const event = await repository.createEvent(
-    toCreateEventEServiceTemplateDraftUpdated(
-      eserviceTemplateId,
-      eserviceTemplate.metadata.version,
-      updatedEServiceTemplate,
-      correlationId
-    )
-  );
-  return {
-    data: updatedEServiceTemplate,
-    metadata: { version: event.newVersion },
   };
 }
 
@@ -2584,28 +2754,9 @@ async function updateDraftEServiceTemplateVersion(
   };
 }
 
-const deleteVersionInterfaceAndDocs = async (
-  version: EServiceTemplateVersion,
-  fileManager: FileManager,
-  logger: Logger
-): Promise<void> => {
-  const versionInterface = version.interface;
-  if (versionInterface !== undefined) {
-    await fileManager.delete(config.s3Bucket, versionInterface.path, logger);
-  }
-
-  const asyncExchangeCallbackInterface = version.asyncExchangeCallbackInterface;
-  if (asyncExchangeCallbackInterface !== undefined) {
-    await fileManager.delete(
-      config.s3Bucket,
-      asyncExchangeCallbackInterface.path,
-      logger
-    );
-  }
-
-  const deleteVersionDocs = version.docs.map((doc: Document) =>
-    fileManager.delete(config.s3Bucket, doc.path, logger)
-  );
-
-  await Promise.all(deleteVersionDocs);
-};
+const getVersionDocumentPaths = (version: EServiceTemplateVersion): string[] =>
+  [
+    version.interface,
+    version.asyncExchangeCallbackInterface,
+    ...version.docs,
+  ].flatMap((document) => (document ? [document.path] : []));

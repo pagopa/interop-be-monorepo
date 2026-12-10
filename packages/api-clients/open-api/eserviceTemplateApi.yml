@@ -202,9 +202,9 @@ paths:
         - bearerAuth: []
       tags:
         - process
-      summary: Partially updates Draft E-Service Template general information
+      summary: Partially updates E-Service Template general information
       operationId: patchUpdateDraftEServiceTemplate
-      description: Partially updates the general information of the specified Draft E-Service Template
+      description: Partially updates the general information of the specified E-Service Template
       requestBody:
         required: true
         content:
@@ -1879,7 +1879,7 @@ components:
         name:
           type: string
           minLength: 5
-          maxLength: 60
+          maxLength: 45
       required:
         - name
     CreatedEServiceTemplateVersion:
@@ -2054,6 +2054,34 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
+    TenantUnitType:
+      type: string
+      enum:
+        - AOO
+        - UO
+    ParentTenant:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
     CompactOrganizations:
       type: object
       additionalProperties: false

@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Backend for Frontend Micro Service
   description: Interop BFF implementation
-  version: "1.0.1"
+  version: "1.1.1"
   contact:
     name: API Support
     url: "http://www.example.com/support"
@@ -16,6 +16,11 @@ servers:
 security:
   - bearerAuth: []
 tags:
+  - name: producersDashboard
+    description: Producer dashboard and e-service monitoring
+    externalDocs:
+      description: Find out more
+      url: "http://swagger.io"
   - name: authorization
     description: Implements authorization
     externalDocs:
@@ -828,51 +833,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-  "/agreements/{agreementId}/contract":
-    parameters:
-      - name: agreementId
-        in: path
-        description: The identifier of the agreement
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      tags:
-        - agreements
-      summary: retrieves the agreement contract
-      description: returns the agreement contract for a given agreementId
-      operationId: getAgreementContract
-      responses:
-        "200":
-          description: Agreement contract retrieved
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-          headers:
-            "X-Rate-Limit-Limit":
-              schema:
-                type: integer
-                format: int32
-              description: Max allowed requests within time interval
-            "X-Rate-Limit-Remaining":
-              schema:
-                type: integer
-                format: int32
-              description: Remaining requests within time interval
-            "X-Rate-Limit-Interval":
-              schema:
-                type: integer
-                format: int32
-              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
   "/agreements/{agreementId}/submit":
     post:
       tags:
@@ -1357,7 +1317,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
-            maximum: 200
+            maximum: 50
       responses:
         "200":
           description: A list of EServices
@@ -1400,11 +1360,11 @@ paths:
               $ref: "#/components/schemas/CatalogFilterPayload"
       responses:
         "200":
-          description: A list of EServices
+          description: A list of EServices and template instances groups
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CatalogEServices"
+                $ref: "#/components/schemas/CatalogQueryResults"
           headers:
             "X-Rate-Limit-Limit":
               schema:
@@ -1425,6 +1385,172 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  "/catalog/featured":
+    get:
+      tags:
+        - eservices
+      summary: Retrieves the featured EServices of the catalog
+      description: Retrieves at most 12 EServices of the catalog. The most recent EService is first. The requester has the certified attributes that each EService requires. The requester has no active or suspended agreement for these EServices.
+      operationId: getFeaturedEServicesCatalog
+      responses:
+        "200":
+          description: A list of featured EServices
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 12
+                items:
+                  $ref: "#/components/schemas/CatalogEService"
+          headers:
+            "X-Rate-Limit-Limit":
+              schema:
+                type: integer
+                format: int32
+              description: Max allowed requests within time interval
+            "X-Rate-Limit-Remaining":
+              schema:
+                type: integer
+                format: int32
+              description: Remaining requests within time interval
+            "X-Rate-Limit-Interval":
+              schema:
+                type: integer
+                format: int32
+              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  "/catalog/use-cases":
+    get:
+      tags:
+        - eservices
+      summary: Retrieves the use cases of the catalog
+      description: Retrieves the use cases of the catalog in the language of the Accept-Language header, with italian as fallback. The EServices of each use case are split between the EServices with a valid agreement of the requester and the others. The EServices that are not found are ignored.
+      operationId: getCatalogUseCases
+      responses:
+        "200":
+          description: A list of use cases
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogUseCase"
+          headers:
+            "X-Rate-Limit-Limit":
+              schema:
+                type: integer
+                format: int32
+              description: Max allowed requests within time interval
+            "X-Rate-Limit-Remaining":
+              schema:
+                type: integer
+                format: int32
+              description: Remaining requests within time interval
+            "X-Rate-Limit-Interval":
+              schema:
+                type: integer
+                format: int32
+              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  "/catalog/eservices":
+    get:
+      tags:
+        - eservices
+      summary: Retrieves a lightweight list of catalog EServices
+      description: Retrieves a lightweight list of catalog EServices, meant to populate selects and autocomplete inputs
+      operationId: getCompactCatalogEServices
+      parameters:
+        - in: query
+          name: q
+          description: Query to filter EServices by name
+          schema:
+            type: string
+        - in: query
+          name: states
+          description: comma separated sequence of states
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/EServiceDescriptorState"
+            default: []
+          explode: false
+        - in: query
+          name: agreementStates
+          description: comma separated sequence of agreement states to filter the response with
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/AgreementState"
+            default: []
+          explode: false
+        - in: query
+          name: mode
+          description: EService Mode filter
+          schema:
+            $ref: "#/components/schemas/EServiceMode"
+        - in: query
+          name: isConsumerDelegable
+          description: EService isConsumerDelegable filter
+          schema:
+            type: boolean
+        - in: query
+          name: personalData
+          description: if "TRUE" only e-services that handle personal data will be returned, if "FALSE" only non-personal data e-services will be returned, if not present all e-services will be returned, if "DEFINED" all e-services with a defined personal data flag will be returned
+          required: false
+          schema:
+            $ref: "#/components/schemas/PersonalDataFilter"
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 200
+      responses:
+        "200":
+          description: A lightweight list of EServices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompactCatalogEServices"
+          headers:
+            "X-Rate-Limit-Limit":
+              schema:
+                type: integer
+                format: int32
+              description: Max allowed requests within time interval
+            "X-Rate-Limit-Remaining":
+              schema:
+                type: integer
+                format: int32
+              description: Remaining requests within time interval
+            "X-Rate-Limit-Interval":
+              schema:
+                type: integer
+                format: int32
+              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   "/consumers/delegations/delegators":
@@ -3417,6 +3543,43 @@ paths:
           $ref: "#/components/responses/NotFound"
         "400":
           $ref: "#/components/responses/BadRequest"
+    patch:
+      security:
+        - bearerAuth: []
+      tags:
+        - eservices
+      summary: Partially updates E-Service general information
+      description: Partially updates the general information of the specified E-Service
+      operationId: patchUpdateEServiceById
+      parameters:
+        - name: eServiceId
+          in: path
+          description: The E-Service id to update
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchUpdateEServiceSeed"
+      responses:
+        "200":
+          description: E-Service updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedResource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /templates/eservices/{eServiceId}:
     post:
       security:
@@ -3729,7 +3892,8 @@ paths:
       tags:
         - eservices
       summary: Update an e-service description
-      description: Update an e-service description
+      description: >-
+        Update an e-service description
       operationId: updateEServiceDescription
       parameters:
         - name: eServiceId
@@ -3873,6 +4037,8 @@ paths:
                 type: integer
                 format: int32
               description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -4299,6 +4465,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreatedEServiceDescriptor"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          headers:
+            "X-Rate-Limit-Limit":
+              schema:
+                type: integer
+                format: int32
+              description: Max allowed requests within time interval
+            "X-Rate-Limit-Remaining":
+              schema:
+                type: integer
+                format: int32
+              description: Remaining requests within time interval
+            "X-Rate-Limit-Interval":
+              schema:
+                type: integer
+                format: int32
+              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
@@ -4908,6 +5096,33 @@ paths:
         schema:
           type: string
           format: uuid
+    patch:
+      tags:
+        - purposes
+      summary: Partially updates a reverse Purpose
+      description: Partially updates a Purpose of an EService with Receive mode
+      operationId: patchUpdateReversePurpose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchReversePurposeUpdateContent"
+      responses:
+        "200":
+          description: Purpose updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedResource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
     post:
       tags:
         - purposes
@@ -5458,7 +5673,7 @@ paths:
       tags:
         - purposes
       operationId: createPurpose
-      description: Creates the Purpose
+      description: Creates a purpose for an e-service in DELIVER mode
       responses:
         "200":
           description: Purpose created
@@ -5486,6 +5701,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       requestBody:
         content:
           application/json:
@@ -5820,67 +6037,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-  /purposes/{purposeId}/versions/{versionId}/documents/{documentId}:
-    get:
-      security:
-        - bearerAuth: []
-      tags:
-        - purposes
-      summary: Get an Risk Analysis document
-      description: Get a Risk Analysis document
-      operationId: getRiskAnalysisDocument
-      parameters:
-        - name: purposeId
-          in: path
-          description: the purpose id
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: versionId
-          in: path
-          description: the version Id
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: documentId
-          in: path
-          description: the document id
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "200":
-          description: Risk Analysis document retrieved
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-          headers:
-            "X-Rate-Limit-Limit":
-              schema:
-                type: integer
-                format: int32
-              description: Max allowed requests within time interval
-            "X-Rate-Limit-Remaining":
-              schema:
-                type: integer
-                format: int32
-              description: Remaining requests within time interval
-            "X-Rate-Limit-Interval":
-              schema:
-                type: integer
-                format: int32
-              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
   /purposes/{purposeId}/versions/{versionId}/signedDocuments/{documentId}:
     get:
       security:
@@ -6462,6 +6618,33 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /purposes/{purposeId}:
+    patch:
+      tags:
+        - purposes
+      summary: Partially updates a Purpose
+      description: Partially updates a Purpose of an EService with Deliver mode
+      operationId: patchUpdatePurpose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchPurposeUpdateContent"
+      responses:
+        "200":
+          description: Purpose updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedResource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
     parameters:
       - name: purposeId
         in: path
@@ -6729,6 +6912,7 @@ paths:
       summary: Link a resource to a purpose template
       description: |
         Link a single resource (concrete e-service or e-service template) to a purpose template.
+        E-service templates in RECEIVE mode cannot be linked.
         The kind of resource is specified by the `resourceKind` discriminator in the request body.
         Symmetric to the unified retrieval endpoint `/linkableResources`.
         Returns the created link with its `resourceKind` discriminator (raw link, no enrichment).
@@ -7265,6 +7449,35 @@ paths:
           $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+    patch:
+      tags:
+        - purposeTemplates
+      summary: Partially updates Purpose Template general information
+      operationId: patchUpdatePurposeTemplate
+      description: Partially updates the general information of the specified Purpose Template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchUpdatePurposeTemplateSeed"
+      responses:
+        "200":
+          description: Purpose Template updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurposeTemplate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     delete:
       tags:
         - purposeTemplates
@@ -7296,51 +7509,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-  /purposeTemplates/{purposeTemplateId}/riskAnalysisDocument:
-    parameters:
-      - name: purposeTemplateId
-        in: path
-        description: The identifier of the Purpose Template
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      tags:
-        - purposeTemplates
-      summary: Downloads the unsigned Risk Analysis Template document
-      description: Returns the unsigned Risk Analysis Template document file for a given purposeTemplateId
-      operationId: getRiskAnalysisTemplateDocument
-      responses:
-        "200":
-          description: Risk Analysis Template unsigned document retrieved
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-          headers:
-            "X-Rate-Limit-Limit":
-              schema:
-                type: integer
-                format: int32
-              description: Max allowed requests within time interval
-            "X-Rate-Limit-Remaining":
-              schema:
-                type: integer
-                format: int32
-              description: Remaining requests within time interval
-            "X-Rate-Limit-Interval":
-              schema:
-                type: integer
-                format: int32
-              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
   /purposeTemplates/{purposeTemplateId}/riskAnalysisDocument/signed:
     parameters:
       - name: purposeTemplateId
@@ -8385,19 +8553,21 @@ paths:
         - tenants
       operationId: revokeVerifiedAttribute
       description: Revoke a Verified attribute to a Tenant by the requester Tenant
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required:
-                - agreementId
-              properties:
-                agreementId:
-                  type: string
-                  format: uuid
+      parameters:
+        - name: agreementId
+          in: query
+          description: Agreement id related to the Verified attribute revocation
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: delegationId
+          in: query
+          description: The ID of the producer Delegation
+          required: false
+          schema:
+            type: string
+            format: uuid
       responses:
         "204":
           description: Updated Tenant
@@ -8940,6 +9110,85 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /tenants/{tenantId}/contact:
+    parameters:
+      - name: tenantId
+        in: path
+        description: the tenant id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - tenants
+      summary: Set or replace the current tenant contact
+      description: Creates a new contact and assigns it to the tenant, including when the same address is submitted again.
+      operationId: setTenantContact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantContactSeed"
+      responses:
+        "204":
+          description: Tenant contact assigned
+          headers:
+            "X-Rate-Limit-Limit":
+              schema:
+                type: integer
+                format: int32
+              description: Max allowed requests within time interval
+            "X-Rate-Limit-Remaining":
+              schema:
+                type: integer
+                format: int32
+              description: Remaining requests within time interval
+            "X-Rate-Limit-Interval":
+              schema:
+                type: integer
+                format: int32
+              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags:
+        - tenants
+      summary: Remove the current tenant contact if present
+      description: Removes the current association and succeeds even when the tenant already has no contact.
+      operationId: deleteTenantContact
+      responses:
+        "204":
+          description: Tenant contact absent
+          headers:
+            "X-Rate-Limit-Limit":
+              schema:
+                type: integer
+                format: int32
+              description: Max allowed requests within time interval
+            "X-Rate-Limit-Remaining":
+              schema:
+                type: integer
+                format: int32
+              description: Remaining requests within time interval
+            "X-Rate-Limit-Interval":
+              schema:
+                type: integer
+                format: int32
+              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   "/tenants":
     parameters:
       - in: query
@@ -9144,6 +9393,55 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /clients/{clientId}:
+    patch:
+      description: Updates a Client
+      tags:
+        - clients
+      summary: Update a Client
+      operationId: updateClient
+      parameters:
+        - name: clientId
+          in: path
+          description: The Client id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientUpdateSeed"
+      responses:
+        "204":
+          description: Client updated
+          headers:
+            "X-Rate-Limit-Limit":
+              schema:
+                type: integer
+                format: int32
+              description: Max allowed requests within time interval
+            "X-Rate-Limit-Remaining":
+              schema:
+                type: integer
+                format: int32
+              description: Remaining requests within time interval
+            "X-Rate-Limit-Interval":
+              schema:
+                type: integer
+                format: int32
+              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
     get:
       description: Retrieves a Client
       tags:
@@ -10429,6 +10727,55 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /producerKeychains/{producerKeychainId}:
+    patch:
+      description: Updates a Producer Keychain
+      tags:
+        - producerKeychain
+      summary: Update a Producer Keychain
+      operationId: updateProducerKeychain
+      parameters:
+        - name: producerKeychainId
+          in: path
+          description: The Producer Keychain id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProducerKeychainUpdateSeed"
+      responses:
+        "204":
+          description: Producer Keychain updated
+          headers:
+            "X-Rate-Limit-Limit":
+              schema:
+                type: integer
+                format: int32
+              description: Max allowed requests within time interval
+            "X-Rate-Limit-Remaining":
+              schema:
+                type: integer
+                format: int32
+              description: Remaining requests within time interval
+            "X-Rate-Limit-Interval":
+              schema:
+                type: integer
+                format: int32
+              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
     get:
       description: Retrieves a Producer Keychain
       tags:
@@ -11551,56 +11898,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-  "/delegations/{delegationId}/contracts/{contractId}":
-    parameters:
-      - name: delegationId
-        in: path
-        schema:
-          type: string
-          format: uuid
-        required: true
-      - name: contractId
-        in: path
-        schema:
-          type: string
-          format: uuid
-        required: true
-    get:
-      tags:
-        - delegations
-      summary: Retrieve a contract of a delegation
-      description: Retrieve a contract of a delegation
-      operationId: getDelegationContract
-      responses:
-        "200":
-          description: Contract retrieved
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-          headers:
-            "X-Rate-Limit-Limit":
-              schema:
-                type: integer
-                format: int32
-              description: Max allowed requests within time interval
-            "X-Rate-Limit-Remaining":
-              schema:
-                type: integer
-                format: int32
-              description: Remaining requests within time interval
-            "X-Rate-Limit-Interval":
-              schema:
-                type: integer
-                format: int32
-              description: Time interval in milliseconds. Allowed requests will be constantly replenished during the interval. At the end of the interval the max allowed requests will be available
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
   /delegations/{delegationId}/signedContract/{contractId}:
     parameters:
       - name: delegationId
@@ -11705,6 +12002,33 @@ paths:
         schema:
           type: string
           format: uuid
+    patch:
+      tags:
+        - eserviceTemplates
+      summary: Partially updates E-Service Template general information
+      description: Partially updates the general information of the specified E-Service Template
+      operationId: patchUpdateEServiceTemplate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchUpdateEServiceTemplateSeed"
+      responses:
+        "200":
+          description: E-Service Template updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedResource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
     post:
       tags:
         - eserviceTemplates
@@ -13679,6 +14003,14 @@ paths:
           description: The selfcare ID for the institution (optional, falls back to generic URL if not provided)
           schema:
             type: string
+        - name: states
+          in: query
+          required: false
+          description: Optional purpose state filter for the destination page
+          schema:
+            type: string
+            enum:
+              - DRAFT
       responses:
         "302":
           description: Redirect to the correct deepLink based on notification type and entity id
@@ -13727,6 +14059,580 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /producers/dashboard:
+    get:
+      tags:
+        - producersDashboard
+      summary: Retrieves the producer dashboard
+      description: Retrieves the aggregated producer dashboard data
+      operationId: getProducerDashboard
+      responses:
+        "200":
+          description: Producer dashboard
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerDashboard"
+          headers:
+            "X-Rate-Limit-Limit":
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            "X-Rate-Limit-Remaining":
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            "X-Rate-Limit-Interval":
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /producers/dashboard/archiving:
+    get:
+      tags:
+        - producersDashboard
+      summary: Retrieves the e-services and versions being archived
+      description: Retrieves the producer e-services and descriptors in archiving
+      operationId: getProducerDashboardArchiving
+      parameters:
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: Array of e-services and descriptors in archiving by version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonitoringArchiving"
+          headers:
+            "X-Rate-Limit-Limit":
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            "X-Rate-Limit-Remaining":
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            "X-Rate-Limit-Interval":
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /producers/dashboard/saturation:
+    get:
+      tags:
+        - producersDashboard
+      summary: Retrieves the producer e-services saturation
+      description: Retrieves the daily calls saturation of the producer e-services
+      operationId: getProducerDashboardSaturation
+      parameters:
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: q
+          description: Query to filter e-services by name
+          schema:
+            type: string
+        - in: query
+          name: sortBy
+          schema:
+            $ref: "#/components/schemas/SaturationSortBy"
+      responses:
+        "200":
+          description: Summary and array of e-service and descriptor saturation by version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerDashboardSaturation"
+          headers:
+            "X-Rate-Limit-Limit":
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            "X-Rate-Limit-Remaining":
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            "X-Rate-Limit-Interval":
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /producers/dashboard/consumers:
+    get:
+      tags:
+        - producersDashboard
+      summary: Retrieves the producer consumers
+      description: Retrieves the consumers of the producer e-services
+      operationId: getProducerDashboardConsumers
+      parameters:
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: q
+          description: Query to filter consumers by name
+          schema:
+            type: string
+        - in: query
+          name: sortBy
+          schema:
+            $ref: "#/components/schemas/ProducerConsumersSortBy"
+      responses:
+        "200":
+          description: Summary and array of consumers of the producer e-services
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerDashboardConsumers"
+          headers:
+            "X-Rate-Limit-Limit":
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            "X-Rate-Limit-Remaining":
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            "X-Rate-Limit-Interval":
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /producers/dashboard/consumers/{consumerId}:
+    get:
+      tags:
+        - producersDashboard
+      summary: Retrieves a consumer's e-services of the producer
+      description: Retrieves the producer e-services used by the given consumer
+      operationId: getProducerDashboardConsumer
+      parameters:
+        - name: consumerId
+          in: path
+          description: The identifier of the consumer
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: q
+          description: Query to filter e-services by name
+          schema:
+            type: string
+        - in: query
+          name: sortBy
+          schema:
+            $ref: "#/components/schemas/ConsumerEServicesSortBy"
+      responses:
+        "200":
+          description: Summary and array of e-services of the consumer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerDashboardConsumer"
+          headers:
+            "X-Rate-Limit-Limit":
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            "X-Rate-Limit-Remaining":
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            "X-Rate-Limit-Interval":
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /producers/eservices/{eserviceId}/descriptors/{descriptorId}/monitoring:
+    get:
+      tags:
+        - producersDashboard
+      summary: Retrieves the monitoring data of a descriptor
+      description: Retrieves the monitoring data of the given e-service descriptor
+      operationId: getProducerEServiceMonitoring
+      parameters:
+        - name: eserviceId
+          in: path
+          description: The identifier of the e-service
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: descriptorId
+          in: path
+          description: The identifier of the descriptor
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Monitoring data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerEServiceMonitoring"
+          headers:
+            "X-Rate-Limit-Limit":
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            "X-Rate-Limit-Remaining":
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            "X-Rate-Limit-Interval":
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /producers/eservices/{eserviceId}/monitoring/archiving:
+    get:
+      tags:
+        - producersDashboard
+      summary: Retrieves the archiving rows of an e-service
+      description: Retrieves one row per descriptor being archived for the given e-service
+      operationId: getProducerEServiceMonitoringArchiving
+      parameters:
+        - name: eserviceId
+          in: path
+          description: The identifier of the e-service
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: Array of monitoring archiving e-services and descriptors by version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonitoringArchiving"
+          headers:
+            "X-Rate-Limit-Limit":
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            "X-Rate-Limit-Remaining":
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            "X-Rate-Limit-Interval":
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /producers/eservices/{eserviceId}/descriptors/{descriptorId}/monitoring/saturation:
+    get:
+      tags:
+        - producersDashboard
+      summary: Retrieves the consumers saturation of a descriptor
+      description: Retrieves the daily calls saturation per consumer of the given descriptor
+      operationId: getProducerEServiceMonitoringSaturation
+      parameters:
+        - name: eserviceId
+          in: path
+          description: The identifier of the e-service
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: descriptorId
+          in: path
+          description: The identifier of the descriptor
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: q
+          description: Query to filter consumers by name
+          schema:
+            type: string
+        - in: query
+          name: sortBy
+          schema:
+            $ref: "#/components/schemas/SaturationSortBy"
+      responses:
+        "200":
+          description: Summary and array of consumers saturation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerEServiceMonitoringSaturation"
+          headers:
+            "X-Rate-Limit-Limit":
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            "X-Rate-Limit-Remaining":
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            "X-Rate-Limit-Interval":
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /producers/eservices/{eserviceId}/descriptors/{descriptorId}/monitoring/archivingAgreements:
+    get:
+      tags:
+        - producersDashboard
+      summary: Retrieves the agreements of a descriptor being archived
+      description: Retrieves the agreements impacted by the archiving of the given descriptor
+      operationId: getProducerEServiceMonitoringArchivingAgreements
+      parameters:
+        - name: eserviceId
+          in: path
+          description: The identifier of the e-service
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: descriptorId
+          in: path
+          description: The identifier of the descriptor
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: q
+          description: Query to filter consumers by name
+          schema:
+            type: string
+        - in: query
+          name: sortBy
+          schema:
+            $ref: "#/components/schemas/DateNameSortBy"
+      responses:
+        "200":
+          description: Summary and array of agreements impacted by the archiving of the descriptor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerEServiceMonitoringArchivingAgreements"
+          headers:
+            "X-Rate-Limit-Limit":
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            "X-Rate-Limit-Remaining":
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            "X-Rate-Limit-Interval":
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /producers/eservices/{eserviceId}/descriptors/{descriptorId}/monitoring/consumers/{consumerId}/purposes:
+    get:
+      tags:
+        - producersDashboard
+      summary: Retrieves the purposes of a consumer on a descriptor
+      description: Retrieves the purposes of the given consumer on the given descriptor
+      operationId: getProducerEServiceMonitoringConsumerPurposes
+      parameters:
+        - name: eserviceId
+          in: path
+          description: The identifier of the e-service
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: descriptorId
+          in: path
+          description: The identifier of the descriptor
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: consumerId
+          in: path
+          description: The identifier of the consumer
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: q
+          description: Query to filter purposes by title
+          schema:
+            type: string
+        - in: query
+          name: sortBy
+          schema:
+            $ref: "#/components/schemas/DateNameSortBy"
+        - in: query
+          name: states
+          description: comma separated sequence of purpose version states to filter the response with
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/PurposeVersionState"
+            default: []
+          explode: false
+        - in: query
+          name: includeArchived
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Summary and array of consumer purposes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerEServiceMonitoringConsumerPurposes"
+          headers:
+            "X-Rate-Limit-Limit":
+              $ref: "#/components/headers/RateLimitLimitHeader"
+            "X-Rate-Limit-Remaining":
+              $ref: "#/components/headers/RateLimitRemainingHeader"
+            "X-Rate-Limit-Interval":
+              $ref: "#/components/headers/RateLimitIntervalHeader"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 components:
   headers:
     RateLimitLimitHeader:
@@ -14064,6 +14970,35 @@ components:
       required:
         - id
         - value
+    PatchUpdateEServiceSeed:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 5
+          maxLength: 60
+        description:
+          type: string
+          minLength: 10
+          maxLength: 400
+        technology:
+          $ref: "#/components/schemas/EServiceTechnology"
+        mode:
+          $ref: "#/components/schemas/EServiceMode"
+        isSignalHubEnabled:
+          type: boolean
+        isConsumerDelegable:
+          type: boolean
+        isClientAccessDelegable:
+          type: boolean
+        personalData:
+          type: boolean
+          nullable: true
+        asyncExchange:
+          type: boolean
+          nullable: true
     UpdateEServiceSeed:
       type: object
       additionalProperties: false
@@ -15016,8 +15951,6 @@ components:
           type: boolean
         suspendedByPlatform:
           type: boolean
-        isContractPresent:
-          type: boolean
         consumerNotes:
           type: string
         rejectionReason:
@@ -15051,7 +15984,6 @@ components:
         - declaredAttributes
         - consumerDocuments
         - createdAt
-        - isContractPresent
         - isDocumentReady
     Agreements:
       type: object
@@ -15121,6 +16053,44 @@ components:
       required:
         - results
         - pagination
+    CatalogUseCaseField:
+      type: string
+      description: Category of the use case
+      enum:
+        - CITIZEN_SERVICES
+        - WELFARE
+        - MOBILITY
+        - EDUCATION
+        - HEALTHCARE
+    CatalogUseCase:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - slug
+        - fieldId
+        - subscribedEservices
+        - unsubscribedEservices
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        slug:
+          type: string
+          description: Identifier of the use case page on api.gov.it
+        fieldId:
+          $ref: "#/components/schemas/CatalogUseCaseField"
+        subscribedEservices:
+          type: array
+          description: EServices with a valid agreement of the requester
+          items:
+            $ref: "#/components/schemas/CatalogEService"
+        unsubscribedEservices:
+          type: array
+          description: EServices without a valid agreement of the requester
+          items:
+            $ref: "#/components/schemas/CatalogEService"
     CatalogEService:
       type: object
       additionalProperties: false
@@ -15201,11 +16171,9 @@ components:
         onlySignalHubEnabled:
           type: boolean
           description: If true, returns only e-services with Signal Hub enabled
-        requesterDelegationRoles:
-          type: array
-          description: Filter by the requester role in producer delegations
-          items:
-            $ref: "#/components/schemas/RequesterDelegationRole"
+        isConsumerDelegable:
+          type: boolean
+          description: If true, returns only consumer delegable e-services; if false, only non consumer delegable ones
         templateId:
           type: string
           format: uuid
@@ -15216,20 +16184,102 @@ components:
           items:
             type: string
             format: uuid
+        groupByTemplate:
+          type: boolean
+          description: If true, groups the instances of the same template into a single result, when the other filters allow it
+    CatalogQueryResults:
+      type: object
+      additionalProperties: false
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogQueryResult"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+        - results
+        - pagination
+    CatalogQueryResult:
+      oneOf:
+        - $ref: "#/components/schemas/CatalogEServiceQueryResult"
+        - $ref: "#/components/schemas/CatalogTemplateInstancesGroupQueryResult"
+      discriminator:
+        propertyName: resultType
+        mapping:
+          eservice: "#/components/schemas/CatalogEServiceQueryResult"
+          template: "#/components/schemas/CatalogTemplateInstancesGroupQueryResult"
+    CatalogEServiceQueryResult:
+      type: object
+      additionalProperties: false
+      required:
+        - resultType
+        - id
+        - name
+        - description
+        - producer
+        - isMine
+      properties:
+        resultType:
+          type: string
+          enum:
+            - eservice
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        producer:
+          $ref: "#/components/schemas/CatalogTenant"
+        isMine:
+          type: boolean
+        activeDescriptor:
+          $ref: "#/components/schemas/CompactDescriptor"
+        hasUnreadNotifications:
+          type: boolean
+          description: Indicates if there are unread notifications for this e-service
+        personalData:
+          type: boolean
+        asyncExchange:
+          type: boolean
+    CatalogTemplateInstancesGroupQueryResult:
+      type: object
+      additionalProperties: false
+      description: The catalog instances of an e-service template, shown as a single result
+      required:
+        - resultType
+        - id
+        - name
+        - description
+        - numInstances
+      properties:
+        resultType:
+          type: string
+          enum:
+            - template
+        id:
+          type: string
+          format: uuid
+          description: The e-service template id
+        name:
+          type: string
+        description:
+          type: string
+        numInstances:
+          type: integer
+          format: int32
+          description: Number of template instances available in the catalog that match the filters
     EServiceSortBy:
       type: string
-      description: Sort criteria for the catalog query
+      description: Sort criteria for the catalog query; defaults to CREATED_AT_DESC, including RELEVANCE without a non-empty keyword
       enum:
         - NAME_ASC
         - NAME_DESC
         - CREATED_AT_ASC
         - CREATED_AT_DESC
-    RequesterDelegationRole:
-      type: string
-      description: Role of the requester in a producer delegation
-      enum:
-        - DELEGATE
-        - DELEGATOR
+        - RELEVANCE
     EServiceProducerCategory:
       type: string
       description: Producer entity macro-category, resolved backend-side to certified attribute codes
@@ -15449,6 +16499,38 @@ components:
       required:
         - results
         - pagination
+    CompactCatalogEService:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - producer
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        producer:
+          $ref: "#/components/schemas/CompactOrganization"
+        personalData:
+          type: boolean
+        activeDescriptor:
+          $ref: "#/components/schemas/CompactDescriptor"
+    CompactCatalogEServices:
+      type: object
+      additionalProperties: false
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompactCatalogEService"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+        - results
+        - pagination
     CompactPurposeEService:
       type: object
       additionalProperties: false
@@ -15624,6 +16706,15 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         kind:
           $ref: "#/components/schemas/TenantKind"
         contactMail:
@@ -15631,6 +16722,8 @@ components:
         hasUnreadNotifications:
           type: boolean
           description: Indicates if there are unread notifications for this organization
+        selfcareId:
+          type: string
     CatalogTenant:
       type: object
       additionalProperties: false
@@ -15643,6 +16736,15 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         hasUnreadNotifications:
           type: boolean
           description: Indicates if there are unread notifications for this organization
@@ -16111,6 +17213,38 @@ components:
         - purposeDescription
         - purposeIsFreeOfCharge
         - handlesPersonalData
+    PatchUpdatePurposeTemplateSeed:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        targetDescription:
+          type: string
+          minLength: 10
+          maxLength: 250
+        targetTenantKind:
+          $ref: "#/components/schemas/TargetTenantKind"
+        purposeTitle:
+          type: string
+          minLength: 5
+          maxLength: 60
+        purposeDescription:
+          type: string
+          minLength: 10
+          maxLength: 250
+        purposeIsFreeOfCharge:
+          type: boolean
+        purposeFreeOfChargeReason:
+          type: string
+          nullable: true
+        purposeDailyCalls:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000000
+          nullable: true
+        handlesPersonalData:
+          type: boolean
     RiskAnalysisFormTemplate:
       type: object
       additionalProperties: false
@@ -16466,6 +17600,7 @@ components:
           $ref: "#/components/schemas/KeyUse"
         alg:
           type: string
+          maxLength: 20
           description: "The algorithm type of the key."
         name:
           type: string
@@ -16493,6 +17628,35 @@ components:
       required:
         - key
         - purposeId
+    ClientUpdateSeed:
+      description: Client update request body
+      anyOf:
+        - type: object
+          additionalProperties: false
+          properties:
+            name:
+              $ref: "#/components/schemas/ClientName"
+            description:
+              $ref: "#/components/schemas/ClientDescription"
+          required: 
+            - name
+        - type: object
+          additionalProperties: false
+          properties:
+            name:
+              $ref: "#/components/schemas/ClientName"
+            description:
+              $ref: "#/components/schemas/ClientDescription"
+          required: 
+            - description
+    ClientName:
+      type: string
+      minLength: 5
+      maxLength: 60
+    ClientDescription:
+      type: string
+      minLength: 10
+      maxLength: 250
     ClientSeed:
       description: Client creation request body
       type: object
@@ -16530,6 +17694,33 @@ components:
         - id
         - name
         - hasKeys
+    ProducerKeychainUpdateSeed:
+      description: Producer keychain update request body
+      anyOf:
+        - type: object
+          additionalProperties: false
+          properties:
+            name:
+              $ref: "#/components/schemas/ProducerKeychainName"
+            description:
+              $ref: "#/components/schemas/ProducerKeychainDescription"
+          required: [name]
+        - type: object
+          additionalProperties: false
+          properties:
+            name:
+              $ref: "#/components/schemas/ProducerKeychainName"
+            description:
+              $ref: "#/components/schemas/ProducerKeychainDescription"
+          required: [description]
+    ProducerKeychainName:
+      type: string
+      minLength: 5
+      maxLength: 60
+    ProducerKeychainDescription:
+      type: string
+      minLength: 10
+      maxLength: 250
     ProducerKeychainSeed:
       description: Producer keychain creation request body
       type: object
@@ -16615,6 +17806,56 @@ components:
           format: uuid
       required:
         - eserviceId
+    PatchPurposeUpdateContent:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 60
+        description:
+          type: string
+          minLength: 10
+          maxLength: 250
+        isFreeOfCharge:
+          type: boolean
+        freeOfChargeReason:
+          type: string
+          nullable: true
+        riskAnalysisForm:
+          $ref: "#/components/schemas/RiskAnalysisFormSeed"
+        dailyCalls:
+          description: Maximum number of daily calls that this version can perform
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000000
+    PatchReversePurposeUpdateContent:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 60
+        description:
+          type: string
+          minLength: 10
+          maxLength: 250
+        isFreeOfCharge:
+          type: boolean
+        freeOfChargeReason:
+          type: string
+          nullable: true
+        dailyCalls:
+          description: Maximum number of daily calls that this version can perform
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000000
     PurposeUpdateContent:
       type: object
       additionalProperties: false
@@ -16735,8 +17976,6 @@ components:
           format: int32
           minimum: 1
           maximum: 1000000000
-        riskAnalysisDocument:
-          $ref: "#/components/schemas/PurposeVersionDocument"
         rejectionReason:
           type: string
         signedContract:
@@ -16747,22 +17986,6 @@ components:
         - dailyCalls
         - createdAt
       description: business representation of a purpose version
-    PurposeVersionDocument:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - contentType
-        - createdAt
-      properties:
-        id:
-          type: string
-          format: uuid
-        contentType:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
     PurposeVersionResource:
       type: object
       additionalProperties: false
@@ -17153,6 +18376,9 @@ components:
         creationTime:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - id
         - description
@@ -17212,6 +18438,15 @@ components:
           format: uuid
         tenantName:
           type: string
+        tenantSubUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         attributeId:
           type: string
           format: uuid
@@ -17381,6 +18616,15 @@ components:
       required:
         - kind
         - address
+    TenantContactSeed:
+      type: object
+      additionalProperties: false
+      required:
+        - address
+      properties:
+        address:
+          type: string
+          format: email
     Tenants:
       title: Tenants
       type: object
@@ -17458,6 +18702,15 @@ components:
           type: string
         logoUrl:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
       required:
         - id
         - name
@@ -17494,6 +18747,13 @@ components:
           format: date-time
         subUnitType:
           $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         selfcareInstitutionType:
           type: string
         remoteIds:
@@ -17512,6 +18772,21 @@ components:
       enum:
         - AOO
         - UO
+    ParentTenant:
+      type: object
+      additionalProperties: false
+      description: Parent tenant in the organizational hierarchy.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+      required:
+        - id
+        - name
     TenantAttributes:
       type: object
       additionalProperties: false
@@ -17590,6 +18865,9 @@ components:
         agreementId:
           type: string
           format: uuid
+        delegationId:
+          type: string
+          format: uuid
         expirationDate:
           type: string
           format: date-time
@@ -17636,6 +18914,9 @@ components:
         revocationTimestamp:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - kind
         - id
@@ -17667,6 +18948,9 @@ components:
           format: int32
           minimum: 1
           maximum: 1000000000
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - kind
         - id
@@ -17961,6 +19245,15 @@ components:
           format: uuid
         name:
           type: string
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
       required:
         - id
         - name
@@ -17993,6 +19286,15 @@ components:
           format: uuid
         producerName:
           type: string
+        producerSubUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        producerParentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         descriptors:
           type: array
           items:
@@ -18016,10 +19318,6 @@ components:
           $ref: "#/components/schemas/DelegationTenant"
         delegator:
           $ref: "#/components/schemas/DelegationTenant"
-        activationContract:
-          $ref: "#/components/schemas/Document"
-        revocationContract:
-          $ref: "#/components/schemas/Document"
         createdAt:
           type: string
           format: date-time
@@ -18104,6 +19402,7 @@ components:
       properties:
         rejectionReason:
           type: string
+          minLength: 1
       required:
         - rejectionReason
     EServiceTemplateNameUpdateSeed:
@@ -18112,6 +19411,8 @@ components:
       properties:
         name:
           type: string
+          minLength: 5
+          maxLength: 45
       required:
         - name
     EServiceTemplateDescriptionUpdateSeed:
@@ -18340,6 +19641,35 @@ components:
       required:
         - id
         - versionId
+    PatchUpdateEServiceTemplateSeed:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 5
+          maxLength: 45
+        intendedTarget:
+          type: string
+          minLength: 10
+          maxLength: 250
+        description:
+          type: string
+          minLength: 10
+          maxLength: 400
+        technology:
+          $ref: "#/components/schemas/EServiceTechnology"
+        mode:
+          $ref: "#/components/schemas/EServiceMode"
+        isSignalHubEnabled:
+          type: boolean
+        personalData:
+          type: boolean
+          nullable: true
+        asyncExchange:
+          type: boolean
+          nullable: true
     UpdateEServiceTemplateSeed:
       type: object
       additionalProperties: false
@@ -18472,6 +19802,14 @@ components:
           format: uuid
         producerName:
           type: string
+        producerSubUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        producerParentTenants:
+          type: array
+          maxItems: 2
+          description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
+          items:
+            $ref: "#/components/schemas/ParentTenant"
         latestDescriptor:
           $ref: "#/components/schemas/CompactDescriptor"
         descriptors:
@@ -18600,6 +19938,8 @@ components:
           minItems: 1
           items:
             $ref: "#/components/schemas/ProblemError"
+        userMessage:
+          type: string
       required:
         - type
         - status
@@ -19271,9 +20611,589 @@ components:
       required:
         - code
         - detail
+    SaturationSortBy:
+      type: string
+      default: PERCENTAGE_DESC
+      enum:
+        - PERCENTAGE_DESC
+        - PERCENTAGE_ASC
+        - NAME_ASC
+        - NAME_DESC
+    ProducerConsumersSortBy:
+      type: string
+      default: NAME_ASC
+      enum:
+        - NAME_ASC
+        - NAME_DESC
+        - ESERVICES_COUNT_DESC
+        - ESERVICES_COUNT_ASC
+    ConsumerEServicesSortBy:
+      type: string
+      default: NAME_ASC
+      enum:
+        - NAME_ASC
+        - NAME_DESC
+        - DAILY_CALLS_DESC
+        - DAILY_CALLS_ASC
+    DateNameSortBy:
+      type: string
+      default: DATE_DESC
+      enum:
+        - DATE_DESC
+        - DATE_ASC
+        - NAME_ASC
+        - NAME_DESC
+    MonitoringArchivingRow:
+      type: object
+      additionalProperties: false
+      properties:
+        eservice:
+          $ref: "#/components/schemas/CompactEServiceLight"
+        descriptorId:
+          type: string
+          format: uuid
+          description: absent if the whole e-service is being archived
+        version:
+          type: string
+          description: absent if the whole e-service is being archived
+        consumersCount:
+          type: integer
+          format: int32
+        archivableOn:
+          type: string
+          format: date-time
+      required:
+        - eservice
+        - consumersCount
+        - archivableOn
+    MonitoringArchiving:
+      type: object
+      additionalProperties: false
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonitoringArchivingRow"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+        - results
+        - pagination
+    MonitoringSelectableVersion:
+      type: object
+      additionalProperties: false
+      properties:
+        descriptorId:
+          type: string
+          format: uuid
+        version:
+          type: string
+      required:
+        - descriptorId
+        - version
+    MonitoringAgreement:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          $ref: "#/components/schemas/AgreementState"
+      required:
+        - id
+        - state
+    ProducerDashboard:
+      type: object
+      additionalProperties: false
+      properties:
+        eservices:
+          type: object
+          additionalProperties: false
+          properties:
+            total:
+              type: integer
+              format: int32
+            published:
+              type: integer
+              format: int32
+            suspended:
+              type: integer
+              format: int32
+            archiving:
+              type: integer
+              format: int32
+            archivingSuspended:
+              type: integer
+              format: int32
+          required:
+            - total
+            - published
+            - suspended
+            - archiving
+            - archivingSuspended
+        pendingAgreements:
+          type: integer
+          format: int32
+        waitingForApprovalPurposes:
+          type: integer
+          format: int32
+        activeAgreements:
+          type: integer
+          format: int32
+        alignment:
+          type: object
+          additionalProperties: false
+          properties:
+            aligned:
+              type: integer
+              format: int32
+            agreementWithoutPurposes:
+              type: integer
+              format: int32
+            purposesWithoutAgreement:
+              type: integer
+              format: int32
+          required:
+            - aligned
+            - agreementWithoutPurposes
+            - purposesWithoutAgreement
+        averageActivePurposesPerEService:
+          type: number
+          format: double
+      required:
+        - eservices
+        - pendingAgreements
+        - waitingForApprovalPurposes
+        - activeAgreements
+        - alignment
+        - averageActivePurposesPerEService
+    ProducerDashboardSaturationItem:
+      type: object
+      additionalProperties: false
+      properties:
+        eservice:
+          $ref: "#/components/schemas/CompactEServiceLight"
+        descriptorId:
+          type: string
+          format: uuid
+        version:
+          type: string
+        activePurposesCount:
+          type: integer
+          format: int32
+        approvedDailyCalls:
+          type: integer
+          format: int64
+        dailyCallsTotal:
+          type: integer
+          format: int64
+        percentage:
+          type: integer
+          format: int32
+        waitingForApprovalDailyCalls:
+          type: integer
+          format: int64
+      required:
+        - eservice
+        - descriptorId
+        - version
+        - activePurposesCount
+        - approvedDailyCalls
+        - dailyCallsTotal
+        - percentage
+        - waitingForApprovalDailyCalls
+    ProducerDashboardSaturation:
+      type: object
+      additionalProperties: false
+      properties:
+        summary:
+          type: object
+          additionalProperties: false
+          properties:
+            overThreshold:
+              type: integer
+              format: int32
+            nearThreshold:
+              type: integer
+              format: int32
+            total:
+              type: integer
+              format: int32
+          required:
+            - overThreshold
+            - nearThreshold
+            - total
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProducerDashboardSaturationItem"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+        - summary
+        - results
+        - pagination
+    ProducerDashboardConsumerItem:
+      type: object
+      additionalProperties: false
+      properties:
+        consumer:
+          $ref: "#/components/schemas/CompactOrganization"
+        eservicesCount:
+          type: integer
+          format: int32
+        activePurposesCount:
+          type: integer
+          format: int32
+      required:
+        - consumer
+        - eservicesCount
+        - activePurposesCount
+    ProducerDashboardConsumers:
+      type: object
+      additionalProperties: false
+      properties:
+        totalConsumers:
+          type: integer
+          format: int32
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProducerDashboardConsumerItem"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+        - totalConsumers
+        - results
+        - pagination
+    ProducerDashboardConsumerEService:
+      type: object
+      additionalProperties: false
+      properties:
+        eservice:
+          $ref: "#/components/schemas/CompactEServiceLight"
+        descriptorId:
+          type: string
+          format: uuid
+        version:
+          type: string
+        agreement:
+          $ref: "#/components/schemas/MonitoringAgreement"
+        activePurposesCount:
+          type: integer
+          format: int32
+        approvedDailyCalls:
+          type: integer
+          format: int64
+      required:
+        - eservice
+        - descriptorId
+        - version
+        - agreement
+        - activePurposesCount
+        - approvedDailyCalls
+    ProducerDashboardConsumer:
+      type: object
+      additionalProperties: false
+      properties:
+        consumer:
+          allOf:
+            - $ref: "#/components/schemas/CompactOrganization"
+          description: absent if the consumer has no relationship with the producer; in that case results is empty
+        eservicesCount:
+          type: integer
+          format: int32
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProducerDashboardConsumerEService"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+        - eservicesCount
+        - results
+        - pagination
+    ProducerEServiceMonitoring:
+      type: object
+      additionalProperties: false
+      properties:
+        approvedDailyCalls:
+          type: integer
+          format: int64
+        dailyCallsTotal:
+          type: integer
+          format: int64
+        percentage:
+          type: integer
+          format: int32
+        waitingForApprovalNewPurposes:
+          type: integer
+          format: int32
+        waitingForApprovalQuotaChanges:
+          type: integer
+          format: int32
+        consumersByVersion:
+          type: object
+          additionalProperties: false
+          properties:
+            total:
+              type: integer
+              format: int32
+            versions:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                properties:
+                  descriptorId:
+                    type: string
+                    format: uuid
+                  version:
+                    type: string
+                  consumersCount:
+                    type: integer
+                    format: int32
+                required:
+                  - descriptorId
+                  - version
+                  - consumersCount
+            olderVersionsConsumersCount:
+              type: integer
+              format: int32
+              description: present only if the e-service has more than 3 versions
+            medianUpgradeDays:
+              type: integer
+              format: int32
+              description: absent if there are no upgrades
+          required:
+            - total
+            - versions
+        consumersByKind:
+          type: object
+          additionalProperties: false
+          properties:
+            total:
+              type: integer
+              format: int32
+            pa:
+              type: integer
+              format: int32
+            gspScp:
+              type: integer
+              format: int32
+            private:
+              type: integer
+              format: int32
+          required:
+            - total
+            - pa
+            - gspScp
+            - private
+        pendingAgreements:
+          type: integer
+          format: int32
+      required:
+        - approvedDailyCalls
+        - dailyCallsTotal
+        - percentage
+        - waitingForApprovalNewPurposes
+        - waitingForApprovalQuotaChanges
+        - consumersByVersion
+        - consumersByKind
+        - pendingAgreements
+    ProducerEServiceMonitoringSaturationItem:
+      type: object
+      additionalProperties: false
+      properties:
+        consumer:
+          $ref: "#/components/schemas/CompactOrganization"
+        activePurposesCount:
+          type: integer
+          format: int32
+        approvedDailyCalls:
+          type: integer
+          format: int64
+        dailyCallsPerConsumer:
+          type: integer
+          format: int64
+          description: effective limit of the consumer
+        percentage:
+          type: integer
+          format: int32
+        waitingForApprovalDailyCalls:
+          type: integer
+          format: int64
+      required:
+        - consumer
+        - activePurposesCount
+        - approvedDailyCalls
+        - dailyCallsPerConsumer
+        - percentage
+        - waitingForApprovalDailyCalls
+    ProducerEServiceMonitoringSaturation:
+      type: object
+      additionalProperties: false
+      properties:
+        eservice:
+          $ref: "#/components/schemas/CompactEServiceLight"
+        version:
+          type: string
+        otherVersions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonitoringSelectableVersion"
+        dailyCallsPerConsumer:
+          type: integer
+          format: int64
+        dailyCallsTotal:
+          type: integer
+          format: int64
+        customizedQuotaConsumers:
+          type: integer
+          format: int32
+        activeConsumers:
+          type: integer
+          format: int32
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProducerEServiceMonitoringSaturationItem"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+        - eservice
+        - version
+        - otherVersions
+        - dailyCallsPerConsumer
+        - dailyCallsTotal
+        - customizedQuotaConsumers
+        - activeConsumers
+        - results
+        - pagination
+    ProducerEServiceMonitoringArchivingAgreementsItem:
+      type: object
+      additionalProperties: false
+      properties:
+        agreement:
+          $ref: "#/components/schemas/MonitoringAgreement"
+        consumer:
+          $ref: "#/components/schemas/CompactOrganization"
+        submittedAt:
+          type: string
+          format: date-time
+          description: stamps.submission of the agreement
+      required:
+        - agreement
+        - consumer
+        - submittedAt
+    ProducerEServiceMonitoringArchivingAgreements:
+      type: object
+      additionalProperties: false
+      properties:
+        eservice:
+          $ref: "#/components/schemas/CompactEServiceLight"
+        version:
+          type: string
+        otherVersions:
+          type: array
+          description: only versions being archived
+          items:
+            $ref: "#/components/schemas/MonitoringSelectableVersion"
+        archivableOn:
+          type: string
+          format: date-time
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProducerEServiceMonitoringArchivingAgreementsItem"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+        - eservice
+        - version
+        - otherVersions
+        - archivableOn
+        - results
+        - pagination
+    ProducerEServiceMonitoringConsumerPurposesItem:
+      type: object
+      additionalProperties: false
+      properties:
+        purposeId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        dailyCalls:
+          type: integer
+          format: int64
+        state:
+          $ref: "#/components/schemas/PurposeVersionState"
+        suspendedByConsumer:
+          type: boolean
+        suspendedByProducer:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+        hasPendingQuotaChange:
+          type: boolean
+      required:
+        - purposeId
+        - title
+        - dailyCalls
+        - state
+        - updatedAt
+        - hasPendingQuotaChange
+    ProducerEServiceMonitoringConsumerPurposes:
+      type: object
+      additionalProperties: false
+      properties:
+        eservice:
+          $ref: "#/components/schemas/CompactEServiceLight"
+        version:
+          type: string
+        consumer:
+          allOf:
+            - $ref: "#/components/schemas/CompactOrganization"
+          description: absent if the consumer has no relationship with the producer; in that case results is empty
+        dailyCallsPerConsumer:
+          type: integer
+          format: int64
+          description: effective limit of the consumer
+        customizedByAttribute:
+          allOf:
+            -  $ref: "#/components/schemas/CompactAttribute"
+          description: present only if the threshold is customized
+        approvedDailyCalls:
+          type: integer
+          format: int64
+        percentage:
+          type: integer
+          format: int32
+        waitingForApprovalPurposes:
+          type: integer
+          format: int32
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProducerEServiceMonitoringConsumerPurposesItem"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+        - eservice
+        - version
+        - dailyCallsPerConsumer
+        - approvedDailyCalls
+        - percentage
+        - waitingForApprovalPurposes
+        - results
+        - pagination
   securitySchemes:
     bearerAuth:
       type: http
       description: "A bearer token in the format of a JWS and conformed to the specifications included in [RFC8725](https://tools.ietf.org/html/RFC8725)."
       scheme: bearer
       bearerFormat: JWT
+  

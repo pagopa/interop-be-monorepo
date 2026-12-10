@@ -14,6 +14,7 @@ import {
   EServiceId,
   generateId,
   operationForbidden,
+  eventConflictError,
 } from "pagopa-interop-models";
 import request from "supertest";
 import { describe, it, expect, vi } from "vitest";
@@ -25,6 +26,7 @@ import {
   eserviceNotInDraftState,
   eserviceTemplateNameConflict,
   invalidDelegationFlags,
+  personalDataRejected,
   templateInstanceNotAllowed,
 } from "../../src/model/domain/errors.js";
 import { api, catalogService } from "../vitest.api.setup.js";
@@ -70,7 +72,11 @@ describe("PATCH /eservices/{eServiceId} router test", () => {
       .set("X-Correlation-Id", generateId())
       .send(body);
 
-  const authorizedRoles: AuthRole[] = [authRole.M2M_ADMIN_ROLE];
+  const authorizedRoles: AuthRole[] = [
+    authRole.ADMIN_ROLE,
+    authRole.API_ROLE,
+    authRole.M2M_ADMIN_ROLE,
+  ];
   it.each(authorizedRoles)(
     "Should return 200 for user with role %s",
     async (role) => {
@@ -87,6 +93,9 @@ describe("PATCH /eservices/{eServiceId} router test", () => {
   it.each([
     {},
     { name: "updated name" },
+    { description: "updated description" },
+    { personalData: null },
+    { asyncExchange: null },
     {
       name: "updated name",
       description: "updated description",
@@ -127,6 +136,12 @@ describe("PATCH /eservices/{eServiceId} router test", () => {
   );
 
   it.each([
+    [{ name: "a".repeat(4) }, mockEService.id],
+    [{ name: "a".repeat(61) }, mockEService.id],
+    [{ name: null }, mockEService.id],
+    [{ description: "a".repeat(9) }, mockEService.id],
+    [{ description: "a".repeat(401) }, mockEService.id],
+    [{ ...eserviceSeed, unknown: true }, mockEService.id],
     [{ name: 123 }, mockEService.id],
     [{ description: null }, mockEService.id],
     [{ technology: "invalidTechnology" }, mockEService.id],
@@ -156,6 +171,22 @@ describe("PATCH /eservices/{eServiceId} router test", () => {
     expect(res.status).toBe(403);
   });
 
+  it("maps personal data rejection to the existing public 001-0079 response", async () => {
+    catalogService.patchUpdateEService = vi
+      .fn()
+      .mockRejectedValueOnce(personalDataRejected());
+
+    const res = await makeRequest(
+      generateToken(authRole.M2M_ADMIN_ROLE),
+      mockEService.id
+    );
+
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toEqual([
+      expect.objectContaining({ code: "001-0079" }),
+    ]);
+  });
+
   it.each([
     {
       error: eServiceNameDuplicateForProducer(
@@ -179,6 +210,10 @@ describe("PATCH /eservices/{eServiceId} router test", () => {
     {
       error: eserviceNotInDraftState(mockEService.id),
       expectedStatus: 400,
+    },
+    {
+      error: eventConflictError(generateId(), mockEService.id, 0),
+      expectedStatus: 409,
     },
     {
       error: templateInstanceNotAllowed(

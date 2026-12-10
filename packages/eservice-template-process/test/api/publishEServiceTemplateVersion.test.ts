@@ -30,6 +30,7 @@ import {
   missingAsyncExchangeProperties,
   missingAsyncExchangeCallbackInterface,
   asyncExchangeBulkNotAllowedForSoap,
+  missingTemplateVersionDescription,
 } from "../../src/model/domain/errors.js";
 import { api, eserviceTemplateService } from "../vitest.api.setup.js";
 
@@ -116,6 +117,13 @@ describe("API POST /templates/:templateId/versions/:templateVersionId/publish", 
     },
     {
       error: missingPersonalDataFlag(
+        mockEserviceTemplate.id,
+        mockEserviceTemplate.versions[0].id
+      ),
+      expectedStatus: 400,
+    },
+    {
+      error: missingTemplateVersionDescription(
         mockEserviceTemplate.id,
         mockEserviceTemplate.versions[0].id
       ),

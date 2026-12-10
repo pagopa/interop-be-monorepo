@@ -1,5 +1,6 @@
 /* eslint-disable max-classes-per-file */
 import { AxiosError, isAxiosError } from "axios";
+import { DrizzleQueryError } from "drizzle-orm";
 import { constants } from "http2";
 import { P, match } from "ts-pattern";
 import { z, ZodError } from "zod";
@@ -13,6 +14,7 @@ const {
   HTTP_STATUS_FORBIDDEN,
   HTTP_STATUS_BAD_REQUEST,
   HTTP_STATUS_PAYLOAD_TOO_LARGE,
+  HTTP_STATUS_UNSUPPORTED_MEDIA_TYPE,
   HTTP_STATUS_TOO_MANY_REQUESTS,
   HTTP_STATUS_INTERNAL_SERVER_ERROR,
   HTTP_STATUS_NOT_IMPLEMENTED,
@@ -20,6 +22,34 @@ const {
 } = constants;
 
 export const emptyErrorMapper = (): number => HTTP_STATUS_INTERNAL_SERVER_ERROR;
+
+export const ProblemError = z.strictObject({
+  code: z.string(),
+  detail: z.string(),
+  fieldId: z.string().optional(),
+  detectedCategories: z.array(z.string()).optional(),
+});
+export type ProblemError = z.infer<typeof ProblemError>;
+
+type PublicProblemError = Pick<ProblemError, "code" | "detail">;
+
+function toPublicProblemError({
+  code,
+  detail,
+}: ProblemError): PublicProblemError {
+  return { code, detail };
+}
+
+type ApiErrorItem<T> = Omit<ProblemError, "code"> & { code: T };
+
+type ApiErrorInput<T> = {
+  code: T;
+  title: string;
+  detail: string;
+} & (
+  | { errors?: Error[]; problemErrors?: never }
+  | { errors?: never; problemErrors: Array<ApiErrorItem<T>> }
+);
 
 export class ApiError<T> extends Error {
   /* TODO consider refactoring how the code property is used:
@@ -31,27 +61,37 @@ export class ApiError<T> extends Error {
   public code: T;
   public title: string;
   public detail: string;
-  public errors: Array<{ code: T; detail: string }>;
+  public errors: Array<ApiErrorItem<T>>;
 
   constructor({
     code,
     title,
     detail,
     errors,
-  }: {
-    code: T;
-    title: string;
-    detail: string;
-    errors?: Error[];
-  }) {
+    problemErrors,
+  }: ApiErrorInput<T>) {
     super(detail);
     this.code = code;
     this.title = title;
     this.detail = detail;
-    this.errors =
-      errors && errors.length > 0
-        ? errors.map((e) => ({ code, detail: e.message }))
-        : [{ code, detail }];
+    if (problemErrors !== undefined) {
+      try {
+        if (errors !== undefined) {
+          throw new Error("Conflicting API error inputs");
+        }
+        // Runtime validates the item shape; the caller supplies the local code type T.
+        this.errors = ProblemError.array()
+          .nonempty()
+          .parse(problemErrors) as unknown as Array<ApiErrorItem<T>>;
+      } catch {
+        throw new Error("Invalid structured API errors");
+      }
+    } else {
+      this.errors =
+        errors && errors.length > 0
+          ? errors.map((e) => ({ code, detail: e.message }))
+          : [{ code, detail }];
+    }
   }
 }
 
@@ -66,11 +106,6 @@ export class InternalError<T> extends Error {
   }
 }
 
-const ProblemError = z.strictObject({
-  code: z.string(),
-  detail: z.string(),
-});
-
 export const ProblemSchema = z.strictObject({
   type: z.string(),
   status: z.number(),
@@ -81,7 +116,7 @@ export const ProblemSchema = z.strictObject({
 });
 export type Problem = z.infer<typeof ProblemSchema>;
 
-type MakeApiProblemFn<T extends string> = (
+export type MakeApiProblemFn<T extends string> = (
   error: unknown,
   httpMapper: (apiError: ApiError<T | CommonErrorCodes>) => number,
   context: {
@@ -107,7 +142,7 @@ const makeProblemLogString = (
   return `- title: ${problem.title} - detail: ${problem.detail}${errorsString} - original error: ${originalError}`;
 };
 
-type ProblemBuilderOptions = {
+export type ProblemBuilderOptions = {
   /**
    * If true, allows Problem objects received from downstream services
    * to be passed through directly. If false, they are treated as generic errors.
@@ -156,9 +191,13 @@ export function makeApiProblemBuilder<T extends string>(
       status: httpStatus,
       detail,
       correlationId,
-      errors: errors.map(({ code, detail }) => ({
+      errors: errors.map(({ code, detail, fieldId, detectedCategories }) => ({
         code: `${serviceErrorCode}-${allErrors[code]}`,
         detail,
+        ...(fieldId !== undefined ? { fieldId } : {}),
+        ...(detectedCategories !== undefined
+          ? { detectedCategories: [...detectedCategories] }
+          : {}),
       })),
     });
 
@@ -239,7 +278,10 @@ export function makeApiProblemBuilder<T extends string>(
             }
 
             logger.warn(problemLogString);
-            return receivedProblem;
+            return {
+              ...receivedProblem,
+              errors: receivedProblem.errors?.map(toPublicProblemError),
+            };
           } else {
             logger.warn(
               makeProblemLogString(
@@ -257,6 +299,10 @@ export function makeApiProblemBuilder<T extends string>(
         // return a generic problem
         const zodError = fromZodError(error);
         logger.error(makeProblemLogString(genericProblem, zodError));
+        return genericProblem;
+      })
+      .with(P.instanceOf(DrizzleQueryError), (error) => {
+        logger.error(makeProblemLogString(genericProblem, error.cause));
         return genericProblem;
       })
       .otherwise((error: unknown): Problem => {
@@ -317,6 +363,7 @@ export const commonErrorCodes = {
   invalidPdfSignatureError: "10032",
   invalidFileUploadError: "10033",
   eventConflictError: "10034",
+  unsupportedMediaTypeError: "10035",
 } as const;
 
 export type CommonErrorCodes = keyof typeof commonErrorCodes;
@@ -527,6 +574,7 @@ const defaultCommonErrorMapper = (code: CommonErrorCodes): number =>
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with("contentTooLargeError", () => HTTP_STATUS_PAYLOAD_TOO_LARGE)
+    .with("unsupportedMediaTypeError", () => HTTP_STATUS_UNSUPPORTED_MEDIA_TYPE)
     .with("tokenVerificationFailed", () => HTTP_STATUS_UNAUTHORIZED)
     .with(
       "unauthorizedError",
@@ -584,6 +632,18 @@ export function contentTooLargeError(
     detail,
     code: "contentTooLargeError",
     title: "Content too large",
+    errors,
+  });
+}
+
+export function unsupportedMediaTypeError(
+  detail: string,
+  errors?: Error[]
+): ApiError<CommonErrorCodes> {
+  return new ApiError({
+    detail,
+    code: "unsupportedMediaTypeError",
+    title: "Unsupported media type",
     errors,
   });
 }
@@ -832,7 +892,7 @@ export function interfaceExtractingInfoError(): ApiError<CommonErrorCodes> {
   });
 }
 
-export function interfaceExtractingSoapFiledError(
+export function interfaceExtractingSoapFieldError(
   fieldName: string
 ): ApiError<CommonErrorCodes> {
   return new ApiError({
@@ -903,3 +963,14 @@ export function invalidDocumentDetected(
     title: "Invalid document detected",
   });
 }
+
+export type ErrorMessage = {
+  readonly process: string;
+  readonly error: string;
+  readonly errorCode: string;
+  readonly bffEndpoint: string;
+  readonly copy: {
+    readonly it: string;
+    readonly en: string;
+  };
+};

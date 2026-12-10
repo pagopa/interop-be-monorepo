@@ -26,6 +26,8 @@ import {
   apiDescriptorStateToDescriptorState,
   apiEServiceModeToEServiceMode,
   apiTechnologyToTechnology,
+  archivingRowToApiMonitoringArchivingRow,
+  catalogQueryResultToApiCatalogQueryResult,
   descriptorStateToApiEServiceDescriptorState,
   descriptorToApiDescriptor,
   documentToApiDocument,
@@ -53,6 +55,7 @@ import {
   documentGetErrorMapper,
   documentUpdateErrorMapper,
   getEServiceErrorMapper,
+  patchUpdateEServiceErrorMapper,
   publishDescriptorErrorMapper,
   rejectDelegatedEServiceDescriptorErrorMapper,
   suspendDescriptorErrorMapper,
@@ -88,6 +91,7 @@ import {
   cancelEServiceArchivingErrorMapper,
   archiveEServiceErrorMapper,
   unarchiveDescriptorErrorMapper,
+  getProducerEServiceMonitoringArchivingAgreementsErrorMapper,
   submitDelegatedArchivingErrorMapper,
   approveDelegatedEServiceArchivingErrorMapper,
   rejectDelegatedEServiceArchivingErrorMapper,
@@ -96,6 +100,10 @@ import {
   rejectDelegatedDescriptorArchivingErrorMapper,
   internalDeleteDelegatedArchivingRequestErrorMapper,
   internalRestoreDraftDescriptorAfterDelegationRevokeErrorMapper,
+  getProducerEServiceMonitoringAgreementsErrorMapper,
+  getProducerEServiceMonitoringArchivingErrorMapper,
+  getProducerDashboardConsumerErrorMapper,
+  getProducerDashboardArchivingErrorMapper,
 } from "../utilities/errorMappers.js";
 
 const eservicesRouter = (
@@ -120,6 +128,27 @@ const eservicesRouter = (
   } = authRole;
 
   eservicesRouter
+    .get("/producers/dashboard/eservices", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+      try {
+        validateAuthorization(ctx, [
+          ADMIN_ROLE,
+          SUPPORT_ROLE,
+          API_ROLE,
+          VIEWER_ROLE,
+        ]);
+        const dashboardEServices =
+          await catalogService.getProducerDashboardEServices(ctx);
+        return res
+          .status(200)
+          .send(
+            catalogApi.ProducerDashboardEServices.parse(dashboardEServices)
+          );
+      } catch (error) {
+        const errorRes = makeApiProblem(error, emptyErrorMapper, ctx);
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
     .get("/eservices", async (req, res) => {
       const ctx = fromAppContext(req.ctx);
 
@@ -193,6 +222,37 @@ const eservicesRouter = (
         return res.status(errorRes.status).send(errorRes);
       }
     })
+    .get("/producers/dashboard/archiving", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+      try {
+        validateAuthorization(ctx, [
+          ADMIN_ROLE,
+          SUPPORT_ROLE,
+          API_ROLE,
+          VIEWER_ROLE,
+        ]);
+        const { offset, limit } = req.query;
+        const result = await catalogService.getProducerDashboardArchiving(
+          { offset, limit },
+          ctx
+        );
+        return res.status(200).send(
+          catalogApi.MonitoringArchiving.parse({
+            results: result.results.map(
+              archivingRowToApiMonitoringArchivingRow
+            ),
+            pagination: { offset, limit, totalCount: result.totalCount },
+          })
+        );
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getProducerDashboardArchivingErrorMapper,
+          ctx
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
     .post("/catalog", async (req, res) => {
       const ctx = fromAppContext(req.ctx);
 
@@ -211,8 +271,10 @@ const eservicesRouter = (
         const catalogs = await catalogService.queryEServices(req.body, ctx);
 
         return res.status(200).send(
-          catalogApi.EServices.parse({
-            results: catalogs.results.map(eServiceToApiEService),
+          catalogApi.CatalogQueryResults.parse({
+            results: catalogs.results.map(
+              catalogQueryResultToApiCatalogQueryResult
+            ),
             totalCount: catalogs.totalCount,
           })
         );
@@ -317,7 +379,7 @@ const eservicesRouter = (
       const ctx = fromAppContext(req.ctx);
 
       try {
-        validateAuthorization(ctx, [M2M_ADMIN_ROLE]);
+        validateAuthorization(ctx, [ADMIN_ROLE, API_ROLE, M2M_ADMIN_ROLE]);
 
         const { data: updatedEService, metadata } =
           await catalogService.patchUpdateEService(
@@ -333,7 +395,11 @@ const eservicesRouter = (
             catalogApi.EService.parse(eServiceToApiEService(updatedEService))
           );
       } catch (error) {
-        const errorRes = makeApiProblem(error, updateEServiceErrorMapper, ctx);
+        const errorRes = makeApiProblem(
+          error,
+          patchUpdateEServiceErrorMapper,
+          ctx
+        );
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -459,6 +525,48 @@ const eservicesRouter = (
         }
       }
     )
+    .get("/producers/dashboard/consumers/:consumerId", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+      try {
+        validateAuthorization(ctx, [
+          ADMIN_ROLE,
+          SUPPORT_ROLE,
+          API_ROLE,
+          VIEWER_ROLE,
+        ]);
+        const { offset, limit } = req.query;
+        const result = await catalogService.getProducerDashboardConsumer(
+          unsafeBrandId(req.params.consumerId),
+          req.query,
+          ctx
+        );
+        return res.status(200).send(
+          catalogApi.ProducerDashboardConsumer.parse({
+            consumer: result.consumer,
+            eservicesCount: result.eservicesCount,
+            results: result.results.map((r) => ({
+              eservice: { id: r.eserviceId, name: r.eserviceName },
+              descriptorId: r.descriptorId,
+              version: r.version,
+              agreement: {
+                id: r.agreementId,
+                state: agreementStateToApiAgreementState(r.agreementState),
+              },
+              activePurposesCount: r.activePurposesCount,
+              approvedDailyCalls: r.approvedDailyCalls,
+            })),
+            pagination: { offset, limit, totalCount: result.totalCount },
+          })
+        );
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getProducerDashboardConsumerErrorMapper,
+          ctx
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
     .get("/eservices/:eServiceId/consumers", async (req, res) => {
       const ctx = fromAppContext(req.ctx);
 
@@ -500,6 +608,76 @@ const eservicesRouter = (
         return res.status(errorRes.status).send(errorRes);
       }
     })
+    .get(
+      "/producers/eservices/:eserviceId/monitoring/agreements",
+      async (req, res) => {
+        const ctx = fromAppContext(req.ctx);
+        try {
+          validateAuthorization(ctx, [
+            ADMIN_ROLE,
+            SUPPORT_ROLE,
+            API_ROLE,
+            VIEWER_ROLE,
+          ]);
+          const result =
+            await catalogService.getProducerEServiceMonitoringAgreements(
+              unsafeBrandId(req.params.eserviceId),
+              ctx
+            );
+          return res
+            .status(200)
+            .send(
+              catalogApi.ProducerEServiceMonitoringAgreements.parse(result)
+            );
+        } catch (error) {
+          const errorRes = makeApiProblem(
+            error,
+            getProducerEServiceMonitoringAgreementsErrorMapper,
+            ctx
+          );
+          return res.status(errorRes.status).send(errorRes);
+        }
+      }
+    )
+    .get(
+      "/producers/eservices/:eserviceId/monitoring/archiving",
+      async (req, res) => {
+        const ctx = fromAppContext(req.ctx);
+        try {
+          validateAuthorization(ctx, [
+            ADMIN_ROLE,
+            SUPPORT_ROLE,
+            API_ROLE,
+            VIEWER_ROLE,
+          ]);
+          const result =
+            await catalogService.getProducerEServiceMonitoringArchiving(
+              unsafeBrandId(req.params.eserviceId),
+              { offset: req.query.offset, limit: req.query.limit },
+              ctx
+            );
+          return res.status(200).send(
+            catalogApi.MonitoringArchiving.parse({
+              results: result.results.map(
+                archivingRowToApiMonitoringArchivingRow
+              ),
+              pagination: {
+                offset: req.query.offset,
+                limit: req.query.limit,
+                totalCount: result.totalCount,
+              },
+            })
+          );
+        } catch (error) {
+          const errorRes = makeApiProblem(
+            error,
+            getProducerEServiceMonitoringArchivingErrorMapper,
+            ctx
+          );
+          return res.status(errorRes.status).send(errorRes);
+        }
+      }
+    )
     .post(
       "/eservices/:eServiceId/submitDelegatedArchiving",
       async (req, res) => {
@@ -578,6 +756,41 @@ const eservicesRouter = (
           const errorRes = makeApiProblem(
             error,
             submitDelegatedArchivingErrorMapper,
+            ctx
+          );
+          return res.status(errorRes.status).send(errorRes);
+        }
+      }
+    )
+    .get(
+      "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/archivingAgreements",
+      async (req, res) => {
+        const ctx = fromAppContext(req.ctx);
+        try {
+          validateAuthorization(ctx, [
+            ADMIN_ROLE,
+            SUPPORT_ROLE,
+            API_ROLE,
+            VIEWER_ROLE,
+          ]);
+          const result =
+            await catalogService.getProducerEServiceMonitoringArchivingAgreements(
+              unsafeBrandId(req.params.eserviceId),
+              unsafeBrandId(req.params.descriptorId),
+              req.query,
+              ctx
+            );
+          return res
+            .status(200)
+            .send(
+              catalogApi.ProducerEServiceMonitoringArchivingAgreements.parse(
+                result
+              )
+            );
+        } catch (error) {
+          const errorRes = makeApiProblem(
+            error,
+            getProducerEServiceMonitoringArchivingAgreementsErrorMapper,
             ctx
           );
           return res.status(errorRes.status).send(errorRes);

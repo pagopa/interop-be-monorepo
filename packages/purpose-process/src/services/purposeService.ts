@@ -49,12 +49,14 @@ import {
   PurposeVersionId,
   PurposeVersionSignedDocument,
   PurposeVersionStamps,
+  PurposeVersionState,
   RiskAnalysis,
   RiskAnalysisId,
   Tenant,
   TenantId,
   TenantKind,
   WithMetadata,
+  DescriptorId,
   eserviceMode,
   generateId,
   purposeEventToBinaryData,
@@ -70,7 +72,12 @@ import type { RiskAnalysisReviewAssignment } from "./workflowReviewerProcessor.j
 
 import { config } from "../config/config.js";
 import {
+  attributeKindToApiAttributeKind,
+  purposeVersionStateToApiPurposeVersionState,
+} from "../model/domain/apiConverter.js";
+import {
   agreementNotFound,
+  descriptorNotFound,
   eserviceNotFound,
   eserviceRiskAnalysisNotFound,
   missingRiskAnalysis,
@@ -112,6 +119,9 @@ import {
   reviewersNotAllowedForReviewMode,
   purposeMetadataVersionMismatch,
   riskAnalysisReviewModeNotFound,
+  riskAnalysisAlreadyApproved,
+  riskAnalysisAlreadyRejected,
+  purposeNotInDraftState,
 } from "../model/domain/errors.js";
 import {
   toCreateEventDraftPurposeDeleted,
@@ -142,10 +152,17 @@ import {
   toCreateEventPurposeRiskAnalysisSigned,
   toCreateEventPurposeRiskAnalysisRejected,
   toCreateEventPurposeRiskAnalysisFormEdited,
+  toCreateEventPurposeTitleUpdated,
+  toCreateEventPurposeDescriptionUpdated,
 } from "../model/domain/toEvent.js";
+import {
+  getEffectiveQuota,
+  toCustomizedQuotaRules,
+} from "./customizedQuotaRules.js";
 import {
   GetPurposesFilters as ReadModelGetPurposesFilters,
   ReadModelServiceSQL,
+  producerDashboardDescriptorStates,
 } from "./readModelServiceSQL.js";
 import { assignRiskAnalysisReviewerLogic } from "./workflowReviewerProcessor.js";
 
@@ -195,6 +212,19 @@ const retrievePurpose = async (
     throw purposeNotFound(purposeId);
   }
   return purpose;
+};
+
+const assertRiskAnalysisNotFinalized = (purpose: Purpose): void => {
+  if (
+    purpose.reviewerWorkflow?.signingState === riskAnalysisSigningState.signed
+  ) {
+    throw riskAnalysisAlreadyApproved(purpose.id);
+  }
+  if (
+    purpose.reviewerWorkflow?.signingState === riskAnalysisSigningState.rejected
+  ) {
+    throw riskAnalysisAlreadyRejected(purpose.id);
+  }
 };
 
 const retrievePurposeVersion = (
@@ -309,6 +339,14 @@ const retrieveRiskAnalysis = (
 
   return riskAnalysis;
 };
+
+const computeSaturationPercentage = (
+  approvedDailyCalls: number,
+  dailyCallsTotal: number
+): number =>
+  dailyCallsTotal > 0
+    ? Math.round((approvedDailyCalls / dailyCallsTotal) * 100)
+    : 0;
 
 async function retrieveTenantKind(
   tenantId: TenantId,
@@ -769,6 +807,8 @@ export function purposeServiceBuilder(
 
       assertRequesterIsConsumer(purpose.data, authData);
 
+      assertRiskAnalysisNotFinalized(purpose.data);
+
       if (metadataVersionToSign !== purpose.metadata.version) {
         throw purposeMetadataVersionMismatch(
           purposeId,
@@ -876,6 +916,8 @@ export function purposeServiceBuilder(
 
       assertRequesterIsConsumer(purpose.data, authData);
 
+      assertRiskAnalysisNotFinalized(purpose.data);
+
       const workflow = purpose.data.reviewerWorkflow;
 
       if (!workflow) {
@@ -939,6 +981,8 @@ export function purposeServiceBuilder(
       const purpose = await retrievePurpose(purposeId, readModelService);
 
       assertRequesterIsConsumer(purpose.data, authData);
+
+      assertRiskAnalysisNotFinalized(purpose.data);
 
       const workflow = purpose.data.reviewerWorkflow;
 
@@ -1014,8 +1058,12 @@ export function purposeServiceBuilder(
         versionId: PurposeVersionId;
         rejectionReason: string;
       },
-      { correlationId, authData, logger }: WithLogger<AppContext<UIAuthData>>
-    ): Promise<void> {
+      {
+        correlationId,
+        authData,
+        logger,
+      }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
+    ): Promise<WithMetadata<PurposeVersion>> {
       logger.info(`Rejecting Version ${versionId} in Purpose ${purposeId}`);
 
       validateNoHyperlinksSafe(rejectionReason);
@@ -1059,7 +1107,11 @@ export function purposeServiceBuilder(
         versionId,
         correlationId,
       });
-      await repository.createEvent(event);
+      const createdEvent = await repository.createEvent(event);
+      return {
+        data: updatedPurposeVersion,
+        metadata: { version: createdEvent.newVersion },
+      };
     },
     async updatePurpose(
       purposeId: PurposeId,
@@ -1086,10 +1138,10 @@ export function purposeServiceBuilder(
         authData,
         correlationId,
         logger,
-      }: WithLogger<AppContext<M2MAdminAuthData>>
+      }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<UpdatePurposeReturn> {
       logger.info(`Partially updating Purpose ${purposeId}`);
-      return await performUpdatePurpose(
+      return await performPatchUpdatePurpose(
         purposeId,
         {
           updateContent: purposeUpdateContent,
@@ -1126,10 +1178,10 @@ export function purposeServiceBuilder(
         authData,
         correlationId,
         logger,
-      }: WithLogger<AppContext<M2MAdminAuthData>>
+      }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<UpdatePurposeReturn> {
       logger.info(`Partially updating Purpose ${purposeId}`);
-      return await performUpdatePurpose(
+      return await performPatchUpdatePurpose(
         purposeId,
         {
           updateContent: reversePurposeUpdateContent,
@@ -1914,6 +1966,7 @@ export function purposeServiceBuilder(
       const createdAt = new Date();
 
       const eservice = await retrieveEService(eserviceId, readModelService);
+      assertEserviceMode(eservice, eserviceMode.deliver);
 
       const tenantKindToWriteInRA = await retrieveTenantKind(
         unsafeBrandId<TenantId>(purposeSeed.consumerId),
@@ -2607,6 +2660,400 @@ export function purposeServiceBuilder(
         remainingDailyCallsTotal,
       };
     },
+    async getProducerDashboardSaturation(
+      {
+        q,
+        sortBy,
+        offset,
+        limit,
+      }: {
+        q: string | undefined;
+        sortBy: purposeApi.SaturationSortBy;
+        offset: number;
+        limit: number;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<purposeApi.ProducerDashboardSaturation> {
+      logger.info(
+        `Retrieving producer dashboard saturation for q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const { results, totalCount, summary } =
+        await readModelService.getProducerDashboardSaturation(
+          authData.organizationId,
+          { q, sortBy },
+          { offset, limit }
+        );
+
+      return {
+        summary,
+        results: results.map((r) => ({
+          eservice: { id: r.eserviceId, name: r.eserviceName },
+          descriptorId: r.descriptorId,
+          version: r.version,
+          activePurposesCount: r.activePurposesCount,
+          approvedDailyCalls: r.approvedDailyCalls,
+          dailyCallsTotal: r.dailyCallsTotal,
+          percentage: computeSaturationPercentage(
+            r.approvedDailyCalls,
+            r.dailyCallsTotal
+          ),
+          waitingForApprovalDailyCalls: r.waitingForApprovalDailyCalls,
+        })),
+        pagination: { offset, limit, totalCount },
+      };
+    },
+    async getProducerDashboardConsumers(
+      {
+        q,
+        sortBy,
+        offset,
+        limit,
+      }: {
+        q: string | undefined;
+        sortBy: purposeApi.ProducerConsumersSortBy;
+        offset: number;
+        limit: number;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<purposeApi.ProducerDashboardConsumers> {
+      logger.info(
+        `Retrieving producer dashboard consumers for q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const { results, totalCount, totalConsumers } =
+        await readModelService.getProducerDashboardConsumers(
+          authData.organizationId,
+          { q, sortBy },
+          { offset, limit }
+        );
+
+      return {
+        totalConsumers,
+        results: results.map((consumer) => ({
+          consumer: {
+            id: consumer.consumerId,
+            name: consumer.consumerName,
+            ...(consumer.consumerKind ? { kind: consumer.consumerKind } : {}),
+          },
+          eservicesCount: consumer.eservicesCount,
+          activePurposesCount: consumer.activePurposesCount,
+        })),
+        pagination: { offset, limit, totalCount },
+      };
+    },
+    async getProducerEServiceMonitoringPurposes(
+      eserviceId: EServiceId,
+      descriptorId: DescriptorId,
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<purposeApi.ProducerEServiceMonitoringPurposes> {
+      logger.info(
+        `Retrieving purposes monitoring for e-service ${eserviceId} and descriptor ${descriptorId}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const eservice = await retrieveEService(eserviceId, readModelService);
+
+      assertRequesterCanActAsProducer(
+        eservice,
+        authData,
+        await readModelService.getActiveProducerDelegationByEserviceId(
+          eserviceId
+        )
+      );
+
+      const descriptor = eservice.descriptors.find(
+        (d) => d.id === descriptorId
+      );
+      if (!descriptor) {
+        throw descriptorNotFound(eserviceId, descriptorId);
+      }
+
+      const [approvedDailyCalls, waitingCounts] = await Promise.all([
+        readModelService.getDescriptorActiveDailyCalls(
+          eserviceId,
+          descriptorId
+        ),
+        readModelService.getWaitingForApprovalPurposesCounts(
+          eserviceId,
+          descriptorId
+        ),
+      ]);
+
+      return {
+        approvedDailyCalls,
+        dailyCallsTotal: descriptor.dailyCallsTotal,
+        percentage: computeSaturationPercentage(
+          approvedDailyCalls,
+          descriptor.dailyCallsTotal
+        ),
+        waitingForApprovalNewPurposes: waitingCounts.newPurposes,
+        waitingForApprovalQuotaChanges: waitingCounts.quotaChanges,
+      };
+    },
+    async getProducerEServiceMonitoringSaturation(
+      eserviceId: EServiceId,
+      descriptorId: DescriptorId,
+      {
+        q,
+        sortBy,
+        offset,
+        limit,
+      }: {
+        q: string | undefined;
+        sortBy: purposeApi.SaturationSortBy;
+        offset: number;
+        limit: number;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<purposeApi.ProducerEServiceMonitoringSaturation> {
+      logger.info(
+        `Retrieving consumer saturation for e-service ${eserviceId}, descriptor ${descriptorId}, q ${q}, sortBy ${sortBy}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const eservice = await retrieveEService(eserviceId, readModelService);
+
+      assertRequesterCanActAsProducer(
+        eservice,
+        authData,
+        await readModelService.getActiveProducerDelegationByEserviceId(
+          eserviceId
+        )
+      );
+
+      const descriptor = eservice.descriptors.find(
+        (d) => d.id === descriptorId
+      );
+      if (!descriptor) {
+        throw descriptorNotFound(eserviceId, descriptorId);
+      }
+
+      const customizedQuotaRules = toCustomizedQuotaRules(
+        descriptor,
+        isFeatureFlagEnabled(config, "featureFlagAttributeCertifiedDiscrete")
+      );
+
+      const saturation =
+        await readModelService.getProducerEServiceMonitoringSaturation(
+          eserviceId,
+          descriptorId,
+          {
+            defaultDailyCallsPerConsumer: descriptor.dailyCallsPerConsumer,
+            customizedQuotaRules,
+          },
+          { q, sortBy },
+          { offset, limit }
+        );
+
+      const otherVersions = eservice.descriptors
+        .filter(
+          (otherDescriptor) =>
+            otherDescriptor.id !== descriptorId &&
+            producerDashboardDescriptorStates.includes(otherDescriptor.state)
+        )
+        .sort((a, b) => Number(a.version) - Number(b.version))
+        .map(({ id, version }) => ({ descriptorId: id, version }));
+
+      return {
+        eservice: { id: eservice.id, name: eservice.name },
+        version: descriptor.version,
+        otherVersions,
+        dailyCallsPerConsumer: descriptor.dailyCallsPerConsumer,
+        dailyCallsTotal: descriptor.dailyCallsTotal,
+        customizedQuotaConsumers: saturation.customizedQuotaConsumers,
+        activeConsumers: saturation.activeConsumers,
+        results: saturation.results.map((consumer) => ({
+          consumer: {
+            id: consumer.consumerId,
+            name: consumer.consumerName,
+            ...(consumer.consumerKind ? { kind: consumer.consumerKind } : {}),
+          },
+          activePurposesCount: consumer.activePurposesCount,
+          approvedDailyCalls: consumer.approvedDailyCalls,
+          dailyCallsPerConsumer: consumer.dailyCallsPerConsumer,
+          percentage: Math.round(consumer.percentage),
+          waitingForApprovalDailyCalls: consumer.waitingForApprovalDailyCalls,
+        })),
+        pagination: {
+          offset,
+          limit,
+          totalCount: saturation.totalCount,
+        },
+      };
+    },
+    async getProducerEServiceMonitoringConsumerPurposes(
+      eserviceId: EServiceId,
+      descriptorId: DescriptorId,
+      consumerId: TenantId,
+      {
+        q,
+        sortBy,
+        states,
+        includeArchived,
+        offset,
+        limit,
+      }: {
+        q: string | undefined;
+        sortBy: purposeApi.DateNameSortBy;
+        states: PurposeVersionState[];
+        includeArchived: boolean;
+        offset: number;
+        limit: number;
+      },
+      { authData, logger }: WithLogger<AppContext<UIAuthData>>
+    ): Promise<purposeApi.ProducerEServiceMonitoringConsumerPurposes> {
+      logger.info(
+        `Retrieving purposes of consumer ${consumerId} for e-service ${eserviceId}, descriptor ${descriptorId}, q ${q}, sortBy ${sortBy}, states ${states}, includeArchived ${includeArchived}, offset ${offset}, limit ${limit}`
+      );
+
+      assertFeatureFlagEnabled(config, "featureFlagProducerDashboard");
+
+      const eservice = await retrieveEService(eserviceId, readModelService);
+
+      assertRequesterCanActAsProducer(
+        eservice,
+        authData,
+        await readModelService.getActiveProducerDelegationByEserviceId(
+          eserviceId
+        )
+      );
+
+      const descriptor = eservice.descriptors.find(
+        (d) => d.id === descriptorId
+      );
+      if (!descriptor) {
+        throw descriptorNotFound(eserviceId, descriptorId);
+      }
+
+      const summary = {
+        eservice: { id: eservice.id, name: eservice.name },
+        version: descriptor.version,
+      };
+
+      // Same agreement rule of the descriptor load: the consumer must have an
+      // Active or Suspended agreement on the requested descriptor. Otherwise
+      // the response is empty and does not disclose any consumer data.
+      const hasAgreement = await readModelService.hasLoadAgreementOnDescriptor(
+        eserviceId,
+        descriptorId,
+        consumerId
+      );
+      if (!hasAgreement) {
+        return {
+          ...summary,
+          dailyCallsPerConsumer: descriptor.dailyCallsPerConsumer,
+          approvedDailyCalls: 0,
+          percentage: 0,
+          waitingForApprovalPurposes: 0,
+          results: [],
+          pagination: { offset, limit, totalCount: 0 },
+        };
+      }
+
+      const consumer = await retrieveTenant(consumerId, readModelService);
+
+      const effectiveQuota = getEffectiveQuota(
+        descriptor,
+        consumer.attributes,
+        isFeatureFlagEnabled(config, "featureFlagAttributeCertifiedDiscrete")
+      );
+
+      const [
+        customizedByAttributes,
+        { consumerDailyCalls: approvedDailyCalls },
+        waitingForApprovalPurposes,
+        purposes,
+      ] = await Promise.all([
+        // Sorted by name and id: the first one is displayed on ties
+        readModelService.getCertifiedAttributesByIds(
+          effectiveQuota.customizedByAttributeIds
+        ),
+        readModelService.getActiveVersionsDailyCalls(
+          eserviceId,
+          consumerId,
+          descriptorId
+        ),
+        readModelService.getConsumerWaitingForApprovalPurposesCount(
+          eserviceId,
+          descriptorId,
+          consumerId
+        ),
+        readModelService.getProducerEServiceMonitoringConsumerPurposes(
+          eserviceId,
+          consumerId,
+          {
+            q,
+            sortBy,
+            states,
+            includeArchived,
+          },
+          { offset, limit }
+        ),
+      ]);
+
+      const [customizedByAttribute] = customizedByAttributes;
+      if (
+        effectiveQuota.customizedByAttributeIds.length > 0 &&
+        !customizedByAttribute
+      ) {
+        logger.warn(
+          `Attributes ${effectiveQuota.customizedByAttributeIds} customizing the daily calls per consumer of consumer ${consumerId} not found`
+        );
+      }
+
+      return {
+        ...summary,
+        consumer: {
+          id: consumer.id,
+          name: consumer.name,
+          ...(consumer.kind ? { kind: consumer.kind } : {}),
+        },
+        dailyCallsPerConsumer: effectiveQuota.dailyCallsPerConsumer,
+        ...(customizedByAttribute
+          ? {
+              customizedByAttribute: {
+                id: customizedByAttribute.id,
+                name: customizedByAttribute.name,
+                kind: attributeKindToApiAttributeKind(
+                  customizedByAttribute.kind
+                ),
+              },
+            }
+          : {}),
+        approvedDailyCalls,
+        percentage: computeSaturationPercentage(
+          approvedDailyCalls,
+          effectiveQuota.dailyCallsPerConsumer
+        ),
+        waitingForApprovalPurposes,
+        results: purposes.results.map((purpose) => ({
+          purposeId: purpose.purposeId,
+          title: purpose.title,
+          dailyCalls: purpose.dailyCalls,
+          state: purposeVersionStateToApiPurposeVersionState(purpose.state),
+          ...(purpose.suspendedByConsumer !== undefined
+            ? { suspendedByConsumer: purpose.suspendedByConsumer }
+            : {}),
+          ...(purpose.suspendedByProducer !== undefined
+            ? { suspendedByProducer: purpose.suspendedByProducer }
+            : {}),
+          updatedAt: purpose.updatedAt.toISOString(),
+          hasPendingQuotaChange: purpose.hasPendingQuotaChange,
+        })),
+        pagination: {
+          offset,
+          limit,
+          totalCount: purposes.totalCount,
+        },
+      };
+    },
   };
 }
 
@@ -2656,21 +3103,23 @@ export type UpdatePurposeReturn = WithMetadata<{
   purpose: Purpose;
 }>;
 
+type PurposeModeAndUpdateContent =
+  | {
+      mode: "Deliver";
+      updateContent:
+        | purposeApi.PurposeUpdateContent
+        | purposeApi.PatchPurposeUpdateContent;
+    }
+  | {
+      mode: "Receive";
+      updateContent:
+        | purposeApi.ReversePurposeUpdateContent
+        | purposeApi.PatchReversePurposeUpdateContent;
+    };
+
 const performUpdatePurpose = async (
   purposeId: PurposeId,
-  modeAndUpdateContent:
-    | {
-        mode: "Deliver";
-        updateContent:
-          | purposeApi.PurposeUpdateContent
-          | purposeApi.PatchPurposeUpdateContent;
-      }
-    | {
-        mode: "Receive";
-        updateContent:
-          | purposeApi.ReversePurposeUpdateContent
-          | purposeApi.PatchReversePurposeUpdateContent;
-      },
+  modeAndUpdateContent: PurposeModeAndUpdateContent,
   authData: UIAuthData | M2MAdminAuthData,
   readModelService: ReadModelServiceSQL,
   correlationId: CorrelationId,
@@ -2678,6 +3127,7 @@ const performUpdatePurpose = async (
   // eslint-disable-next-line max-params, sonarjs/cognitive-complexity
 ): Promise<UpdatePurposeReturn> => {
   const purpose = await retrievePurpose(purposeId, readModelService);
+
   assertRequesterCanActAsConsumer(
     purpose.data,
     authData,
@@ -2687,6 +3137,189 @@ const performUpdatePurpose = async (
   assertPurposeIsDraft(purpose.data);
   assertPurposeIsNotFromTemplate(purpose.data);
 
+  const { eservice, tenantKind } = await validatePurposeMetadataUpdate(
+    purpose.data,
+    modeAndUpdateContent,
+    readModelService
+  );
+
+  const preparedPurpose = prepareDraftPurposeUpdate(
+    purpose,
+    modeAndUpdateContent,
+    eservice,
+    tenantKind
+  );
+
+  const updatedPurpose = {
+    ...preparedPurpose,
+    versions: preparedPurpose.versions.map((version) => ({
+      ...version,
+      updatedAt: new Date(),
+    })),
+    updatedAt: new Date(),
+  };
+
+  const createdEvent = await repository.createEvent(
+    toCreateEventDraftPurposeUpdated({
+      purpose: updatedPurpose,
+      version: purpose.metadata.version,
+      correlationId,
+    })
+  );
+  return {
+    data: { purpose: updatedPurpose },
+    metadata: { version: createdEvent.newVersion },
+  };
+};
+
+const validatePurposeMetadataUpdate = async (
+  purpose: Purpose,
+  { updateContent, mode }: PurposeModeAndUpdateContent,
+  readModelService: ReadModelServiceSQL
+): Promise<{ eservice: EService; tenantKind: TenantKind }> => {
+  const { title, description } = updateContent;
+
+  validateNoHyperlinksSafe(title);
+  validateNoHyperlinksSafe(description);
+  validateNoHyperlinksSafe(updateContent.freeOfChargeReason ?? undefined);
+
+  if (title && title !== purpose.title) {
+    await assertPurposeTitleIsNotDuplicated({
+      readModelService,
+      eserviceId: purpose.eserviceId,
+      consumerId: purpose.consumerId,
+      title,
+    });
+  }
+  const eservice = await retrieveEService(purpose.eserviceId, readModelService);
+  assertEserviceMode(eservice, mode);
+  const tenantKind = await retrieveKindOfInvolvedTenantByEServiceMode(
+    eservice,
+    purpose.consumerId,
+    readModelService
+  );
+  return { eservice, tenantKind };
+};
+
+const performPatchUpdatePurpose = async (
+  purposeId: PurposeId,
+  modeAndUpdateContent: PurposeModeAndUpdateContent,
+  authData: UIAuthData | M2MAdminAuthData,
+  readModelService: ReadModelServiceSQL,
+  correlationId: CorrelationId,
+  repository: ReturnType<typeof eventRepository<PurposeEvent>>
+): Promise<UpdatePurposeReturn> => {
+  const purpose = await retrievePurpose(purposeId, readModelService);
+
+  assertRequesterCanActAsConsumer(
+    purpose.data,
+    authData,
+    await retrievePurposeDelegation(purpose.data, readModelService)
+  );
+
+  const { title, description, ...operationalSeed } =
+    modeAndUpdateContent.updateContent;
+
+  const seedIncludesOperationalFields = Object.values(operationalSeed).some(
+    (value) => value !== undefined
+  );
+  const isDraft = purposeIsDraft(purpose.data);
+
+  if (seedIncludesOperationalFields && !isDraft) {
+    throw purposeNotInDraftState(purpose.data.id);
+  }
+  assertPurposeIsNotFromTemplate(purpose.data);
+
+  const { eservice, tenantKind } = await validatePurposeMetadataUpdate(
+    purpose.data,
+    modeAndUpdateContent,
+    readModelService
+  );
+
+  if (isDraft) {
+    const preparedPurpose = prepareDraftPurposeUpdate(
+      purpose,
+      modeAndUpdateContent,
+      eservice,
+      tenantKind
+    );
+
+    const updatedPurpose: Purpose = {
+      ...preparedPurpose,
+      versions: [
+        {
+          ...preparedPurpose.versions[0],
+          updatedAt: new Date(),
+        },
+      ],
+      updatedAt: new Date(),
+    };
+
+    const createdEvent = await repository.createEvent(
+      toCreateEventDraftPurposeUpdated({
+        purpose: updatedPurpose,
+        version: purpose.metadata.version,
+        correlationId,
+      })
+    );
+
+    return {
+      data: { purpose: updatedPurpose },
+      metadata: { version: createdEvent.newVersion },
+    };
+  }
+
+  const titleUpdatedPurpose: Purpose = {
+    ...purpose.data,
+    title: title ?? purpose.data.title,
+    updatedAt: new Date(),
+  };
+  const updatedPurpose: Purpose = {
+    ...titleUpdatedPurpose,
+    description: description ?? purpose.data.description,
+  };
+
+  const events = [
+    ...(title !== undefined
+      ? [
+          toCreateEventPurposeTitleUpdated({
+            purpose: titleUpdatedPurpose,
+            version: purpose.metadata.version,
+            correlationId,
+          }),
+        ]
+      : []),
+    ...(description !== undefined
+      ? [
+          toCreateEventPurposeDescriptionUpdated({
+            purpose: updatedPurpose,
+            version: purpose.metadata.version,
+            correlationId,
+          }),
+        ]
+      : []),
+  ].map((event, index) => ({
+    ...event,
+    version: purpose.metadata.version + index,
+  }));
+
+  const createdEvents = await repository.createEvents(events);
+
+  return {
+    data: { purpose: updatedPurpose },
+    metadata: {
+      version: createdEvents.latestNewVersions.get(purposeId) ?? 0,
+    },
+  };
+};
+
+const prepareDraftPurposeUpdate = (
+  purpose: WithMetadata<Purpose>,
+  modeAndUpdateContent: PurposeModeAndUpdateContent,
+  eservice: EService,
+  tenantKind: TenantKind
+): Purpose => {
+  const purposeId = purpose.data.id;
   const {
     title,
     description,
@@ -2706,32 +3339,7 @@ const performUpdatePurpose = async (
   void (rest satisfies Record<string, never>);
   // ^ To make sure we extract all the updated fields, even optional ones
 
-  validateNoHyperlinksSafe(title);
-  validateNoHyperlinksSafe(description);
-  validateNoHyperlinksSafe(freeOfChargeReason ?? undefined);
-
   const { mode } = modeAndUpdateContent;
-
-  if (title && title !== purpose.data.title) {
-    await assertPurposeTitleIsNotDuplicated({
-      readModelService,
-      eserviceId: purpose.data.eserviceId,
-      consumerId: purpose.data.consumerId,
-      title,
-    });
-  }
-
-  const eservice = await retrieveEService(
-    purpose.data.eserviceId,
-    readModelService
-  );
-  assertEserviceMode(eservice, mode);
-
-  const tenantKind = await retrieveKindOfInvolvedTenantByEServiceMode(
-    eservice,
-    purpose.data.consumerId,
-    readModelService
-  );
 
   if (
     mode === eserviceMode.deliver &&
@@ -2758,16 +3366,13 @@ const performUpdatePurpose = async (
 
   const newRiskAnalysis: PurposeRiskAnalysisForm | undefined =
     mode === eserviceMode.deliver && riskAnalysisForm
-      ? (() => {
-          const validated = validateAndTransformRiskAnalysis(
-            riskAnalysisFormToValidate,
-            true,
-            tenantKind,
-            new Date(),
-            eservice.personalData
-          );
-          return validated;
-        })()
+      ? validateAndTransformRiskAnalysis(
+          riskAnalysisFormToValidate,
+          true,
+          tenantKind,
+          new Date(),
+          eservice.personalData
+        )
       : purpose.data.riskAnalysisForm;
 
   const updatedPurposeIsFreeOfCharge =
@@ -2820,10 +3425,8 @@ const performUpdatePurpose = async (
       {
         ...purpose.data.versions[0],
         dailyCalls: dailyCalls ?? purpose.data.versions[0].dailyCalls,
-        updatedAt: new Date(),
       },
     ],
-    updatedAt: new Date(),
     riskAnalysisForm: newRiskAnalysis,
   };
 
@@ -2832,19 +3435,7 @@ const performUpdatePurpose = async (
     updatedPurpose.freeOfChargeReason
   );
 
-  const event = toCreateEventDraftPurposeUpdated({
-    purpose: updatedPurpose,
-    version: purpose.metadata.version,
-    correlationId,
-  });
-  const createdEvent = await repository.createEvent(event);
-
-  return {
-    data: {
-      purpose: updatedPurpose,
-    },
-    metadata: { version: createdEvent.newVersion },
-  };
+  return updatedPurpose;
 };
 
 const getVersionToClone = (purposeToClone: Purpose): PurposeVersion => {

@@ -29,6 +29,8 @@ import {
   EServiceTemplateVersionId,
   eserviceTemplateVersionState,
   generateId,
+  invalidInterfaceData,
+  invalidServerUrl,
   operationForbidden,
   Technology,
   TenantId,
@@ -546,6 +548,85 @@ describe("addEServiceTemplateInstanceInterface", () => {
         )
       ).rejects.toThrow(eserviceInterfaceDataNotValid());
     });
+
+    it("should throw invalidInterfaceData if the template interface file has an unrecognized extension", async () => {
+      const authData = getMockAuthData();
+      const eserviceId = generateId<EServiceId>();
+      const interfaceDoc: Document = {
+        ...getMockDocument(),
+        name: "interface.txt",
+      };
+
+      const interfacePath = await fileManager.storeBytes(
+        {
+          bucket: config.s3Bucket,
+          path: interfaceDoc.path,
+          resourceId: interfaceDoc.id,
+          name: interfaceDoc.name,
+          content: Buffer.from(
+            await readFileContent("test.openapi.3.0.2.yaml")
+          ),
+        },
+        genericLogger
+      );
+      const mockEserviceTemplateVersion: EServiceTemplateVersion = {
+        ...getMockEServiceTemplateVersion(
+          generateId<EServiceTemplateVersionId>(),
+          eserviceTemplateVersionState.published
+        ),
+        interface: { ...interfaceDoc, path: interfacePath },
+      };
+
+      const mockEServiceTemplate: EServiceTemplate = {
+        ...getMockEServiceTemplate(
+          generateId<EServiceTemplateId>(),
+          generateId<TenantId>(),
+          [mockEserviceTemplateVersion]
+        ),
+      };
+      const mockDescriptor: Descriptor = {
+        ...getMockDescriptor(),
+        templateVersionRef: {
+          id: mockEServiceTemplate.versions[0].id,
+        },
+      };
+
+      const mockEService: EService = {
+        ...getMockEService(eserviceId, authData.organizationId, [
+          mockDescriptor,
+        ]),
+        templateId: mockEServiceTemplate.id,
+      };
+
+      await addOneEServiceTemplate(mockEServiceTemplate);
+      await addOneEService(mockEService);
+
+      await expect(
+        catalogService.addEServiceTemplateInstanceInterface(
+          eserviceId,
+          mockDescriptor.id,
+          "Rest",
+          {
+            contactName: "John Doe",
+            contactUrl: "https://fun.tester.johnny.info",
+            contactEmail: "johnnyd@funnytester.com",
+            termsAndConditionsUrl: "https://fun.tester.johnny.terms.com",
+            serverUrls: [
+              {
+                url: "https://valid-server.example.com",
+                description: "Valid server description",
+              },
+            ],
+          },
+          getMockContext({ authData })
+        )
+      ).rejects.toThrow(
+        invalidInterfaceData({
+          id: eserviceId,
+          isEserviceTemplate: true,
+        })
+      );
+    });
   });
   describe("API REST", () => {
     it("should add interface REST interface to eservice template instance", async () => {
@@ -835,6 +916,47 @@ describe("addEServiceTemplateInstanceInterface", () => {
           ?.interfaceMetadata
       ).toBeUndefined();
     });
+
+    it.each([
+      "https://erogatore.example/soap<elemento/>",
+      'https://erogatore.example/soap"',
+      "https://erogatore.example/soap'",
+    ])(
+      "should throw invalidServerUrl if the server URL contains markup or quotes: %s",
+      async (url) => {
+        const interfaceDocumentFile = {
+          ...getMockDocument(),
+          name: "interface-test.wsdl",
+          contentType: "wsdl",
+          path: `${config.eserviceDocumentsPath}`,
+        };
+
+        const { eservice, descriptor } = await initEserviceTemplateInstance(
+          descriptorState.draft,
+          "Soap",
+          {
+            doc: interfaceDocumentFile,
+            content: await readFileContent("interface-test.wsdl"),
+          }
+        );
+
+        const requestPayload: catalogApi.TemplateInstanceInterfaceSOAPSeed = {
+          serverUrls: [{ url }],
+        };
+
+        await expect(
+          catalogService.addEServiceTemplateInstanceInterface(
+            eservice.id,
+            descriptor.id,
+            "Soap",
+            requestPayload,
+            getMockContext({ authData: getMockAuthData(eservice.producerId) })
+          )
+        ).rejects.toThrowError(
+          invalidServerUrl({ id: eservice.id, isEserviceTemplate: true })
+        );
+      }
+    );
 
     it("should add SOAP interface to eservice template instance persisting server descriptions", async () => {
       const interfaceDocumentFile = {

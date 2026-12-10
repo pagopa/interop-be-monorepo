@@ -27,6 +27,28 @@ tags:
       description: Find out more
       url: http://swagger.io
 paths:
+  /producers/dashboard/eservices:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+    get:
+      tags:
+        - process
+      summary: Retrieve producer dashboard counters
+      description: Retrieve dashboard counters for the requester own e-services and active producer delegations.
+      operationId: getProducerDashboardEServices
+      responses:
+        "200":
+          description: Producer dashboard counters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerDashboardEServices"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /eservices:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -225,11 +247,11 @@ paths:
               $ref: "#/components/schemas/EServicesFilterPayload"
       responses:
         "200":
-          description: A list of E-Service
+          description: A list of E-Services and template instances groups
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EServices"
+                $ref: "#/components/schemas/CatalogQueryResults"
         "400":
           $ref: "#/components/responses/BadRequest"
         "403":
@@ -301,9 +323,9 @@ paths:
         - bearerAuth: []
       tags:
         - process
-      summary: Partially updates Draft E-Service general information
+      summary: Partially updates E-Service general information
       operationId: patchUpdateDraftEServiceById
-      description: Partially updates the general information of the specified Draft E-Service
+      description: Partially updates the general information of the specified E-Service
       requestBody:
         required: true
         content:
@@ -974,6 +996,60 @@ paths:
           $ref: "#/components/responses/NotFound"
         "400":
           $ref: "#/components/responses/BadRequest"
+  /producers/dashboard/consumers/{consumerId}:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+    get:
+      tags:
+        - process
+      summary: Retrieve the producer e-services used by a consumer
+      description: Retrieve the requester own and actively producer-delegated e-services on which the given consumer has an active or suspended agreement.
+      operationId: getProducerDashboardConsumer
+      parameters:
+        - name: consumerId
+          in: path
+          description: The identifier of the consumer
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: q
+          description: Query to filter e-services by name
+          schema:
+            type: string
+        - in: query
+          name: sortBy
+          schema:
+            $ref: "#/components/schemas/ConsumerEServicesSortBy"
+      responses:
+        "200":
+          description: Summary and page of e-services of the consumer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerDashboardConsumer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /eservices/{eServiceId}/descriptors:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -2373,6 +2449,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EService"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -2967,6 +3045,69 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /producers/eservices/{eserviceId}/descriptors/{descriptorId}/monitoring/archivingAgreements:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+      - name: eserviceId
+        in: path
+        description: The identifier of the e-service
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: descriptorId
+        in: path
+        description: The identifier of the descriptor
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - process
+      summary: Retrieve the agreements of a descriptor being archived
+      description: Retrieves the active and suspended agreements impacted by the archiving of the given descriptor
+      operationId: getProducerEServiceMonitoringArchivingAgreements
+      parameters:
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: q
+          description: Query to filter consumers by name
+          schema:
+            type: string
+        - in: query
+          name: sortBy
+          schema:
+            $ref: "#/components/schemas/DateNameSortBy"
+      responses:
+        "200":
+          description: Summary and agreements impacted by the archiving of the descriptor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerEServiceMonitoringArchivingAgreements"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /templates/eservices/{eServiceId}/descriptors/{descriptorId}/update:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -3013,6 +3154,84 @@ paths:
           $ref: "#/components/responses/NotFound"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /producers/eservices/{eserviceId}/monitoring/agreements:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+      - name: eserviceId
+        in: path
+        description: The identifier of the e-service
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - process
+      summary: Retrieve the agreements monitoring counters of an e-service
+      description: Retrieves consumers by version, consumers by kind and pending agreements of the given e-service
+      operationId: getProducerEServiceMonitoringAgreements
+      responses:
+        "200":
+          description: Agreements monitoring counters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProducerEServiceMonitoringAgreements"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /producers/eservices/{eserviceId}/monitoring/archiving:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+      - name: eserviceId
+        in: path
+        description: The identifier of the e-service
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - process
+      summary: Retrieve the archiving rows of an e-service
+      description: Retrieves one row per descriptor being archived for the given e-service
+      operationId: getProducerEServiceMonitoringArchiving
+      parameters:
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: Archiving rows of the e-service
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonitoringArchiving"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /maintenance/eservices/{eServiceId}/personalDataFlag:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -3092,6 +3311,44 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /producers/dashboard/archiving:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+    get:
+      tags:
+        - process
+      summary: Retrieve the producer e-services and versions being archived
+      description: Retrieves one row per descriptor being archived, or one row per e-service archived as a whole, in the producer perimeter
+      operationId: getProducerDashboardArchiving
+      parameters:
+        - in: query
+          name: offset
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - in: query
+          name: limit
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: E-services and versions being archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonitoringArchiving"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /status:
     get:
       security: []
@@ -3153,6 +3410,71 @@ components:
       schema:
         type: string
   schemas:
+    ProducerDashboardEServices:
+      type: object
+      additionalProperties: false
+      properties:
+        eservices:
+          type: object
+          additionalProperties: false
+          properties:
+            total:
+              type: integer
+              format: int32
+            published:
+              type: integer
+              format: int32
+            suspended:
+              type: integer
+              format: int32
+            archiving:
+              type: integer
+              format: int32
+            archivingSuspended:
+              type: integer
+              format: int32
+          required:
+            - total
+            - published
+            - suspended
+            - archiving
+            - archivingSuspended
+        pendingAgreements:
+          type: integer
+          format: int32
+        waitingForApprovalPurposes:
+          type: integer
+          format: int32
+        activeAgreements:
+          type: integer
+          format: int32
+        alignment:
+          type: object
+          additionalProperties: false
+          properties:
+            aligned:
+              type: integer
+              format: int32
+            agreementWithoutPurposes:
+              type: integer
+              format: int32
+            purposesWithoutAgreement:
+              type: integer
+              format: int32
+          required:
+            - aligned
+            - agreementWithoutPurposes
+            - purposesWithoutAgreement
+        averageActivePurposesPerEService:
+          type: number
+          format: double
+      required:
+        - eservices
+        - pendingAgreements
+        - waitingForApprovalPurposes
+        - activeAgreements
+        - alignment
+        - averageActivePurposesPerEService
     EServiceSeed:
       type: object
       additionalProperties: false
@@ -3992,6 +4314,107 @@ components:
           type: string
         consumerExternalId:
           type: string
+    ConsumerEServicesSortBy:
+      type: string
+      default: NAME_ASC
+      enum:
+        - NAME_ASC
+        - NAME_DESC
+        - DAILY_CALLS_DESC
+        - DAILY_CALLS_ASC
+    ProducerDashboardConsumerEService:
+      type: object
+      additionalProperties: false
+      properties:
+        eservice:
+          type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+          required:
+            - id
+            - name
+        descriptorId:
+          type: string
+          format: uuid
+        version:
+          type: string
+        agreement:
+          type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            state:
+              $ref: "#/components/schemas/AgreementState"
+          required:
+            - id
+            - state
+        activePurposesCount:
+          type: integer
+          format: int32
+        approvedDailyCalls:
+          type: integer
+          format: int64
+      required:
+        - eservice
+        - descriptorId
+        - version
+        - agreement
+        - activePurposesCount
+        - approvedDailyCalls
+    ProducerDashboardConsumer:
+      type: object
+      additionalProperties: false
+      properties:
+        consumer:
+          type: object
+          additionalProperties: false
+          description: absent if the consumer has no relationship with the producer; in that case results is empty
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            kind:
+              $ref: "#/components/schemas/TenantKind"
+          required:
+            - id
+            - name
+        eservicesCount:
+          type: integer
+          format: int32
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProducerDashboardConsumerEService"
+        pagination:
+          type: object
+          additionalProperties: false
+          properties:
+            offset:
+              type: integer
+              format: int32
+            limit:
+              type: integer
+              format: int32
+            totalCount:
+              type: integer
+              format: int32
+          required:
+            - offset
+            - limit
+            - totalCount
+      required:
+        - eservicesCount
+        - results
+        - pagination
     EServices:
       type: object
       additionalProperties: false
@@ -4056,11 +4479,9 @@ components:
         onlySignalHubEnabled:
           type: boolean
           description: If true, returns only e-services with Signal Hub enabled
-        requesterDelegationRoles:
-          type: array
-          description: Filter by the requester role in producer delegations
-          items:
-            $ref: "#/components/schemas/RequesterDelegationRole"
+        isConsumerDelegable:
+          type: boolean
+          description: If true, returns only consumer delegable e-services; if false, only non consumer delegable ones
         templateId:
           type: string
           format: uuid
@@ -4071,20 +4492,129 @@ components:
           items:
             type: string
             format: uuid
+        groupByTemplate:
+          type: boolean
+          description: If true, groups the instances of the same template into a single result, when the other filters allow it
+    CatalogQueryResults:
+      type: object
+      additionalProperties: false
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogQueryResult"
+        totalCount:
+          type: integer
+          format: int32
+      required:
+        - results
+        - totalCount
+    CatalogQueryResult:
+      oneOf:
+        - $ref: "#/components/schemas/CatalogEServiceQueryResult"
+        - $ref: "#/components/schemas/CatalogTemplateInstancesGroupQueryResult"
+      discriminator:
+        propertyName: resultType
+        mapping:
+          eservice: "#/components/schemas/CatalogEServiceQueryResult"
+          template: "#/components/schemas/CatalogTemplateInstancesGroupQueryResult"
+    CatalogEServiceQueryResult:
+      type: object
+      additionalProperties: false
+      required:
+        - resultType
+        - id
+        - producerId
+        - name
+        - description
+        - technology
+        - descriptors
+        - riskAnalysis
+        - mode
+      properties:
+        resultType:
+          type: string
+          enum:
+            - eservice
+        id:
+          type: string
+          format: uuid
+        producerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        instanceLabel:
+          type: string
+        description:
+          type: string
+        technology:
+          $ref: "#/components/schemas/EServiceTechnology"
+        descriptors:
+          type: array
+          items:
+            $ref: "#/components/schemas/EServiceDescriptor"
+        riskAnalysis:
+          type: array
+          items:
+            $ref: "#/components/schemas/EServiceRiskAnalysis"
+        mode:
+          $ref: "#/components/schemas/EServiceMode"
+        isSignalHubEnabled:
+          type: boolean
+        isConsumerDelegable:
+          type: boolean
+        isClientAccessDelegable:
+          type: boolean
+        templateId:
+          type: string
+          format: uuid
+        personalData:
+          type: boolean
+        archivingReason:
+          type: string
+        delegatedArchivingRequest:
+          type: array
+          items:
+            $ref: "#/components/schemas/DelegatedEServiceArchivingRequest"
+        asyncExchange:
+          type: boolean
+    CatalogTemplateInstancesGroupQueryResult:
+      type: object
+      additionalProperties: false
+      description: The catalog instances of an e-service template, shown as a single result
+      required:
+        - resultType
+        - id
+        - name
+        - description
+        - numInstances
+      properties:
+        resultType:
+          type: string
+          enum:
+            - template
+        id:
+          type: string
+          format: uuid
+          description: The e-service template id
+        name:
+          type: string
+        description:
+          type: string
+        numInstances:
+          type: integer
+          format: int32
+          description: Number of template instances available in the catalog that match the filters
     EServiceSortBy:
       type: string
-      description: Sort criteria for the e-service query
+      description: Sort criteria for the e-service query; defaults to CREATED_AT_DESC, including RELEVANCE without a non-empty keyword
       enum:
         - NAME_ASC
         - NAME_DESC
         - CREATED_AT_ASC
         - CREATED_AT_DESC
-    RequesterDelegationRole:
-      type: string
-      description: Role of the requester in a producer delegation
-      enum:
-        - DELEGATE
-        - DELEGATOR
+        - RELEVANCE
     EServiceProducerCategory:
       type: string
       description: Producer entity macro-category, resolved backend-side to certified attribute codes
@@ -4560,6 +5090,116 @@ components:
         - ARCHIVED
         - MISSING_CERTIFIED_ATTRIBUTES
         - REJECTED
+    DateNameSortBy:
+      type: string
+      default: DATE_DESC
+      enum:
+        - DATE_DESC
+        - DATE_ASC
+        - NAME_ASC
+        - NAME_DESC
+    ProducerEServiceMonitoringArchivingAgreementsItem:
+      type: object
+      additionalProperties: false
+      properties:
+        agreement:
+          type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            state:
+              $ref: "#/components/schemas/AgreementState"
+          required:
+            - id
+            - state
+        consumer:
+          type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            kind:
+              $ref: "#/components/schemas/TenantKind"
+          required:
+            - id
+            - name
+        submittedAt:
+          type: string
+          format: date-time
+          description: when of the submission stamp of the agreement, or its createdAt if missing
+      required:
+        - agreement
+        - consumer
+        - submittedAt
+    ProducerEServiceMonitoringArchivingAgreements:
+      type: object
+      additionalProperties: false
+      properties:
+        eservice:
+          type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+          required:
+            - id
+            - name
+        version:
+          type: string
+        otherVersions:
+          type: array
+          description: only the other versions being archived
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              descriptorId:
+                type: string
+                format: uuid
+              version:
+                type: string
+            required:
+              - descriptorId
+              - version
+        archivableOn:
+          type: string
+          format: date-time
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProducerEServiceMonitoringArchivingAgreementsItem"
+        pagination:
+          type: object
+          additionalProperties: false
+          properties:
+            offset:
+              type: integer
+              format: int32
+            limit:
+              type: integer
+              format: int32
+            totalCount:
+              type: integer
+              format: int32
+          required:
+            - offset
+            - limit
+            - totalCount
+      required:
+        - eservice
+        - version
+        - otherVersions
+        - archivableOn
+        - results
+        - pagination
     RejectionReason:
       type: object
       additionalProperties: false
@@ -4686,6 +5326,16 @@ components:
         - title
     ProblemError:
       properties:
+        fieldId:
+          description: Identifier of the field associated with the error.
+          example: description
+          type: string
+        detectedCategories:
+          description: Categories of personal data detected in the field.
+          example: [EMAIL_ADDRESS]
+          type: array
+          items:
+            type: string
         code:
           description: Internal code of the error
           example: 123-4567
@@ -4702,6 +5352,135 @@ components:
       required:
         - code
         - detail
+    ProducerEServiceMonitoringAgreements:
+      type: object
+      additionalProperties: false
+      properties:
+        consumersByVersion:
+          type: object
+          additionalProperties: false
+          properties:
+            total:
+              type: integer
+              format: int32
+            versions:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                properties:
+                  descriptorId:
+                    type: string
+                    format: uuid
+                  version:
+                    type: string
+                  consumersCount:
+                    type: integer
+                    format: int32
+                required:
+                  - descriptorId
+                  - version
+                  - consumersCount
+            olderVersionsConsumersCount:
+              type: integer
+              format: int32
+              description: present only if the e-service has more than 3 versions
+            medianUpgradeDays:
+              type: integer
+              format: int32
+              description: absent if there are no upgrades
+          required:
+            - total
+            - versions
+        consumersByKind:
+          type: object
+          additionalProperties: false
+          properties:
+            total:
+              type: integer
+              format: int32
+            pa:
+              type: integer
+              format: int32
+            gspScp:
+              type: integer
+              format: int32
+            private:
+              type: integer
+              format: int32
+          required:
+            - total
+            - pa
+            - gspScp
+            - private
+        pendingAgreements:
+          type: integer
+          format: int32
+      required:
+        - consumersByVersion
+        - consumersByKind
+        - pendingAgreements
+    MonitoringArchivingRow:
+      type: object
+      additionalProperties: false
+      properties:
+        eservice:
+          type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+          required:
+            - id
+            - name
+        descriptorId:
+          type: string
+          format: uuid
+          description: absent if the whole e-service is being archived
+        version:
+          type: string
+          description: absent if the whole e-service is being archived
+        consumersCount:
+          type: integer
+          format: int32
+        archivableOn:
+          type: string
+          format: date-time
+      required:
+        - eservice
+        - consumersCount
+        - archivableOn
+    MonitoringArchiving:
+      type: object
+      additionalProperties: false
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonitoringArchivingRow"
+        pagination:
+          type: object
+          additionalProperties: false
+          properties:
+            offset:
+              type: integer
+              format: int32
+            limit:
+              type: integer
+              format: int32
+            totalCount:
+              type: integer
+              format: int32
+          required:
+            - offset
+            - limit
+            - totalCount
+      required:
+        - results
+        - pagination
     MaintenanceResetEServicePersonalDataFlagPayload:
       description: Maintenance payload to reset personalData flag
       type: object

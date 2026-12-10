@@ -34,7 +34,10 @@ import {
   tenantNotFound,
   attributeDuplicateByCodeOriginOrName,
 } from "../model/domain/errors.js";
-import { toCreateEventAttributeAdded } from "../model/domain/toEvent.js";
+import {
+  toCreateEventAttributeAdded,
+  toCreateEventAttributeSubunitPropagationUpdated,
+} from "../model/domain/toEvent.js";
 import { ReadModelServiceSQL } from "./readModelServiceSQL.js";
 
 const retrieveTenant = async (
@@ -341,6 +344,8 @@ export function attributeRegistryServiceBuilder(
       logger.info(
         `Creating certified discrete attribute with code ${apiCertifiedDiscreteAttributeSeed.code}`
       );
+      validateAttributeSeedFields(apiCertifiedDiscreteAttributeSeed);
+
       const certifierId = await getCertifierId(
         authData.organizationId,
         readModelService
@@ -480,6 +485,35 @@ export function attributeRegistryServiceBuilder(
       await repository.createEvent(event);
 
       return newInternalCertifiedDiscreteAttribute;
+    },
+
+    async internalUpdateAttributeSubunitPropagationFlag(
+      attributeId: AttributeId,
+      subunitPropagationEnabled: boolean,
+      { correlationId, logger }: WithLogger<AppContext<InternalAuthData>>
+    ): Promise<void> {
+      logger.info(
+        `Updating subunit propagation flag of attribute ${attributeId} to ${subunitPropagationEnabled} - Internal Request`
+      );
+
+      const attribute = await readModelService.getAttributeById(attributeId);
+      if (!attribute) {
+        throw attributeNotFound(attributeId);
+      }
+
+      const hasAttributeSubunitPropagationFlagChanged =
+        (attribute.data.subunitPropagationEnabled ?? false) !==
+        subunitPropagationEnabled;
+
+      if (hasAttributeSubunitPropagationFlagChanged) {
+        await repository.createEvent(
+          toCreateEventAttributeSubunitPropagationUpdated(
+            { ...attribute.data, subunitPropagationEnabled },
+            attribute.metadata.version,
+            correlationId
+          )
+        );
+      }
     },
   };
 }

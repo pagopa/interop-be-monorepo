@@ -100,6 +100,13 @@ export const updatePurposeErrorMapper = (error: ApiError<ErrorCodes>): number =>
 /** @alias */
 export const updateReversePurposeErrorMapper = updatePurposeErrorMapper;
 
+/** @alias */
+export const patchUpdatePurposeErrorMapper = updatePurposeErrorMapper;
+
+/** @alias */
+export const patchUpdateReversePurposeErrorMapper =
+  patchUpdatePurposeErrorMapper;
+
 export const maintenanceFixRiskAnalysisErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
@@ -193,6 +200,7 @@ export const createPurposeErrorMapper = (error: ApiError<ErrorCodes>): number =>
       () => HTTP_STATUS_FORBIDDEN
     )
     .with(
+      "eServiceModeNotAllowed",
       "invalidFreeOfChargeReason",
       "missingFreeOfChargeReason",
       "agreementNotFound",
@@ -200,6 +208,7 @@ export const createPurposeErrorMapper = (error: ApiError<ErrorCodes>): number =>
       "riskAnalysisTenantKindMismatch",
       () => HTTP_STATUS_BAD_REQUEST
     )
+    .with("eserviceNotFound", () => HTTP_STATUS_NOT_FOUND)
     .with("duplicatedPurposeTitle", () => HTTP_STATUS_CONFLICT)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
@@ -375,18 +384,53 @@ export const getRemainingDailyCallsErrorMapper = (
     .with("agreementNotFound", () => HTTP_STATUS_BAD_REQUEST)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
+export const getProducerDashboardSaturationErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+/** @alias */
+export const getProducerDashboardConsumersErrorMapper =
+  getProducerDashboardSaturationErrorMapper;
+
+export const getProducerEServiceMonitoringPurposesErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("eserviceNotFound", "descriptorNotFound", () => HTTP_STATUS_NOT_FOUND)
+    .with(
+      "tenantIsNotTheProducer",
+      "tenantIsNotTheDelegatedProducer",
+      () => HTTP_STATUS_FORBIDDEN
+    )
+    .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+/** @alias */
+export const getProducerEServiceMonitoringSaturationErrorMapper =
+  getProducerEServiceMonitoringPurposesErrorMapper;
+
+/** @alias */
+export const getProducerEServiceMonitoringConsumerPurposesErrorMapper =
+  getProducerEServiceMonitoringPurposesErrorMapper;
+
 export const assignRiskAnalysisReviewerErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
   match(error.code)
     .with("purposeNotFound", () => HTTP_STATUS_NOT_FOUND)
     .with("tenantIsNotTheConsumer", () => HTTP_STATUS_FORBIDDEN)
-    .with("reviewerWorkflowConflict", () => HTTP_STATUS_CONFLICT)
+    .with(
+      "reviewerWorkflowConflict",
+      "purposeNotInDraftState",
+      () => HTTP_STATUS_CONFLICT
+    )
     .with(
       "userNotFoundOrWithoutReviewerPrivileges",
       "duplicatedReviewersInSeed",
       "purposeFromTemplateCannotBeModified",
-      "purposeNotInDraftState",
       "reviewerWorkflowNotAllowedForDelegatedPurpose",
       "reviewerWorkflowNotAllowedForReceiveMode",
       "missingReviewers",
@@ -439,6 +483,8 @@ export const signRiskAnalysisErrorMapper = (
     .with(
       "reviewerWorkflowNotInSignableState",
       "purposeMetadataVersionMismatch",
+      "riskAnalysisAlreadyApproved",
+      "riskAnalysisAlreadyRejected",
       () => HTTP_STATUS_CONFLICT
     )
     .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
@@ -456,7 +502,12 @@ export const rejectRiskAnalysisErrorMapper = (
       "tenantIsNotTheDelegatedConsumer",
       () => HTTP_STATUS_FORBIDDEN
     )
-    .with("reviewerWorkflowNotInSubmittedState", () => HTTP_STATUS_CONFLICT)
+    .with(
+      "reviewerWorkflowNotInSubmittedState",
+      "riskAnalysisAlreadyApproved",
+      "riskAnalysisAlreadyRejected",
+      () => HTTP_STATUS_CONFLICT
+    )
     .with("rejectNotAllowedInCurrentMode", () => HTTP_STATUS_CONFLICT)
     .with("featureFlagNotEnabled", () => HTTP_STATUS_NOT_IMPLEMENTED)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
@@ -475,6 +526,8 @@ export const editRiskAnalysisFormErrorMapper = (
     .with(
       "editNotAllowedForReviewMode",
       "reviewerWorkflowNotEditable",
+      "riskAnalysisAlreadyApproved",
+      "riskAnalysisAlreadyRejected",
       () => HTTP_STATUS_CONFLICT
     )
     .with("riskAnalysisValidationFailed", () => HTTP_STATUS_BAD_REQUEST)

@@ -48,6 +48,20 @@ export const deleteClientErrorMapper = (error: ApiError<ErrorCodes>): number =>
     .with("tenantNotAllowedOnClient", () => HTTP_STATUS_FORBIDDEN)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
+export const updateClientErrorMapper = (error: ApiError<ErrorCodes>): number =>
+  match(error.code)
+    .with("clientNotFound", () => HTTP_STATUS_NOT_FOUND)
+    .with("tenantNotAllowedOnClient", () => HTTP_STATUS_FORBIDDEN)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+export const updateProducerKeychainErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("producerKeychainNotFound", () => HTTP_STATUS_NOT_FOUND)
+    .with("tenantNotAllowedOnProducerKeychain", () => HTTP_STATUS_FORBIDDEN)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
 export const removeClientUserErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
@@ -322,7 +336,11 @@ export const addProducerKeychainEServiceErrorMapper = (
       "eserviceNotFound",
       () => HTTP_STATUS_NOT_FOUND
     )
-    .with("eserviceAlreadyLinkedToProducerKeychain", () => HTTP_STATUS_CONFLICT)
+    .with(
+      "eserviceAlreadyLinkedToProducerKeychain",
+      "eserviceInArchivedState",
+      () => HTTP_STATUS_CONFLICT
+    )
     .with(
       "tenantNotAllowedOnProducerKeychain",
       "tenantNotAllowedOnEService",

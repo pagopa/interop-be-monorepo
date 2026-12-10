@@ -1,5 +1,6 @@
 import {
   isFeatureFlagEnabled,
+  M2MAdminAuthData,
   M2MAuthData,
   UIAuthData,
 } from "pagopa-interop-commons";
@@ -25,6 +26,7 @@ import {
   TenantFeature,
   Agreement,
   Delegation,
+  DelegationId,
   SCP,
 } from "pagopa-interop-models";
 import { match } from "ts-pattern";
@@ -41,6 +43,7 @@ import {
   eServiceNotFound,
   descriptorNotFoundInEservice,
   tenantNotAllowedForDelegation,
+  tenantMailsNotAllowed,
 } from "../model/domain/errors.js";
 import { ReadModelServiceSQL } from "./readModelServiceSQL.js";
 
@@ -57,6 +60,7 @@ export function assertVerifiedAttributeExistsInTenant(
 export async function assertVerifiedAttributeOperationAllowed({
   requesterId,
   producerDelegation,
+  delegationId,
   attributeId,
   agreement,
   readModelService,
@@ -64,16 +68,24 @@ export async function assertVerifiedAttributeOperationAllowed({
 }: {
   requesterId: TenantId;
   producerDelegation: Delegation | undefined;
+  delegationId: DelegationId | undefined;
   attributeId: AttributeId;
   agreement: Agreement;
   readModelService: ReadModelServiceSQL;
   error: Error;
 }): Promise<void> {
-  if (producerDelegation && producerDelegation.delegateId !== requesterId) {
+  if (
+    producerDelegation &&
+    (producerDelegation.delegateId !== requesterId ||
+      producerDelegation.id !== delegationId)
+  ) {
     throw error;
   }
 
-  if (!producerDelegation && requesterId !== agreement.producerId) {
+  if (
+    !producerDelegation &&
+    (requesterId !== agreement.producerId || delegationId !== undefined)
+  ) {
     throw error;
   }
 
@@ -151,10 +163,16 @@ export function getTenantKind(
 
 export async function assertRequesterAllowed(
   tenantId: TenantId,
-  authData: UIAuthData | M2MAuthData
+  authData: UIAuthData | M2MAuthData | M2MAdminAuthData
 ): Promise<void> {
   if (tenantId !== authData.organizationId) {
     throw operationForbidden;
+  }
+}
+
+export function assertTenantMailsAllowed(tenantId: TenantId): void {
+  if (isFeatureFlagEnabled(config, "featureFlagTenantEventsV3")) {
+    throw tenantMailsNotAllowed(tenantId);
   }
 }
 

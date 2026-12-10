@@ -1,4 +1,9 @@
 import {
+  RefreshableInteropToken,
+  createPersonalDataPrevention,
+  DetectionTransport,
+} from "pagopa-interop-commons";
+import {
   ReadEvent,
   StoredEvent,
   readLastEventByStreamId,
@@ -17,6 +22,7 @@ import {
   Agreement,
   Delegation,
   EServiceDescriptorPurposeTemplate,
+  EServiceTemplateVersionPurposeTemplate,
   EServiceId,
   PurposeTemplate,
   TenantId,
@@ -35,10 +41,11 @@ import {
   upsertEServiceTemplate,
   upsertPurposeTemplate,
   upsertPurposeTemplateEServiceDescriptor,
+  upsertEServiceTemplateVersionPurposeTemplate,
   upsertTenant,
 } from "pagopa-interop-readmodel/testUtils";
 import { tenantKindHistory } from "pagopa-interop-tenant-kind-history-db-models";
-import { inject, afterEach } from "vitest";
+import { inject, afterEach, beforeEach, vi } from "vitest";
 
 import { catalogServiceBuilder } from "../src/services/catalogService.js";
 import { readModelServiceBuilderSQL } from "../src/services/readModelServiceSQL.js";
@@ -77,10 +84,33 @@ export const readModelService = readModelServiceBuilderSQL(
   tenantKindHistoryDB
 );
 
+export const tokenGet = vi.fn();
+export const detectionTransport = vi.fn<DetectionTransport>();
+const realPrevention = createPersonalDataPrevention({
+  transport: detectionTransport,
+  interopToken: { get: tokenGet } as unknown as RefreshableInteropToken,
+});
+export const prevention = {
+  assertAllowed: vi.fn(realPrevention.assertAllowed),
+};
+beforeEach(() => {
+  tokenGet.mockReset().mockResolvedValue({ serialized: "catalog-test-token" });
+  detectionTransport.mockReset().mockImplementation(async (request) => ({
+    results: request.fields.map(({ fieldId }) => ({
+      fieldId,
+      detectedCategories: [],
+    })),
+  }));
+  vi.mocked(prevention.assertAllowed)
+    .mockReset()
+    .mockImplementation(realPrevention.assertAllowed);
+});
+
 export const catalogService = catalogServiceBuilder(
   postgresDB,
   readModelService,
-  fileManager
+  fileManager,
+  prevention
 );
 const writeEServiceInEventstore = async (eservice: EService): Promise<void> => {
   const eserviceEvent: EServiceEvent = {
@@ -139,6 +169,16 @@ export const addOneDelegation = async (
   await upsertDelegation(readModelDB, delegation, 0);
 };
 
+export const countEserviceEvents = async (
+  eserviceId: EServiceId
+): Promise<number> => {
+  const { count } = await postgresDB.one<{ count: string }>(
+    "SELECT COUNT(*) AS count FROM catalog.events WHERE stream_id = $1",
+    [eserviceId]
+  );
+  return Number(count);
+};
+
 export const readLastEserviceEvent = async (
   eserviceId: EServiceId
 ): Promise<ReadEvent<EServiceEvent>> =>
@@ -161,6 +201,12 @@ export const addOnePurposeTemplateEServiceDescriptor = async (
   link: EServiceDescriptorPurposeTemplate
 ): Promise<void> => {
   await upsertPurposeTemplateEServiceDescriptor(readModelDB, link, 0);
+};
+
+export const addOneEServiceTemplateVersionPurposeTemplate = async (
+  link: EServiceTemplateVersionPurposeTemplate
+): Promise<void> => {
+  await upsertEServiceTemplateVersionPurposeTemplate(readModelDB, link, 0);
 };
 
 export const addOneTenantKindHistory = async ({

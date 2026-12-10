@@ -841,6 +841,7 @@ components:
             - TENANT_VERIFIED_ATTRIBUTE_EXTENSION_UPDATED
             - TENANT_VERIFIED_ATTRIBUTE_REVOKED
             - TENANT_REMOTE_ID_ASSIGNED
+            - TENANT_PARENT_UPDATED
         eventTimestamp:
           type: string
           format: date-time
@@ -873,6 +874,7 @@ components:
           type: string
           enum:
             - ATTRIBUTE_ADDED
+            - ATTRIBUTE_SUBUNIT_PROPAGATION_UPDATED
         eventTimestamp:
           type: string
           format: date-time
@@ -978,6 +980,8 @@ components:
           enum:
             - CLIENT_ADDED
             - CLIENT_DELETED
+            - CLIENT_NAME_UPDATED
+            - CLIENT_DESCRIPTION_UPDATED
             - CLIENT_PURPOSE_ADDED
             - CLIENT_PURPOSE_REMOVED
         eventTimestamp:
@@ -1013,6 +1017,8 @@ components:
           enum:
             - PRODUCER_KEYCHAIN_ADDED
             - PRODUCER_KEYCHAIN_DELETED
+            - PRODUCER_KEYCHAIN_NAME_UPDATED
+            - PRODUCER_KEYCHAIN_DESCRIPTION_UPDATED
             - PRODUCER_KEYCHAIN_ESERVICE_ADDED
             - PRODUCER_KEYCHAIN_ESERVICE_REMOVED
         eventTimestamp:
@@ -1182,6 +1188,9 @@ components:
             - PURPOSE_TEMPLATE_ANNOTATION_DOCUMENT_DELETED
             - PURPOSE_TEMPLATE_ANNOTATION_DOCUMENT_UPDATED
             - PURPOSE_TEMPLATE_DRAFT_UPDATED
+            - PURPOSE_TEMPLATE_PURPOSE_TITLE_UPDATED
+            - PURPOSE_TEMPLATE_PURPOSE_DESCRIPTION_UPDATED
+            - PURPOSE_TEMPLATE_TARGET_DESCRIPTION_UPDATED
             - PURPOSE_TEMPLATE_DRAFT_DELETED
             - PURPOSE_TEMPLATE_PUBLISHED
             - PURPOSE_TEMPLATE_SUSPENDED
