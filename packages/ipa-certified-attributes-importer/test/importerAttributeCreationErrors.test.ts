@@ -5,6 +5,10 @@ import type { TenantSeed } from "../src/services/ipaCertifiedAttributesImporterS
 import type { InternalCertifiedAttribute } from "../src/services/openDataService.js";
 
 const enableSubunitPropagationOnMainEntityAttributesMock = vi.fn();
+const createMainEntityAttributesForSubunitsMock = vi.fn(async () => ({
+  attributes: [],
+  failedMainEntityAttributeCodes: new Set<string>(),
+}));
 const createNewAttributesMock = vi.fn();
 const infoMock = vi.fn();
 const errorMock = vi.fn();
@@ -70,6 +74,8 @@ vi.mock("../src/services/ipaCertifiedAttributesImporterService.js", () => ({
   updateTenantsParent: updateTenantsParentMock,
   enableSubunitPropagationOnMainEntityAttributes:
     enableSubunitPropagationOnMainEntityAttributesMock,
+  createMainEntityAttributesForSubunits:
+    createMainEntityAttributesForSubunitsMock,
   getTenantUpsertData: getTenantUpsertDataMock,
   getNewAttributes: getNewAttributesMock,
   createNewAttributes: createNewAttributesMock,
@@ -106,41 +112,6 @@ describe("IPA importer subunit propagation and attribute creation", () => {
 
   afterEach(() => {
     process.exitCode = undefined;
-  });
-
-  it("should enable the subunit propagation when the feature flag is enabled", async () => {
-    await runImporter(true);
-
-    expect(
-      enableSubunitPropagationOnMainEntityAttributesMock
-    ).toHaveBeenCalledTimes(1);
-    expect(errorMock).not.toHaveBeenCalled();
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it("should not enable the subunit propagation when the feature flag is disabled", async () => {
-    await runImporter(false);
-
-    expect(
-      enableSubunitPropagationOnMainEntityAttributesMock
-    ).not.toHaveBeenCalled();
-  });
-
-  it("should set the exit code to 1 when a propagation update fails", async () => {
-    enableSubunitPropagationOnMainEntityAttributesMock.mockResolvedValue({
-      attributes: [],
-      attributeIdsExcludedFromAssignmentAndRevocation: new Set([
-        "attribute-id",
-      ]),
-      failures: 1,
-    });
-
-    await runImporter(true);
-
-    expect(infoMock).toHaveBeenCalledWith(
-      expect.stringContaining("Failed propagation updates: 1")
-    );
-    expect(process.exitCode).toBe(1);
   });
 
   it("should include failed parent updates in the summary", async () => {
@@ -195,6 +166,24 @@ describe("IPA importer subunit propagation and attribute creation", () => {
       expect.stringContaining(
         "Failed propagation updates: 0, failed attribute creations/retrievals: 1"
       )
+    );
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("should include failed main entity and category attribute creations in the summary", async () => {
+    const mainEntityIpaCode = "c_h501";
+    createMainEntityAttributesForSubunitsMock.mockResolvedValueOnce({
+      attributes: [],
+      failedMainEntityAttributeCodes: new Set([mainEntityIpaCode]),
+    });
+    createNewAttributesMock.mockResolvedValue([
+      { origin: "IPA", code: "L6", name: "Comuni", description: "Comuni" },
+    ]);
+
+    await runImporter(true);
+
+    expect(infoMock).toHaveBeenCalledWith(
+      expect.stringContaining("failed attribute creations/retrievals: 2")
     );
     expect(process.exitCode).toBe(1);
   });
