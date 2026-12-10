@@ -46,6 +46,7 @@ describe("getPublishedPurposeTemplateCreators", () => {
   const tenant3: Tenant = {
     ...getMockTenant(),
     name: "Tenant 3",
+    selfcareId: undefined,
   };
 
   const toCompactOrganization = (
@@ -53,6 +54,7 @@ describe("getPublishedPurposeTemplateCreators", () => {
   ): purposeTemplateApi.CompactOrganization => ({
     id: tenant.id,
     name: tenant.name,
+    selfcareId: tenant.selfcareId,
     ...(tenant.id === tenant2.id
       ? {
           subUnitType: tenantUnitType.UO,
@@ -355,6 +357,7 @@ describe("getPublishedPurposeTemplateCreators", () => {
         name: parentTenant.name,
         subUnitType: tenantUnitType.AOO,
         parentTenants: [{ id: rootTenant.id, name: rootTenant.name }],
+        selfcareId: parentTenant.selfcareId,
       },
     ]);
     const duplicatedRoot =
@@ -386,6 +389,7 @@ describe("getPublishedPurposeTemplateCreators", () => {
         name: tenant2.name,
         subUnitType: tenantUnitType.UO,
         parentTenants: undefined,
+        selfcareId: tenant2.selfcareId,
       },
     ]);
   });

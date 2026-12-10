@@ -70,6 +70,7 @@ const organizationSelection = {
   id: tenantInReadmodelTenant.id,
   name: tenantInReadmodelTenant.name,
   subUnitType: tenantInReadmodelTenant.subUnitType,
+  selfcareId: tenantInReadmodelTenant.selfcareId,
   parentTenantId: parentTenantTable.id,
   parentTenantName: parentTenantTable.name,
   parentTenantSubUnitType: parentTenantTable.subUnitType,
@@ -81,6 +82,7 @@ function toCompactOrganization(row: {
   id: string;
   name: string;
   subUnitType: string | null;
+  selfcareId: string | null;
   parentTenantId: string | null;
   parentTenantName: string | null;
   parentTenantSubUnitType: string | null;
@@ -92,6 +94,7 @@ function toCompactOrganization(row: {
     name: row.name,
     subUnitType: row.subUnitType ?? undefined,
     parentTenants: toParentTenants(row),
+    selfcareId: row.selfcareId ?? undefined,
   });
 }
 
