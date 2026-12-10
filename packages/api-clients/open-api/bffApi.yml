@@ -21611,7 +21611,7 @@ components:
           type: boolean
         suspendedByProducer:
           type: boolean
-        updatedAt:
+        submittedAt:
           type: string
           format: date-time
         hasPendingQuotaChange:
@@ -21621,7 +21621,7 @@ components:
         - title
         - dailyCalls
         - state
-        - updatedAt
+        - submittedAt
         - hasPendingQuotaChange
     ProducerEServiceMonitoringConsumerPurposes:
       type: object

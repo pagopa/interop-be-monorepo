@@ -46,7 +46,7 @@ describe("API GET /producers/eservices/{eserviceId}/descriptors/{descriptorId}/m
         state: "ACTIVE",
         suspendedByConsumer: false,
         suspendedByProducer: false,
-        updatedAt: new Date().toISOString(),
+        submittedAt: new Date().toISOString(),
         hasPendingQuotaChange: false,
       },
     ],

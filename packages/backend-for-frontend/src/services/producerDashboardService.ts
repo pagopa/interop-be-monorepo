@@ -83,6 +83,27 @@ function toAgreementStateLabel(state: bffApi.AgreementState): string {
     .otherwise(() => state);
 }
 
+function toPurposeStateLabel(
+  state: bffApi.PurposeVersionState,
+  suspendedByConsumer: boolean | undefined,
+  suspendedByProducer: boolean | undefined
+): string {
+  if (suspendedByConsumer) {
+    return "Sospeso dal fruitore";
+  }
+  if (suspendedByProducer) {
+    return "Sospeso dall'erogatore";
+  }
+  return match(state)
+    .with("WAITING_FOR_APPROVAL", () => "In approvazione")
+    .with("ACTIVE", () => "Attivo")
+    .with("REJECTED", () => "Rifiutato")
+    .with("ARCHIVED", () => "Archiviato")
+    .with("SUSPENDED", () => "Sospeso")
+    .with("DRAFT", () => "Bozza")
+    .exhaustive();
+}
+
 export function producerDashboardServiceBuilder({
   purposeProcessClient,
   catalogProcessClient,
@@ -413,6 +434,49 @@ export function producerDashboardServiceBuilder({
         );
 
       return toBffProducerEServiceMonitoringConsumerPurposes(result);
+    },
+    async exportProducerEServiceMonitoringConsumerPurposes(
+      eserviceId: string,
+      descriptorId: string,
+      consumerId: string,
+      queries: { sortBy?: bffApi.DateNameSortBy | undefined },
+      ctx: WithLogger<BffAppContext>
+    ): Promise<{ filename: string; file: Buffer }> {
+      ctx.logger.info(
+        `Exporting purposes of consumer ${consumerId} for e-service ${eserviceId}, descriptor ${descriptorId}, sortBy ${queries.sortBy}`
+      );
+
+      const { firstPage, rows } = await getAllPages((offset, limit) =>
+        this.getProducerEServiceMonitoringConsumerPurposes(
+          eserviceId,
+          descriptorId,
+          consumerId,
+          {
+            sortBy: queries.sortBy,
+            states: [],
+            includeArchived: true,
+            offset,
+            limit,
+          },
+          ctx
+        )
+      );
+
+      return createCsvFile(
+        `PDND_erogazione_${firstPage.eservice.name}_v${firstPage.version}_${firstPage.consumer?.name ?? consumerId}_finalita`,
+        "ID finalità (purposeId);Nome finalità (purposeName);Stima chiamate;Stato finalità;Data ricezione richiesta",
+        rows.map((row) => [
+          row.purposeId,
+          row.title,
+          row.dailyCalls,
+          toPurposeStateLabel(
+            row.state,
+            row.suspendedByConsumer,
+            row.suspendedByProducer
+          ),
+          dateAtRomeZone(new Date(row.submittedAt)),
+        ])
+      );
     },
     async getProducerEServiceMonitoring(
       eserviceId: string,

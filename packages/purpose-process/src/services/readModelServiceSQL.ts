@@ -48,6 +48,7 @@ import {
   PurposeTemplateId,
   PurposeTemplate,
   purposeTemplateState,
+  AgreementStampKind,
   ClientId,
   Client,
   UserId,
@@ -55,6 +56,7 @@ import {
   riskAnalysisSigningState,
   TenantKind,
   unsafeBrandId,
+  stringToDate,
   descriptorState,
   DescriptorState,
 } from "pagopa-interop-models";
@@ -72,6 +74,7 @@ import {
 } from "pagopa-interop-readmodel";
 import {
   agreementInReadmodelAgreement,
+  agreementStampInReadmodelAgreement,
   attributeInReadmodelAttribute,
   delegationInReadmodelDelegation,
   DrizzleReturnType,
@@ -312,7 +315,7 @@ type ProducerEServiceMonitoringConsumerPurpose = {
   state: PurposeVersionState;
   suspendedByConsumer: boolean | undefined;
   suspendedByProducer: boolean | undefined;
-  updatedAt: Date;
+  submittedAt: Date;
   hasPendingQuotaChange: boolean;
 };
 
@@ -1773,6 +1776,7 @@ export function readModelServiceBuilderSQL({
     async getProducerEServiceMonitoringConsumerPurposes(
       eserviceId: EServiceId,
       consumerId: TenantId,
+      descriptorId: DescriptorId,
       {
         q,
         sortBy,
@@ -1867,12 +1871,14 @@ export function readModelServiceBuilderSQL({
           : ne(displayedVersion.state, purposeVersionState.archived)
       );
 
-      const updatedAt = sql`COALESCE(${purposeInReadmodelPurpose.updatedAt}, ${purposeInReadmodelPurpose.createdAt})`;
+      const agreement = agreementInReadmodelAgreement;
+      const submissionStamp = agreementStampInReadmodelAgreement;
+      const submittedAt = sql<string>`COALESCE(${submissionStamp.when}, ${agreement.createdAt})`;
       const titleLower = sql`lower(${purposeInReadmodelPurpose.title})`;
       // The purpose id is always the last tie-breaker, ascending
       const orderBy = match(sortBy)
-        .with("DATE_DESC", () => desc(updatedAt))
-        .with("DATE_ASC", () => asc(updatedAt))
+        .with("DATE_DESC", () => desc(submittedAt))
+        .with("DATE_ASC", () => asc(submittedAt))
         .with("NAME_ASC", () => asc(titleLower))
         .with("NAME_DESC", () => desc(titleLower))
         .exhaustive();
@@ -1884,8 +1890,7 @@ export function readModelServiceBuilderSQL({
           title: purposeInReadmodelPurpose.title,
           suspendedByConsumer: purposeInReadmodelPurpose.suspendedByConsumer,
           suspendedByProducer: purposeInReadmodelPurpose.suspendedByProducer,
-          createdAt: purposeInReadmodelPurpose.createdAt,
-          updatedAt: purposeInReadmodelPurpose.updatedAt,
+          submittedAt: submittedAt.as("submitted_at"),
           state: displayedVersion.state,
           dailyCalls: sql<number>`${displayedVersion.dailyCalls}`.mapWith(
             Number
@@ -1897,6 +1902,24 @@ export function readModelServiceBuilderSQL({
         .innerJoin(
           displayedVersion,
           eq(displayedVersion.purposeId, purposeInReadmodelPurpose.id)
+        )
+        .leftJoin(
+          agreement,
+          and(
+            eq(agreement.eserviceId, eserviceId),
+            eq(agreement.consumerId, consumerId),
+            eq(agreement.descriptorId, descriptorId)
+          )
+        )
+        .leftJoin(
+          submissionStamp,
+          and(
+            eq(submissionStamp.agreementId, agreement.id),
+            eq(
+              submissionStamp.kind,
+              AgreementStampKind.enum.submission
+            )
+          )
         )
         .where(filters)
         .orderBy(orderBy, asc(purposeInReadmodelPurpose.id))
@@ -1910,7 +1933,7 @@ export function readModelServiceBuilderSQL({
         state: row.state as PurposeVersionState,
         suspendedByConsumer: row.suspendedByConsumer ?? undefined,
         suspendedByProducer: row.suspendedByProducer ?? undefined,
-        updatedAt: new Date(row.updatedAt ?? row.createdAt),
+        submittedAt: stringToDate(row.submittedAt),
         hasPendingQuotaChange: row.hasPendingQuotaChange,
       }));
 

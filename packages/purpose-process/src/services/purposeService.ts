@@ -2988,6 +2988,7 @@ export function purposeServiceBuilder(
         readModelService.getProducerEServiceMonitoringConsumerPurposes(
           eserviceId,
           consumerId,
+          descriptorId,
           {
             q,
             sortBy,
@@ -3044,7 +3045,7 @@ export function purposeServiceBuilder(
           ...(purpose.suspendedByProducer !== undefined
             ? { suspendedByProducer: purpose.suspendedByProducer }
             : {}),
-          updatedAt: purpose.updatedAt.toISOString(),
+          submittedAt: purpose.submittedAt.toISOString(),
           hasPendingQuotaChange: purpose.hasPendingQuotaChange,
         })),
         pagination: {

@@ -475,6 +475,49 @@ const producerDashboardRouter = (
   );
 
   producerDashboardRouter.get(
+    "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/consumers/:consumerId/purposes/export",
+    async (req, res) => {
+      const ctx = fromBffAppContext(req.ctx, req.headers);
+
+      try {
+        validateUuid(req.params.eserviceId, "eserviceId");
+        validateUuid(req.params.descriptorId, "descriptorId");
+        validateUuid(req.params.consumerId, "consumerId");
+        validateOptionalSort(
+          req.query.sortBy,
+          bffApi.DateNameSortBy,
+          "sortBy"
+        );
+        const result =
+          await producerDashboardService.exportProducerEServiceMonitoringConsumerPurposes(
+            req.params.eserviceId,
+            req.params.descriptorId,
+            req.params.consumerId,
+            req.query,
+            ctx
+          );
+
+        return res
+          .status(200)
+          .header(
+            "Content-Disposition",
+            createContentDisposition(result.filename)
+          )
+          .header("Content-Type", "text/csv; charset=utf-8")
+          .send(result.file);
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          emptyErrorMapper,
+          ctx,
+          `Error exporting purposes of consumer ${req.params.consumerId} for e-service ${req.params.eserviceId}, descriptor ${req.params.descriptorId}, sortBy ${req.query.sortBy}`
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    }
+  );
+
+  producerDashboardRouter.get(
     "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring",
     async (req, res) => {
       const ctx = fromBffAppContext(req.ctx, req.headers);
