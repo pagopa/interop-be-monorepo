@@ -84,7 +84,7 @@ try {
         readModelServiceSQL,
         headers,
         loggerInstance,
-        config.attributeRegistryUrl,
+        config.attributeRegistryProcessUrl,
         {
           defaultPollingMaxRetries: config.defaultPollingMaxRetries,
           defaultPollingRetryDelay: config.defaultPollingRetryDelay,
@@ -121,7 +121,7 @@ try {
     readModelServiceSQL,
     headers,
     loggerInstance,
-    config.attributeRegistryUrl,
+    config.attributeRegistryProcessUrl,
     config.attributeCreationWaitTime,
     config.defaultPollingMaxRetries
   );
