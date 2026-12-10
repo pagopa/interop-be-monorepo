@@ -39,8 +39,6 @@ export const getMockBffApiDelegation = (): bffApi.Delegation & {
   eservice: generateMock(bffApi.DelegationEService.optional()),
   delegate: generateMock(bffApi.DelegationTenant),
   delegator: generateMock(bffApi.DelegationTenant),
-  activationContract: generateMock(bffApi.Document.optional()),
-  revocationContract: generateMock(bffApi.Document.optional()),
   createdAt: generateMock(z.string().datetime({ offset: true })),
   updatedAt: generateMock(z.string().datetime({ offset: true }).optional()),
   state: generateMock(bffApi.DelegationState),
@@ -1045,6 +1043,7 @@ export const getMockBffApiCompactOrganization = ({
     contactMail: generateMock(bffApi.Mail.optional()),
     ...(subUnitType !== undefined ? { subUnitType } : {}),
     ...(parentTenants !== undefined ? { parentTenants } : {}),
+    selfcareId: generateId(),
   };
 };
 
@@ -1118,7 +1117,6 @@ export const getMockBffApiAgreement = (): bffApi.Agreement & {
   suspendedByConsumer: generateMock(z.boolean().optional()),
   suspendedByPlatform: generateMock(z.boolean().optional()),
   suspendedByProducer: generateMock(z.boolean().optional()),
-  isContractPresent: generateMock(z.boolean()),
   consumerNotes: generateMock(z.string().optional()),
   rejectionReason: generateMock(z.string().optional()),
   consumerDocuments: generateMock(z.array(bffApi.Document)),
@@ -1178,6 +1176,7 @@ export const getMockAgreementApiCompactOrganization = ({
     name: generateMock(z.string()),
     ...(subUnitType !== undefined ? { subUnitType } : {}),
     ...(parentTenants !== undefined ? { parentTenants } : {}),
+    selfcareId: generateId(),
   };
 };
 

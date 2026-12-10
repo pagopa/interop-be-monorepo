@@ -868,6 +868,15 @@ paths:
             default: []
           explode: false
         - in: query
+          name: agreementStates
+          description: comma separated sequence of agreement states to filter on
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/AgreementState"
+            default: []
+          explode: false
+        - in: query
           name: offset
           required: true
           schema:
@@ -1589,6 +1598,8 @@ components:
           description: Parent tenants, from the immediate parent up to the root, when available. Omitted when none are resolved.
           items:
             $ref: "#/components/schemas/ParentTenant"
+        selfcareId:
+          type: string
     TenantUnitType:
       type: string
       enum: [AOO, UO]

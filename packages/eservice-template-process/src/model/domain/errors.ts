@@ -413,3 +413,15 @@ export function attributeDiscreteConfigNotAllowed(
     title: "Discrete config not allowed for non-certified attribute",
   });
 }
+
+export function missingTemplateVersionDescription(
+  eserviceTemplateId: EServiceTemplateId,
+  eserviceTemplateVersionId: EServiceTemplateVersionId
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `EService Template ${eserviceTemplateId} version ${eserviceTemplateVersionId} can't be published because description must be set`,
+    code: "missingTemplateVersionDescription",
+    title:
+      "EService Template version description must be set before publication",
+  });
+}

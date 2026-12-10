@@ -268,36 +268,6 @@ export function agreementServiceBuilder(
       return Buffer.from(documentBytes);
     },
 
-    async getAgreementContract(
-      agreementId: string,
-      { headers, logger }: WithLogger<BffAppContext>
-    ): Promise<Buffer> {
-      logger.info(`Retrieving contract for agreement ${agreementId}`);
-
-      const agreement = await agreementProcessClient.getAgreementById({
-        params: { agreementId },
-        headers,
-      });
-
-      if (!agreement.contract) {
-        if (
-          agreement.state === agreementApi.AgreementState.Values.ACTIVE ||
-          agreement.state === agreementApi.AgreementState.Values.SUSPENDED ||
-          agreement.state === agreementApi.AgreementState.Values.ARCHIVED
-        ) {
-          throw contractException(agreementId);
-        }
-        throw contractNotFound(agreementId);
-      }
-
-      const documentBytes = await fileManager.get(
-        config.consumerDocumentsContainer,
-        agreement.contract.path,
-        logger
-      );
-
-      return Buffer.from(documentBytes);
-    },
     async getAgreementSignedContract(
       agreementId: string,
       { headers, logger }: WithLogger<BffAppContext>
@@ -521,6 +491,13 @@ export function agreementServiceBuilder(
           limit,
           eServiceName,
           producersIds: [authData.organizationId],
+          agreementStates: [
+            agreementApi.AgreementState.Values.ACTIVE,
+            agreementApi.AgreementState.Values.ARCHIVED,
+            agreementApi.AgreementState.Values.PENDING,
+            agreementApi.AgreementState.Values.SUSPENDED,
+            agreementApi.AgreementState.Values.REJECTED,
+          ],
         },
         headers,
       });
@@ -988,7 +965,6 @@ export async function enrichAgreement(
     suspendedByConsumer: agreement.suspendedByConsumer,
     suspendedByProducer: agreement.suspendedByProducer,
     suspendedByPlatform: agreement.suspendedByPlatform,
-    isContractPresent: agreement.contract !== undefined,
     consumerDocuments: agreement.consumerDocuments.map((doc) =>
       toBffAgreementConsumerDocument(doc)
     ),
