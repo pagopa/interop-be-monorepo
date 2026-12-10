@@ -25,7 +25,6 @@ import { z } from "zod";
 export type PersonalDataFilter = bffApi.PersonalDataFilter | undefined;
 
 export type ProducerDashboardEServices = catalogApi.ProducerDashboardEServices;
-
 export type ProducerEServiceMonitoringAgreements =
   catalogApi.ProducerEServiceMonitoringAgreements;
 

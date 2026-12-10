@@ -155,6 +155,11 @@ import {
   toCreateEventPurposeTitleUpdated,
   toCreateEventPurposeDescriptionUpdated,
 } from "../model/domain/toEvent.js";
+import { toCustomizedQuotaRules } from "./customizedQuotaRules.js";
+import {
+  getEffectiveQuota,
+  toCustomizedQuotaRules,
+} from "./customizedQuotaRules.js";
 import {
   getEffectiveQuota,
   toCustomizedQuotaRules,
@@ -2988,6 +2993,7 @@ export function purposeServiceBuilder(
         readModelService.getProducerEServiceMonitoringConsumerPurposes(
           eserviceId,
           consumerId,
+          descriptorId,
           {
             q,
             sortBy,
@@ -3044,7 +3050,7 @@ export function purposeServiceBuilder(
           ...(purpose.suspendedByProducer !== undefined
             ? { suspendedByProducer: purpose.suspendedByProducer }
             : {}),
-          updatedAt: purpose.updatedAt.toISOString(),
+          submittedAt: purpose.submittedAt.toISOString(),
           hasPendingQuotaChange: purpose.hasPendingQuotaChange,
         })),
         pagination: {

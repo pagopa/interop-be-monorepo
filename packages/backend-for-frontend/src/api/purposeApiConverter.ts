@@ -94,7 +94,6 @@ export function toBffProducerEServiceMonitoringSaturation(
     pagination: saturation.pagination,
   };
 }
-
 export function toBffProducerEServiceMonitoringConsumerPurposes(
   consumerPurposes: purposeApi.ProducerEServiceMonitoringConsumerPurposes
 ): bffApi.ProducerEServiceMonitoringConsumerPurposes {
@@ -114,7 +113,7 @@ export function toBffProducerEServiceMonitoringConsumerPurposes(
       state: result.state,
       suspendedByConsumer: result.suspendedByConsumer,
       suspendedByProducer: result.suspendedByProducer,
-      updatedAt: result.updatedAt,
+      submittedAt: result.submittedAt,
       hasPendingQuotaChange: result.hasPendingQuotaChange,
     })),
     pagination: consumerPurposes.pagination,
