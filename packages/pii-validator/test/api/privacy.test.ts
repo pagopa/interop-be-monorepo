@@ -214,7 +214,7 @@ describe("privacy-safe HTTP boundary", () => {
     "sanitizes %s failures and discards prior batch results",
     async (name, text) => {
       const identityCheck = validator.isIdentityCard;
-      const licencePattern = italianDriverLicensePatterns.letterPrefixedSerial;
+      const licencePattern = italianDriverLicensePatterns.duplicateSerial;
       const licenceCheck = licencePattern.test.bind(licencePattern);
       const original =
         name === "isCieCandidate"

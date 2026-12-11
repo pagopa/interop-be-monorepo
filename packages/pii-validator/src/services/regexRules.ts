@@ -24,9 +24,15 @@ export const numericSeparators = /^[ \u00a0\-\t\n\r–/\\]$/u;
 export const italianIbanPattern =
   /^IT(?:[A-Za-z0-9]{25}|[0-9]{2}(?: [A-Za-z0-9]{4}){5} [A-Za-z0-9]{3})$/u;
 
-// UCO serial formats: MIT circular 30039, 24 October 2011.
-// https://mit.gov.it/normativa/circolare-protocollo-30039-del-24102011
+// Aligned with Microsoft Presidio's IT_DRIVER_LICENSE recognizer.
+// https://github.com/microsoft/presidio/blob/main/presidio-analyzer/presidio_analyzer/predefined_recognizers/country_specific/italy/it_driver_license_recognizer.py
 export const italianDriverLicensePatterns = {
-  numericSerial: /^U1[0-9]{7}[A-Z]$/u,
-  letterPrefixedSerial: /^U1[B-HJ-NPR-Z][0-9]{6}[A-Z]$/u,
+  // Two letters, seven digits and a final letter.
+  letterPrefixedSerial: /^[A-Z]{2}[0-9]{7}[A-Z]$/u,
+  // UCO duplicates: U1, seven digits or letters in any position and a final
+  // letter. MIT circular 30039 (24 October 2011) excludes A, I, O and Q from
+  // new serials, but every letter is accepted so that licences outside that
+  // rule are not missed.
+  // https://mit.gov.it/normativa/circolare-protocollo-30039-del-24102011
+  duplicateSerial: /^U1[0-9A-Z]{7}[A-Z]$/u,
 };

@@ -64,27 +64,42 @@ describe("category validators", () => {
     }
   });
 
-  it.each(["U11234567A", "U1B123456C", "U1Z000000I"])(
-    "recognizes a supported Italian licence format: %s",
-    (text) => {
-      expect(
-        isItalianDriverLicenseCandidate(Object.freeze(candidate(text)))
-      ).toBe(true);
-    }
-  );
+  it.each([
+    "U11234567A",
+    "U1B123456C",
+    "U1Z000000I",
+    "U1K711J11M",
+    "U1H00B000C",
+    "U1BC00001X",
+    "U1V123456C",
+    "MI1234567A",
+    "AA0123456B",
+    "U1A123456C",
+    "U1I123456C",
+    "U1O123456C",
+    "U1Q123456C",
+    "U1T86I309C",
+    "U1QA00001X",
+    "U1H00A000B",
+  ])("recognizes a supported Italian licence format: %s", (text) => {
+    expect(
+      isItalianDriverLicenseCandidate(Object.freeze(candidate(text)))
+    ).toBe(true);
+  });
 
   it.each([
     "U1123456A",
     "U112345678A",
     "U112345671",
     "U2B123456C",
-    "U1A123456C",
-    "U1I123456C",
-    "U1O123456C",
-    "U1Q123456C",
-    "U1T86I309C",
+    "U1B12345O6C",
+    "U1B1234567",
     "71C68F093D",
-    "MI1234567A",
+    "M11234567A",
+    "MI123456A",
+    "MI12345678",
+    "MI123456AB",
+    "mi1234567a",
     "u1b123456c",
     "U1 B123456 C",
     "U1B-123456C",

@@ -2175,17 +2175,15 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
     },
 
     /**
-     * Returns purposes received by the producer tenant (via e-service ownership)
-     * that are in Active or WaitingForApproval state.
+     * Returns purposes received by the producer tenant, or by its active producer delegate
+     * when they are waiting for approval.
      * Includes self-consumption (autofruizione) purposes where the tenant is both producer and consumer.
      * Includes consumer name via join with tenant table.
      * Limited to 5 per state.
      */
-    async getReceivedPurposes(
-      producerId: TenantId
-    ): Promise<ReceivedPurpose[]> {
+    async getReceivedPurposes(tenantId: TenantId): Promise<ReceivedPurpose[]> {
       logger.info(
-        `Retrieving received purposes for producer ${producerId} since ${dateThreshold.toISOString()}`
+        `Retrieving received purposes for tenant ${tenantId} since ${dateThreshold.toISOString()}`
       );
 
       const results = await db
@@ -2219,13 +2217,30 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
             eserviceInReadmodelCatalog.id
           )
         )
+        .leftJoin(
+          delegationInReadmodelDelegation,
+          and(
+            eq(
+              delegationInReadmodelDelegation.eserviceId,
+              eserviceInReadmodelCatalog.id
+            ),
+            eq(
+              delegationInReadmodelDelegation.delegatorId,
+              eserviceInReadmodelCatalog.producerId
+            ),
+            eq(
+              delegationInReadmodelDelegation.kind,
+              delegationKind.delegatedProducer
+            ),
+            eq(delegationInReadmodelDelegation.state, delegationState.active)
+          )
+        )
         .innerJoin(
           tenantInReadmodelTenant,
           eq(purposeInReadmodelPurpose.consumerId, tenantInReadmodelTenant.id)
         )
         .where(
           and(
-            eq(eserviceInReadmodelCatalog.producerId, producerId),
             or(
               gte(
                 purposeVersionInReadmodelPurpose.updatedAt,
@@ -2240,13 +2255,25 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
               )
             ),
             or(
-              eq(
-                purposeVersionInReadmodelPurpose.state,
-                purposeVersionState.active
+              and(
+                eq(
+                  purposeVersionInReadmodelPurpose.state,
+                  purposeVersionState.active
+                ),
+                eq(eserviceInReadmodelCatalog.producerId, tenantId)
               ),
-              eq(
-                purposeVersionInReadmodelPurpose.state,
-                purposeVersionState.waitingForApproval
+              and(
+                eq(
+                  purposeVersionInReadmodelPurpose.state,
+                  purposeVersionState.waitingForApproval
+                ),
+                or(
+                  and(
+                    eq(eserviceInReadmodelCatalog.producerId, tenantId),
+                    isNull(delegationInReadmodelDelegation.id)
+                  ),
+                  eq(delegationInReadmodelDelegation.delegateId, tenantId)
+                )
               )
             )
           )
@@ -2261,7 +2288,7 @@ export function readModelServiceBuilder(db: DrizzleReturnType, logger: Logger) {
       const allResults = groupAndMapReceivedPurposeResults(results);
 
       logger.info(
-        `Retrieved ${allResults.length} received purposes for producer ${producerId} (up to ${SECTION_LIST_LIMIT} per state)`
+        `Retrieved ${allResults.length} received purposes for tenant ${tenantId} (up to ${SECTION_LIST_LIMIT} per state)`
       );
 
       return allResults;
