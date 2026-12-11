@@ -142,14 +142,14 @@ export function toBffCatalogApiEService(
     ...partialEnhancedEservice,
     ...(activeDescriptor
       ? {
-          activeDescriptor: {
-            id: activeDescriptor.id,
-            version: activeDescriptor.version,
-            audience: activeDescriptor.audience,
-            state: activeDescriptor.state,
-            archivableOn: activeDescriptor.archivingSchedule?.archivableOn,
-          },
-        }
+        activeDescriptor: {
+          id: activeDescriptor.id,
+          version: activeDescriptor.version,
+          audience: activeDescriptor.audience,
+          state: activeDescriptor.state,
+          archivableOn: activeDescriptor.archivingSchedule?.archivableOn,
+        },
+      }
       : {}),
     hasUnreadNotifications: hasNotifications,
     personalData: eservice.personalData,
