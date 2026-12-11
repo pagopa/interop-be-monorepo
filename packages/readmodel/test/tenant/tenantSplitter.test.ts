@@ -12,11 +12,13 @@ import {
 import {
   CertifiedDiscreteTenantAttribute,
   CertifiedTenantAttribute,
+  ContactId,
   DeclaredTenantAttribute,
   DelegationId,
   ExternalId,
   generateId,
   Tenant,
+  TenantId,
   TenantFeatureCertifier,
   TenantFeatureDelegatedConsumer,
   TenantFeatureDelegatedProducer,
@@ -129,6 +131,7 @@ describe("Tenant splitters", () => {
         externalId,
         updatedAt: new Date(),
         mails: [tenantMail],
+        contactId: generateId<ContactId>(),
         attributes: [
           tenantCertifiedAttribute,
           tenantCertifiedDiscreteAttribute,
@@ -141,6 +144,8 @@ describe("Tenant splitters", () => {
           tenantFeatureDelegatedProducer,
         ],
         remoteIds: [tenantRemoteId],
+        parentTenantId: generateId<TenantId>(),
+        rootTenantId: generateId<TenantId>(),
       };
 
       const {
@@ -166,9 +171,12 @@ describe("Tenant splitters", () => {
         name: tenant.name,
         onboardedAt: tenant.onboardedAt!.toISOString(),
         subUnitType: tenantUnitType.AOO,
+        parentTenantId: tenant.parentTenantId!,
+        rootTenantId: tenant.rootTenantId!,
         externalIdOrigin: externalId.origin,
         externalIdValue: externalId.value,
         selfcareInstitutionType: tenant.selfcareInstitutionType || null,
+        contactId: tenant.contactId!,
       };
 
       const expectedTenantMailSQL: TenantMailSQL = {
@@ -407,9 +415,12 @@ describe("Tenant splitters", () => {
         name: tenant.name,
         onboardedAt: tenant.onboardedAt!.toISOString(),
         subUnitType: null,
+        parentTenantId: null,
+        rootTenantId: null,
         externalIdOrigin: externalId.origin,
         externalIdValue: externalId.value,
         selfcareInstitutionType: tenant.selfcareInstitutionType || null,
+        contactId: null,
       };
 
       const expectedTenantMailSQL: TenantMailSQL = {

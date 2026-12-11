@@ -12,6 +12,8 @@ import {
   buildAgreementLink,
   buildEserviceLink,
   buildPurposeLink,
+  buildReviewerRiskAnalysisLink,
+  ReviewerRiskAnalysisPage,
   buildEserviceTemplateLinkToInstantiator,
   buildEserviceTemplateLinkToCreator,
   buildDelegationLink,
@@ -298,6 +300,7 @@ export function archivingEservicesToDigest(
 export function reviewerRiskAnalysesToDigest(
   data: ReviewerRiskAnalysis[],
   selfcareId: string | null,
+  page: ReviewerRiskAnalysisPage,
   descriptorIds: Map<EServiceId, DescriptorId> = new Map()
 ): ReviewerRiskAnalysisDigest {
   if (data.length === 0) {
@@ -309,7 +312,11 @@ export function reviewerRiskAnalysesToDigest(
       const descriptorId = descriptorIds.get(item.eserviceId);
       return {
         purposeTitle: item.purposeTitle,
-        purposeLink: buildPurposeLink(item.purposeId, false, selfcareId),
+        purposeLink: buildReviewerRiskAnalysisLink(
+          item.purposeId,
+          page,
+          selfcareId
+        ),
         eserviceName: item.eserviceName,
         eserviceLink: descriptorId
           ? buildEserviceLink(item.eserviceId, descriptorId, selfcareId)
@@ -323,13 +330,14 @@ export function reviewerRiskAnalysesToDigest(
 export async function reviewerRiskAnalysesWithEserviceLinkToDigest(
   data: ReviewerRiskAnalysis[],
   selfcareId: string | null,
+  page: ReviewerRiskAnalysisPage,
   readModelService: ReadModelService
 ): Promise<ReviewerRiskAnalysisDigest> {
   const descriptorIds = await getCachedDescriptorIds(
     [...new Set(data.map((item) => item.eserviceId))],
     readModelService
   );
-  return reviewerRiskAnalysesToDigest(data, selfcareId, descriptorIds);
+  return reviewerRiskAnalysesToDigest(data, selfcareId, page, descriptorIds);
 }
 
 /**
@@ -526,6 +534,7 @@ export async function verifiedAttributeToDigest(
       link: "",
       attributeKind: "verified" as const,
       attributeKindLabel: "(verificato)",
+      actionDate: attr.actionDate,
     })),
     totalCount: data[0].totalCount,
   };
@@ -549,6 +558,7 @@ export function certifiedAttributeToDigest(
       link: "#",
       attributeKind: "certified" as const,
       attributeKindLabel: "(certificato)",
+      actionDate: attr.actionDate,
     })),
     totalCount: data[0].totalCount,
   };
@@ -562,10 +572,12 @@ export function combineAttributeDigests(
   verifiedDigest: AttributeDigest,
   certifiedDigest: AttributeDigest
 ): AttributeDigest {
-  const combinedItems = [
-    ...verifiedDigest.items,
-    ...certifiedDigest.items,
-  ].slice(0, 5);
+  const combinedItems = [...verifiedDigest.items, ...certifiedDigest.items]
+    .toSorted(
+      (first, second) =>
+        Date.parse(second.actionDate) - Date.parse(first.actionDate)
+    )
+    .slice(0, 5);
   const totalCount = verifiedDigest.totalCount + certifiedDigest.totalCount;
 
   return {

@@ -1,3 +1,4 @@
+import { AxiosError, AxiosHeaders } from "axios";
 import { m2mGatewayApiV3 } from "pagopa-interop-api-clients";
 import { AuthRole, authRole } from "pagopa-interop-commons";
 import {
@@ -23,6 +24,54 @@ describe("GET /eservices/:eserviceId router test", () => {
       .set("Authorization", `DPoP ${token}`)
       .set("DPoP", (await getMockDPoPProof()).dpopProofJWS)
       .send();
+
+  it("strips metadata on an ordinary route without the prevention converter", async () => {
+    const detail = "Technical Catalog detail";
+    const problem = {
+      type: "about:blank",
+      status: 400,
+      title: "Bad Request",
+      detail,
+      correlationId: "catalog-ordinary-correlation",
+      errors: [
+        {
+          code: "001-0079",
+          detail,
+          fieldId: "description",
+          detectedCategories: ["EMAIL_ADDRESS"],
+          raw: "RAW_PII_SENTINEL",
+        },
+      ],
+    };
+    const original = structuredClone(problem);
+    const config = { headers: new AxiosHeaders() };
+    const error = new AxiosError(
+      "Catalog request failed",
+      undefined,
+      config,
+      undefined,
+      { data: problem, status: 400, statusText: "Failure", headers: {}, config }
+    );
+    mockEserviceService.getEService = vi.fn().mockRejectedValue(error);
+
+    const res = await makeRequest(
+      generateToken(authRole.M2M_ADMIN_ROLE),
+      mockApiEservice.id
+    );
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      type: "about:blank",
+      status: 400,
+      title: "Bad Request",
+      detail,
+      correlationId: "catalog-ordinary-correlation",
+      errors: [{ code: "001-0079", detail }],
+    });
+    expect(m2mGatewayApiV3.Problem.safeParse(res.body).success).toBe(true);
+    expect(problem).toEqual(original);
+    expect(error.response?.data).toBe(problem);
+  });
 
   const authorizedRoles: AuthRole[] = [
     authRole.M2M_ROLE,
