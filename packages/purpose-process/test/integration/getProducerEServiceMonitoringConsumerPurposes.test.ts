@@ -23,6 +23,7 @@ import {
   PurposeVersionState,
   Tenant,
   TenantId,
+  UserId,
   agreementState,
   attributeKind,
   delegationKind,
@@ -135,12 +136,20 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
     return consumer;
   };
 
+  // creationStampAt sets the creation stamp of the version: without it the
+  // version has no stamps and purposeVersionCreatedAt falls back to createdAt
   const version = (
     state: PurposeVersionState,
     dailyCalls: number,
-    createdAt: Date
+    createdAt: Date,
+    creationStampAt?: Date
   ): PurposeVersion => ({
-    ...getMockPurposeVersion(state),
+    ...getMockPurposeVersion(
+      state,
+      creationStampAt
+        ? { creation: { who: generateId<UserId>(), when: creationStampAt } }
+        : undefined
+    ),
     dailyCalls,
     createdAt,
   });
@@ -198,35 +207,32 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
     const quotaChange = await addPurpose(consumer.id, {
       title: "Cambio stima",
       versions: [
-        version(purposeVersionState.active, 600, day(1)),
-        version(purposeVersionState.waitingForApproval, 900, day(2)),
+        version(purposeVersionState.active, 600, day(1), day(10)),
+        version(purposeVersionState.waitingForApproval, 900, day(2), day(12)),
       ],
-      updatedAt: day(10),
       suspendedByConsumer: false,
       suspendedByProducer: false,
     });
     const newPurpose = await addPurpose(consumer.id, {
       title: "Nuova",
-      versions: [version(purposeVersionState.waitingForApproval, 300, day(1))],
-      updatedAt: day(9),
+      versions: [
+        version(purposeVersionState.waitingForApproval, 300, day(1), day(9)),
+      ],
     });
     const suspended = await addPurpose(consumer.id, {
       title: "Sospesa",
-      versions: [version(purposeVersionState.suspended, 200, day(1))],
-      updatedAt: day(8),
+      versions: [version(purposeVersionState.suspended, 200, day(1), day(8))],
       suspendedByConsumer: true,
       suspendedByProducer: false,
     });
     const rejected = await addPurpose(consumer.id, {
       title: "Rifiutata",
-      versions: [version(purposeVersionState.rejected, 100, day(1))],
-      updatedAt: day(7),
+      versions: [version(purposeVersionState.rejected, 100, day(1), day(7))],
     });
     // Excluded: archived (by default), draft, other consumers' purposes
     await addPurpose(consumer.id, {
       title: "Archiviata",
-      versions: [version(purposeVersionState.archived, 50, day(1))],
-      updatedAt: day(11),
+      versions: [version(purposeVersionState.archived, 50, day(1), day(11))],
     });
     await addPurpose(consumer.id, {
       title: "Bozza",
@@ -235,8 +241,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
     const otherConsumer = await addConsumer();
     await addPurpose(otherConsumer.id, {
       title: "Altro fruitore",
-      versions: [version(purposeVersionState.active, 700, day(1))],
-      updatedAt: day(12),
+      versions: [version(purposeVersionState.active, 700, day(1), day(12))],
     });
 
     const result =
@@ -269,7 +274,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
           state: "ACTIVE",
           suspendedByConsumer: false,
           suspendedByProducer: false,
-          updatedAt: day(10).toISOString(),
+          purposeVersionCreatedAt: day(10).toISOString(),
           hasPendingQuotaChange: true,
         },
         {
@@ -277,7 +282,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
           title: "Nuova",
           dailyCalls: 300,
           state: "WAITING_FOR_APPROVAL",
-          updatedAt: day(9).toISOString(),
+          purposeVersionCreatedAt: day(9).toISOString(),
           hasPendingQuotaChange: false,
         },
         {
@@ -287,7 +292,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
           state: "SUSPENDED",
           suspendedByConsumer: true,
           suspendedByProducer: false,
-          updatedAt: day(8).toISOString(),
+          purposeVersionCreatedAt: day(8).toISOString(),
           hasPendingQuotaChange: false,
         },
         {
@@ -295,7 +300,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
           title: "Rifiutata",
           dailyCalls: 100,
           state: "REJECTED",
-          updatedAt: day(7).toISOString(),
+          purposeVersionCreatedAt: day(7).toISOString(),
           hasPendingQuotaChange: false,
         },
       ],
@@ -638,22 +643,19 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
       const active = await addPurpose(consumer.id, {
         title: "Attiva",
         versions: [
-          version(purposeVersionState.active, 100, day(1)),
+          version(purposeVersionState.active, 100, day(1), day(3)),
           version(purposeVersionState.waitingForApproval, 200, day(2)),
         ],
-        updatedAt: day(3),
       });
       const waiting = await addPurpose(consumer.id, {
         title: "In attesa",
         versions: [
-          version(purposeVersionState.waitingForApproval, 100, day(1)),
+          version(purposeVersionState.waitingForApproval, 100, day(1), day(2)),
         ],
-        updatedAt: day(2),
       });
       const archived = await addPurpose(consumer.id, {
         title: "Archiviata",
-        versions: [version(purposeVersionState.archived, 100, day(1))],
-        updatedAt: day(1),
+        versions: [version(purposeVersionState.archived, 100, day(1), day(1))],
       });
       return { consumer, active, waiting, archived };
     };
@@ -762,19 +764,18 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
       const consumer = await addConsumer();
       const b = await addPurpose(consumer.id, {
         title: "b finalità",
-        versions: [version(purposeVersionState.active, 100, day(1))],
-        updatedAt: day(5),
+        versions: [version(purposeVersionState.active, 100, day(1), day(5))],
       });
-      // No updatedAt: sorted by createdAt
+      // No creation stamp: sorted by the version createdAt. The most recent
+      // purpose updatedAt must not affect purposeVersionCreatedAt
       const a = await addPurpose(consumer.id, {
         title: "A finalità",
-        versions: [version(purposeVersionState.active, 100, day(1))],
-        createdAt: day(3),
+        versions: [version(purposeVersionState.active, 100, day(3))],
+        updatedAt: day(20),
       });
       const c = await addPurpose(consumer.id, {
         title: "C finalità",
-        versions: [version(purposeVersionState.active, 100, day(1))],
-        updatedAt: day(4),
+        versions: [version(purposeVersionState.active, 100, day(1), day(4))],
       });
       return { consumer, b, a, c };
     };
@@ -785,7 +786,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
       { sortBy: "NAME_ASC", expected: ["a", "b", "c"] },
       { sortBy: "NAME_DESC", expected: ["c", "b", "a"] },
     ] as const)(
-      "sorts by $sortBy, falling back to createdAt when updatedAt is missing",
+      "sorts by $sortBy, falling back to the version createdAt when the creation stamp is missing",
       async ({ sortBy, expected }) => {
         const { consumer, ...purposes } = await addSortPurposes();
 
@@ -804,7 +805,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
       }
     );
 
-    it("returns the createdAt as updatedAt when updatedAt is missing", async () => {
+    it("returns the version createdAt as purposeVersionCreatedAt when the creation stamp is missing", async () => {
       const { consumer } = await addSortPurposes();
 
       const result =
@@ -816,7 +817,48 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
           ctx
         );
 
-      expect(result.results[0]?.updatedAt).toBe(day(3).toISOString());
+      expect(result.results[0]?.purposeVersionCreatedAt).toBe(
+        day(3).toISOString()
+      );
+    });
+
+    it("returns the creation stamp of the displayed version when a quota change is pending", async () => {
+      const consumer = await addConsumer();
+      const quotaChange = await addPurpose(consumer.id, {
+        title: "Cambio stima",
+        versions: [
+          version(purposeVersionState.active, 100, day(1), day(2)),
+          version(purposeVersionState.waitingForApproval, 200, day(5), day(6)),
+        ],
+        updatedAt: day(6),
+      });
+      const other = await addPurpose(consumer.id, {
+        title: "Altra finalità",
+        versions: [version(purposeVersionState.active, 100, day(1), day(4))],
+      });
+
+      const result =
+        await purposeService.getProducerEServiceMonitoringConsumerPurposes(
+          eservice.id,
+          descriptor.id,
+          consumer.id,
+          { ...defaultFilters, sortBy: "DATE_DESC", ...defaultPagination },
+          ctx
+        );
+
+      expect(result.results).toEqual([
+        expect.objectContaining({
+          purposeId: other.id,
+          purposeVersionCreatedAt: day(4).toISOString(),
+        }),
+        expect.objectContaining({
+          purposeId: quotaChange.id,
+          dailyCalls: 100,
+          state: "ACTIVE",
+          purposeVersionCreatedAt: day(2).toISOString(),
+          hasPendingQuotaChange: true,
+        }),
+      ]);
     });
 
     it("breaks ties by purpose id ascending", async () => {
@@ -825,8 +867,9 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
         [1, 2, 3].map(() =>
           addPurpose(consumer.id, {
             title: "Stessa finalità",
-            versions: [version(purposeVersionState.active, 100, day(1))],
-            updatedAt: day(2),
+            versions: [
+              version(purposeVersionState.active, 100, day(1), day(2)),
+            ],
           })
         )
       );

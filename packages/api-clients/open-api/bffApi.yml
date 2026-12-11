@@ -21135,7 +21135,7 @@ components:
           type: boolean
         suspendedByProducer:
           type: boolean
-        updatedAt:
+        purposeVersionCreatedAt:
           type: string
           format: date-time
         hasPendingQuotaChange:
@@ -21145,7 +21145,7 @@ components:
         - title
         - dailyCalls
         - state
-        - updatedAt
+        - purposeVersionCreatedAt
         - hasPendingQuotaChange
     ProducerEServiceMonitoringConsumerPurposes:
       type: object
