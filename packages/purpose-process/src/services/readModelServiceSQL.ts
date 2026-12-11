@@ -144,6 +144,23 @@ const purposeAgreementLoadCondition = (): SQL | undefined =>
     inArray(agreementInReadmodelAgreement.state, loadAgreementStates)
   );
 
+// Purposes counted in the saturation lists (P7/P10 per descriptor, D4/D9 per
+// consumer), exposed as activePurposesCount: per the SRS the count includes the
+// purposes with an Active or a WaitingForApproval version (new purposes and
+// quota changes, each purpose counted once), not the Suspended ones. The
+// WaitingForApproval versions are counted here but never contribute to the
+// approved load, only to the load waiting for approval.
+const countedPurposeVersionStates: PurposeVersionState[] = [
+  purposeVersionState.active,
+  purposeVersionState.waitingForApproval,
+];
+
+const countedPurposesCount = (): SQL =>
+  sql`COUNT(DISTINCT ${purposeInReadmodelPurpose.id}) FILTER (WHERE ${inArray(
+    purposeVersionInReadmodelPurpose.state,
+    countedPurposeVersionStates
+  )})`;
+
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 const addActiveVersionsDailyCallsJoinsAndFilters = <T extends PgSelect>(
   query: T,
@@ -662,10 +679,9 @@ const buildProducerDashboardSaturationQuery = (
           sql<string>`COALESCE(SUM(${purposeVersionInReadmodelPurpose.dailyCalls}) FILTER (WHERE ${purposeVersionInReadmodelPurpose.state} = ${waitingForApprovalLoadVersionState}), 0)`.as(
             "sat_waiting_daily_calls"
           ),
-        activePurposesCount:
-          sql<string>`COUNT(DISTINCT ${purposeInReadmodelPurpose.id}) FILTER (WHERE ${purposeVersionInReadmodelPurpose.state} = ${approvedLoadVersionState})`.as(
-            "sat_active_purposes_count"
-          ),
+        activePurposesCount: sql<string>`${countedPurposesCount()}`.as(
+          "sat_active_purposes_count"
+        ),
       })
       .from(purposeInReadmodelPurpose)
       .innerJoin(
@@ -1491,10 +1507,9 @@ export function readModelServiceBuilderSQL({
               sql<number>`COALESCE(SUM(${purposeVersionInReadmodelPurpose.dailyCalls}) FILTER (WHERE ${purposeVersionInReadmodelPurpose.state} = ${waitingForApprovalLoadVersionState}), 0)`
                 .mapWith(Number)
                 .as("consumer_saturation_waiting_daily_calls"),
-            activePurposesCount:
-              sql<number>`COUNT(DISTINCT ${purposeInReadmodelPurpose.id}) FILTER (WHERE ${purposeVersionInReadmodelPurpose.state} = ${approvedLoadVersionState})`
-                .mapWith(Number)
-                .as("consumer_saturation_active_purposes_count"),
+            activePurposesCount: sql<number>`${countedPurposesCount()}`
+              .mapWith(Number)
+              .as("consumer_saturation_active_purposes_count"),
           })
           .from(purposeInReadmodelPurpose)
           .innerJoin(

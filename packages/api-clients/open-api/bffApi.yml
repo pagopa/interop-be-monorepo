@@ -20742,6 +20742,7 @@ components:
         consumersWithActiveOrSuspendedAgreements:
           type: integer
           format: int32
+        # rename the alignment fields to make them clearer
         alignment:
           type: object
           additionalProperties: false
