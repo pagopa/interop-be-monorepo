@@ -693,6 +693,10 @@ async function innerCreateEService(
 }> {
   validateNoHyperlinksSafe(seed.name);
   validateNoHyperlinksSafe(seed.description);
+  validateNoHyperlinksSafe(seed.descriptor.description);
+  seed.descriptor.audience.forEach((audience) => {
+    validateNoHyperlinksSafe(audience);
+  });
 
   const origin = await retrieveOriginFromAuthData(
     authData,
@@ -2209,6 +2213,9 @@ export function catalogServiceBuilder(
       logger.info(`Creating Descriptor for EService ${eserviceId}`);
 
       validateNoHyperlinksSafe(eserviceDescriptorSeed.description);
+      eserviceDescriptorSeed.audience.forEach((audience) => {
+        validateNoHyperlinksSafe(audience);
+      });
       eserviceDescriptorSeed.docs.forEach((doc) => {
         validateNoHyperlinksSafe(doc.fileName);
         validateNoHyperlinksSafe(doc.prettyName);
@@ -2500,6 +2507,10 @@ export function catalogServiceBuilder(
       if (descriptor.state !== descriptorState.draft) {
         throw notValidDescriptorState(descriptorId, descriptor.state);
       }
+
+      seed.audience.forEach((audience) => {
+        validateNoHyperlinksSafe(audience);
+      });
 
       assertConsistentDailyCalls(seed);
 
@@ -5440,6 +5451,10 @@ export function catalogServiceBuilder(
         );
       }
 
+      eserviceInstanceDescriptorSeed.audience.forEach((audience) => {
+        validateNoHyperlinksSafe(audience);
+      });
+
       const agreementApprovalPolicySeed =
         eserviceInstanceDescriptorSeed.agreementApprovalPolicy
           ? apiAgreementApprovalPolicyToAgreementApprovalPolicy(
@@ -6701,6 +6716,9 @@ async function updateDraftDescriptor(
   // ^ To make sure we extract all the updated fields
 
   validateNoHyperlinksSafe(description);
+  audience?.forEach((audienceItem) => {
+    validateNoHyperlinksSafe(audienceItem);
+  });
 
   const updatedDailyCallsPerConsuemer =
     dailyCallsPerConsumer ?? descriptor.dailyCallsPerConsumer;
