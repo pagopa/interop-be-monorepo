@@ -64,6 +64,33 @@ describe("POST /eservices router test", () => {
     }
   );
 
+  it("Should trim leading/trailing whitespace from string inputs before calling the service", async () => {
+    mockEserviceService.createEService = vi
+      .fn()
+      .mockResolvedValue(mockM2MEserviceResponse);
+
+    const token = generateToken(authRole.M2M_ADMIN_ROLE);
+    const res = await makeRequest(token, {
+      ...mockEserviceSeed,
+      name: "  E-service name  ",
+      description: "\t E-service description \n",
+      descriptor: {
+        ...mockApiEserviceWithDescriptor,
+        audience: [" audience "],
+      },
+    });
+
+    expect(res.status).toBe(201);
+    expect(mockEserviceService.createEService).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "E-service name",
+        description: "E-service description",
+        descriptor: expect.objectContaining({ audience: ["audience"] }),
+      }),
+      expect.anything()
+    );
+  });
+
   it.each(
     Object.values(authRole).filter((role) => !authorizedRoles.includes(role))
   )("Should return 403 for user with role %s", async (role) => {

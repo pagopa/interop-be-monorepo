@@ -15,6 +15,7 @@ import {
   integrityRest02Middleware,
   multerMiddleware,
   rateLimiterMiddleware as rateLimiterMiddlewareBuilder,
+  trimMiddleware,
   zodiosCtx,
 } from "pagopa-interop-commons";
 import { serviceName as modelsServiceName } from "pagopa-interop-models";
@@ -124,6 +125,7 @@ export async function createApp(
     // Authenticated routes (rate limiter & authorization middlewares rely on auth data to work)
     m2mAuthDataValidationMiddleware(clientService),
     rateLimiterMiddleware,
+    trimMiddleware(),
     eserviceRouter(zodiosCtx, eserviceService, kmsClient),
     attributeRouter(zodiosCtx, attributeService),
     purposeRouter(zodiosCtx, purposeService, kmsClient),
