@@ -93,7 +93,7 @@ export function trimMiddleware(): ContextRequestHandler {
     if (trimmedFields.length > 0) {
       const fieldList = trimmedFields.join(", ");
       fromAppContext(req.ctx).logger.info(
-        `Trimmed leading/trailing whitespace from request fields: ${fieldList}`
+        `Trimmed leading/trailing whitespace from ${trimmedFields.length} request field(s)`
       );
     }
 
