@@ -785,8 +785,8 @@ const buildProducerDashboardConsumersQuery = (
       .groupBy(agreements.consumerId)
   );
 
-  // Active purposes (with an Active version) of each consumer on the
-  // e-services in scope
+  // Purposes with an Active or WaitingForApproval version of each consumer on
+  // the e-services in scope
   const consumerPurposes = db.$with("consumers_purposes").as(
     db
       .select({
@@ -802,7 +802,10 @@ const buildProducerDashboardConsumersQuery = (
       .innerJoin(eservices, eq(eservices.id, purposes.eserviceId))
       .where(
         and(
-          eq(purposeVersions.state, approvedLoadVersionState),
+          inArray(purposeVersions.state, [
+            approvedLoadVersionState,
+            waitingForApprovalLoadVersionState,
+          ]),
           producerDashboardEServiceCondition(db, producerId)
         )
       )
