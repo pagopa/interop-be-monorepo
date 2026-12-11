@@ -599,7 +599,6 @@ describe("Tenant messages consumers - handleTenantMessageV2", () => {
     expect(storedTenant?.id).toBe(mockTenant.id);
     expect(storedTenant?.onboardedAt).toStrictEqual(mockTenant.createdAt);
     expect(storedTenant?.metadataVersion).toBe(1);
-    expect(storedTenant?.contactId).toBeNull();
 
     const storedDeclaredTenantAttributes = await getManyFromDb(
       dbContext,
@@ -1148,7 +1147,6 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
       const stored = await getOneFromDb(dbContext, TenantDbTable.tenant, {
         id: baseTenant.id,
       });
-      expect(stored?.contactId).toBe(upsertContactId);
       expect(stored?.metadataVersion).toBe(2);
 
       const storedAttributes = await getManyFromDb(
@@ -1161,7 +1159,7 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
     }
   );
 
-  it("TenantOnboarded: inserts tenant with contact id, attributes, features and remote ids, without mails", async () => {
+  it("TenantOnboarded: inserts tenant with attributes, features and remote ids, without contact id or mails", async () => {
     const mockDeclaredTenantAttribute = getMockDeclaredTenantAttribute();
     const mockCertifiedTenantAttribute = getMockCertifiedTenantAttribute();
     const mockTenantFeatureCertifier: TenantFeatureCertifier = {
@@ -1186,7 +1184,7 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
       id: mockTenant.id,
     });
     expect(storedTenant?.id).toBe(mockTenant.id);
-    expect(storedTenant?.contactId).toBe(mockTenant.contactId);
+    expect(storedTenant).not.toHaveProperty("contactId");
     expect(storedTenant?.metadataVersion).toBe(1);
 
     const storedDeclaredTenantAttributes = await getManyFromDb(
@@ -1227,7 +1225,7 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
     expect(storedTenantRemoteIds).toHaveLength(1);
   });
 
-  it("TenantContactAdded: sets the tenant contact id", async () => {
+  it("TenantContactAdded: advances the tenant version without storing the contact id", async () => {
     const mockTenant = getMockTenant();
     const contactId = generateId<ContactId>();
 
@@ -1253,11 +1251,11 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
     const stored = await getOneFromDb(dbContext, TenantDbTable.tenant, {
       id: mockTenant.id,
     });
-    expect(stored?.contactId).toBe(contactId);
+    expect(stored).not.toHaveProperty("contactId");
     expect(stored?.metadataVersion).toBe(2);
   });
 
-  it("TenantContactAdded: replaces the current tenant contact id", async () => {
+  it("TenantContactAdded: advances the tenant version when a contact is replaced", async () => {
     const mockTenant: Tenant = {
       ...getMockTenant(),
       contactId: generateId<ContactId>(),
@@ -1289,11 +1287,10 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
     const stored = await getOneFromDb(dbContext, TenantDbTable.tenant, {
       id: mockTenant.id,
     });
-    expect(stored?.contactId).toBe(newContactId);
     expect(stored?.metadataVersion).toBe(2);
   });
 
-  it("TenantContactDeleted: removes the tenant contact id", async () => {
+  it("TenantContactDeleted: advances the tenant version when a contact is removed", async () => {
     const contactId = generateId<ContactId>();
     const mockTenant: Tenant = { ...getMockTenant(), contactId };
 
@@ -1322,7 +1319,6 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
     const stored = await getOneFromDb(dbContext, TenantDbTable.tenant, {
       id: mockTenant.id,
     });
-    expect(stored?.contactId).toBeNull();
     expect(stored?.metadataVersion).toBe(2);
   });
 
@@ -1418,7 +1414,6 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
     const stored = await getOneFromDb(dbContext, TenantDbTable.tenant, {
       id: mockTenant.id,
     });
-    expect(stored?.contactId).toBe(contactId);
     expect(stored?.metadataVersion).toBe(2);
 
     const storedAttributes = await getManyFromDb(
@@ -1477,7 +1472,6 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
     const stored = await getOneFromDb(dbContext, TenantDbTable.tenant, {
       id: mockTenant.id,
     });
-    expect(stored?.contactId).toBe(newerContactId);
     expect(stored?.metadataVersion).toBe(3);
   });
 
@@ -1509,14 +1503,10 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
       log_date: new Date(),
     });
 
-    const expectTenantWithContact = async (
-      tenant: Tenant,
-      contactId: ContactId
-    ) => {
+    const expectTenantAtVersionTwo = async (tenant: Tenant) => {
       const stored = await getOneFromDb(dbContext, TenantDbTable.tenant, {
         id: tenant.id,
       });
-      expect(stored?.contactId).toBe(contactId);
       expect(stored?.metadataVersion).toBe(2);
     };
 
@@ -1532,7 +1522,7 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
       );
       await handleTenantMessageV2([tenantOnboardedV2], dbContext);
 
-      await expectTenantWithContact(mockTenant, contactId);
+      await expectTenantAtVersionTwo(mockTenant);
     });
 
     it("ends in the same state when V2 and V3 events already applied are replayed in order", async () => {
@@ -1547,7 +1537,7 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
       await handleTenantMessageV2([tenantOnboardedV2], dbContext);
       await handleTenantMessageV3([contactAddedV3], dbContext);
 
-      await expectTenantWithContact(mockTenant, contactId);
+      await expectTenantAtVersionTwo(mockTenant);
     });
 
     it("does not restore the attributes removed by a newer V2 event when an older V3 event is applied after it", async () => {
