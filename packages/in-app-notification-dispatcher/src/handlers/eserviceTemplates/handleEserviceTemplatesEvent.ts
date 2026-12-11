@@ -8,6 +8,7 @@ import { P, match } from "ts-pattern";
 import { ReadModelServiceSQL } from "../../services/readModelServiceSQL.js";
 import { handleEserviceTemplateStatusChangedToInstantiator } from "./handleEserviceTemplateStatusChangedToInstantiator.js";
 import { handleNewEserviceTemplateVersionToInstantiator } from "./handleNewEserviceTemplateVersionToInstantiator.js";
+import { handleTemplateActivatedToProducer } from "./handleTemplateActivatedToProducer.js";
 import { handleTemplateStatusChangedToProducer } from "./handleTemplateStatusChangedToProducer.js";
 
 export async function handleEServiceTemplateEvent(
@@ -51,6 +52,19 @@ export async function handleEServiceTemplateEvent(
     )
     .with(
       {
+        type: "EServiceTemplateVersionActivated",
+      },
+      // Producer == creator of the template
+      ({ data: { eserviceTemplate, eserviceTemplateVersionId } }) =>
+        handleTemplateActivatedToProducer(
+          eserviceTemplate,
+          eserviceTemplateVersionId,
+          logger,
+          readModelService
+        )
+    )
+    .with(
+      {
         type: P.union(
           "EServiceTemplateAdded",
           /**
@@ -77,7 +91,6 @@ export async function handleEServiceTemplateEvent(
           "EServiceTemplateVersionQuotasUpdated",
           "EServiceTemplateVersionAdded",
           "EServiceTemplateVersionAttributesUpdated",
-          "EServiceTemplateVersionActivated",
           "EServiceTemplatePersonalDataFlagUpdatedAfterPublication",
           "EServiceTemplateVersionAsyncExchangeCallbackInterfaceAdded",
           "EServiceTemplateVersionAsyncExchangeCallbackInterfaceDeleted"
