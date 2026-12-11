@@ -91,8 +91,8 @@ catalogs:
       specifier: 24.0.1
       version: 24.0.1
     '@tsconfig/strictest':
-      specifier: 2.0.5
-      version: 2.0.5
+      specifier: 2.0.9
+      version: 2.0.9
     '@types/archiver':
       specifier: 6.0.2
       version: 6.0.2
@@ -425,7 +425,7 @@ importers:
         version: 24.0.1
       '@tsconfig/strictest':
         specifier: 'catalog:'
-        version: 2.0.5
+        version: 2.0.9
       knip:
         specifier: 'catalog:'
         version: 5.75.1(@types/node@24.19.2)(typescript@5.9.3)
@@ -9923,8 +9923,8 @@ packages:
   '@tsconfig/node-lts@24.0.1':
     resolution: {integrity: sha512-xo+1KtV5zVb90fyyeglG1n5cqg3cQXLlCkEpLptYlZUNk28xmwhuD5GmxoXwmrVtUTvaMyclun9kAd0TK7H+Pg==}
 
-  '@tsconfig/strictest@2.0.5':
-    resolution: {integrity: sha512-ec4tjL2Rr0pkZ5hww65c+EEPYwxOi4Ryv+0MtjeaSQRJyq322Q27eOQiFbuNgw2hpL4hB1/W/HBGk3VKS43osg==}
+  '@tsconfig/strictest@2.0.9':
+    resolution: {integrity: sha512-CbwIySRXoGapLZYXqQHF15cg0wQImJa25Ynmubb7816vnHqTdQrmQlSbZxkJrrBusHLbF1kFbNVn8XtxmQ3EpQ==}
 
   '@turbo/darwin-64@2.9.14':
     resolution: {integrity: sha512-t7QiPflaEyBE4oayeZtSmu4mEfjgIrcNlNNl1z1dmIVPqEdtA7+CfTf8d7KXsOGPh6aNgWjKxyvQg9uGfDQF+A==}
@@ -17953,7 +17953,7 @@ snapshots:
 
   '@tsconfig/node-lts@24.0.1': {}
 
-  '@tsconfig/strictest@2.0.5': {}
+  '@tsconfig/strictest@2.0.9': {}
 
   '@turbo/darwin-64@2.9.14':
     optional: true
