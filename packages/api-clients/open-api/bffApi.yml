@@ -15189,9 +15189,13 @@ components:
         agreementApprovalPolicy:
           $ref: "#/components/schemas/AgreementApprovalPolicy"
         attributes:
-          $ref: "#/components/schemas/DescriptorAttributesSeed"
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/DescriptorAttributesSeed"
         asyncExchangeProperties:
-          $ref: "#/components/schemas/AsyncExchangePropertiesInstanceSeed"
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AsyncExchangePropertiesInstanceSeed"
     Mail:
       type: object
       additionalProperties: false
@@ -19539,16 +19543,19 @@ components:
           format: int32
           minimum: 1
           maximum: 999999
+          nullable: true
         resourceAvailableTime:
           type: integer
           format: int32
           minimum: 1
           maximum: 999999
+          nullable: true
         maxResultSet:
           type: integer
           format: int32
           minimum: 1
           maximum: 99999
+          nullable: true
     EServiceTemplateVersionDetails:
       type: object
       additionalProperties: false
