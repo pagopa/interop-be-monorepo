@@ -830,8 +830,9 @@ export function readModelServiceBuilderSQL(
               sql`count(*) filter (where ${agreement.state} = ${agreementState.pending})`
                 .mapWith(Number)
                 .as("pending"),
+            // P4 counts fruitions whose agreement is Active or Suspended
             active:
-              sql`count(*) filter (where ${agreement.state} = ${agreementState.active})`
+              sql`count(*) filter (where ${agreement.state} in (${agreementState.active}, ${agreementState.suspended}))`
                 .mapWith(Number)
                 .as("active_agreements"),
             aligned:
@@ -885,7 +886,7 @@ export function readModelServiceBuilderSQL(
           },
           pendingAgreements: agreements.pending,
           waitingForApprovalPurposes: purposes.waiting,
-          activeAgreements: agreements.active,
+          consumersWithActiveOrSuspendedAgreements: agreements.active,
           alignment: {
             aligned: agreements.aligned,
             agreementWithoutPurposes: agreements.agreementWithoutPurposes,
