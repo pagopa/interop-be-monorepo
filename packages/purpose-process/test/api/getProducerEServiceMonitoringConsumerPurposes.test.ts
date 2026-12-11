@@ -83,6 +83,30 @@ describe("API GET /producers/eservices/{eserviceId}/descriptors/{descriptorId}/m
     authRole.VIEWER_ROLE,
   ];
 
+  it("returns 200 for a purpose without purposeVersionCreatedAt", async () => {
+    const response: purposeApi.ProducerEServiceMonitoringConsumerPurposes = {
+      ...apiResponse,
+      results: [
+        {
+          purposeId: generateId(),
+          title: "Finalità senza data",
+          dailyCalls: 100,
+          state: "WAITING_FOR_APPROVAL",
+          hasPendingQuotaChange: false,
+        },
+      ],
+    };
+    purposeService.getProducerEServiceMonitoringConsumerPurposes = vi
+      .fn()
+      .mockResolvedValue(response);
+
+    const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(response);
+    expect(res.body.results[0]).not.toHaveProperty("purposeVersionCreatedAt");
+  });
+
   it.each(authorizedRoles)(
     "returns 200 for user with role %s and defaults sorting and filters",
     async (role) => {

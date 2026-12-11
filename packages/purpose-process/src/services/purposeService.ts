@@ -3044,8 +3044,12 @@ export function purposeServiceBuilder(
           ...(purpose.suspendedByProducer !== undefined
             ? { suspendedByProducer: purpose.suspendedByProducer }
             : {}),
-          purposeVersionCreatedAt:
-            purpose.purposeVersionCreatedAt.toISOString(),
+          ...(purpose.purposeVersionCreatedAt !== undefined
+            ? {
+                purposeVersionCreatedAt:
+                  purpose.purposeVersionCreatedAt.toISOString(),
+              }
+            : {}),
           hasPendingQuotaChange: purpose.hasPendingQuotaChange,
         })),
         pagination: {

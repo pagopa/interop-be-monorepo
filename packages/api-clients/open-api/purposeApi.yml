@@ -2707,7 +2707,6 @@ components:
         - title
         - dailyCalls
         - state
-        - purposeVersionCreatedAt
         - hasPendingQuotaChange
     ProducerEServiceMonitoringConsumerPurposes:
       type: object

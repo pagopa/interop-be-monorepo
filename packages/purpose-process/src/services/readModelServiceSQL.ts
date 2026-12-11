@@ -313,7 +313,7 @@ type ProducerEServiceMonitoringConsumerPurpose = {
   state: PurposeVersionState;
   suspendedByConsumer: boolean | undefined;
   suspendedByProducer: boolean | undefined;
-  purposeVersionCreatedAt: Date;
+  purposeVersionCreatedAt: Date | undefined;
   hasPendingQuotaChange: boolean;
 };
 
@@ -1828,10 +1828,11 @@ export function readModelServiceBuilderSQL({
               )}) OVER (PARTITION BY ${purposeVersionInReadmodelPurpose.purposeId}))`.as(
                 "consumer_purposes_displayed_version_has_pending_quota_change"
               ),
-              purposeVersionCreatedAt:
-                sql<string>`COALESCE(${purposeVersionStampInReadmodelPurpose.when}, ${purposeVersionInReadmodelPurpose.createdAt})`.as(
-                  "consumer_purposes_displayed_version_purpose_version_created_at"
-                ),
+              purposeVersionCreatedAt: sql<
+                string | null
+              >`${purposeVersionStampInReadmodelPurpose.when}`.as(
+                "consumer_purposes_displayed_version_purpose_version_created_at"
+              ),
             })
             .from(purposeVersionInReadmodelPurpose)
             .innerJoin(
@@ -1886,10 +1887,17 @@ export function readModelServiceBuilderSQL({
       );
 
       const titleLower = sql`lower(${purposeInReadmodelPurpose.title})`;
-      // The purpose id is always the last tie-breaker, ascending
+      // The purpose id is always the last tie-breaker, ascending. Purposes
+      // without a creation date are listed last in both date directions
       const orderBy = match(sortBy)
-        .with("DATE_DESC", () => desc(displayedVersion.purposeVersionCreatedAt))
-        .with("DATE_ASC", () => asc(displayedVersion.purposeVersionCreatedAt))
+        .with(
+          "DATE_DESC",
+          () => sql`${displayedVersion.purposeVersionCreatedAt} desc nulls last`
+        )
+        .with(
+          "DATE_ASC",
+          () => sql`${displayedVersion.purposeVersionCreatedAt} asc nulls last`
+        )
         .with("NAME_ASC", () => asc(titleLower))
         .with("NAME_DESC", () => desc(titleLower))
         .exhaustive();

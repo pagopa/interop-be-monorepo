@@ -137,7 +137,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
   };
 
   // creationStampAt sets the creation stamp of the version: without it the
-  // version has no stamps and purposeVersionCreatedAt falls back to createdAt
+  // version has no stamps and purposeVersionCreatedAt is omitted
   const version = (
     state: PurposeVersionState,
     dailyCalls: number,
@@ -766,11 +766,11 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
         title: "b finalità",
         versions: [version(purposeVersionState.active, 100, day(1), day(5))],
       });
-      // No creation stamp: sorted by the version createdAt. The most recent
-      // purpose updatedAt must not affect purposeVersionCreatedAt
+      // No creation stamp: listed last when sorting by date. Neither the
+      // most recent version createdAt nor the purpose updatedAt are used
       const a = await addPurpose(consumer.id, {
         title: "A finalità",
-        versions: [version(purposeVersionState.active, 100, day(3))],
+        versions: [version(purposeVersionState.active, 100, day(10))],
         updatedAt: day(20),
       });
       const c = await addPurpose(consumer.id, {
@@ -782,11 +782,11 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
 
     it.each([
       { sortBy: "DATE_DESC", expected: ["b", "c", "a"] },
-      { sortBy: "DATE_ASC", expected: ["a", "c", "b"] },
+      { sortBy: "DATE_ASC", expected: ["c", "b", "a"] },
       { sortBy: "NAME_ASC", expected: ["a", "b", "c"] },
       { sortBy: "NAME_DESC", expected: ["c", "b", "a"] },
     ] as const)(
-      "sorts by $sortBy, falling back to the version createdAt when the creation stamp is missing",
+      "sorts by $sortBy, listing purposes without a creation stamp last on dates",
       async ({ sortBy, expected }) => {
         const { consumer, ...purposes } = await addSortPurposes();
 
@@ -805,8 +805,8 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
       }
     );
 
-    it("returns the version createdAt as purposeVersionCreatedAt when the creation stamp is missing", async () => {
-      const { consumer } = await addSortPurposes();
+    it("omits purposeVersionCreatedAt when the creation stamp is missing", async () => {
+      const { consumer, ...purposes } = await addSortPurposes();
 
       const result =
         await purposeService.getProducerEServiceMonitoringConsumerPurposes(
@@ -817,8 +817,10 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
           ctx
         );
 
-      expect(result.results[0]?.purposeVersionCreatedAt).toBe(
-        day(3).toISOString()
+      expect(result.results[0]?.purposeId).toBe(purposes.a.id);
+      expect(result.results[0]).not.toHaveProperty("purposeVersionCreatedAt");
+      expect(result.results[1]?.purposeVersionCreatedAt).toBe(
+        day(5).toISOString()
       );
     });
 
