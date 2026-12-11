@@ -47,7 +47,7 @@ describe("getProducerDashboardEServices", () => {
     },
     pendingAgreements: 0,
     waitingForApprovalPurposes: 0,
-    activeAgreements: 0,
+    consumersWithActiveOrSuspendedAgreements: 0,
     alignment: {
       aligned: 0,
       agreementWithoutPurposes: 0,
@@ -209,7 +209,7 @@ describe("getProducerDashboardEServices", () => {
         ...emptyDashboard,
         eservices: { ...emptyDashboard.eservices, total: 2, published: 2 },
         pendingAgreements: 2,
-        activeAgreements: 2,
+        consumersWithActiveOrSuspendedAgreements: 2,
         waitingForApprovalPurposes: 2,
         alignment: {
           aligned: 2,
@@ -258,7 +258,9 @@ describe("getProducerDashboardEServices", () => {
       },
       pendingAgreements: 1,
       waitingForApprovalPurposes: 3,
-      activeAgreements: 3,
+      // Distinct consumers: the aligned one is counted once although it has
+      // agreements on two e-services
+      consumersWithActiveOrSuspendedAgreements: 4,
       alignment: {
         aligned: 1,
         agreementWithoutPurposes: 2,
@@ -266,9 +268,6 @@ describe("getProducerDashboardEServices", () => {
       },
       averageActivePurposesPerEService: 1,
     });
-    expect(
-      result.alignment.aligned + result.alignment.agreementWithoutPurposes
-    ).toBe(result.activeAgreements);
   });
 
   it("should round the average to one decimal place and count purposes independently of agreements", async () => {
@@ -278,7 +277,7 @@ describe("getProducerDashboardEServices", () => {
     await addPurpose(eservice, generateId(), [purposeVersionState.active]);
     const result = await catalogService.getProducerDashboardEServices(context);
     expect(result.averageActivePurposesPerEService).toBe(0.3);
-    expect(result.activeAgreements).toBe(0);
+    expect(result.consumersWithActiveOrSuspendedAgreements).toBe(0);
   });
 
   it("should return a zero average when there are no countable e-services", async () => {

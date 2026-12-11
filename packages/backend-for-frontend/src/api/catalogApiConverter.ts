@@ -41,7 +41,8 @@ export function toBffProducerDashboard(
     eservices: dashboard.eservices,
     pendingAgreements: dashboard.pendingAgreements,
     waitingForApprovalPurposes: dashboard.waitingForApprovalPurposes,
-    activeAgreements: dashboard.activeAgreements,
+    consumersWithActiveOrSuspendedAgreements:
+      dashboard.consumersWithActiveOrSuspendedAgreements,
     alignment: dashboard.alignment,
     averageActivePurposesPerEService:
       dashboard.averageActivePurposesPerEService,

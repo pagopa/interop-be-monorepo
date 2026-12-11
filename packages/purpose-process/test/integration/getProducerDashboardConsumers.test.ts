@@ -137,9 +137,14 @@ describe("getProducerDashboardConsumers", () => {
       purposeVersionState.active,
     ]);
     await addPurpose(tributi, roma, [purposeVersionState.active]);
-    // Not active purposes
-    await addPurpose(anagrafe, roma, [purposeVersionState.suspended]);
     await addPurpose(anagrafe, roma, [purposeVersionState.waitingForApproval]);
+    // Counted once although it has both an Active and a WaitingForApproval version
+    await addPurpose(anagrafe, roma, [
+      purposeVersionState.active,
+      purposeVersionState.waitingForApproval,
+    ]);
+    // Purposes neither Active nor WaitingForApproval
+    await addPurpose(anagrafe, roma, [purposeVersionState.suspended]);
     await addPurpose(anagrafe, roma, [purposeVersionState.draft]);
     await addPurpose(anagrafe, roma, [purposeVersionState.archived]);
 
@@ -163,7 +168,7 @@ describe("getProducerDashboardConsumers", () => {
         {
           consumer: { id: roma, name: "Comune di Roma", kind: "PA" },
           eservicesCount: 2,
-          activePurposesCount: 3,
+          activePurposesCount: 5,
         },
       ],
       pagination: { offset: 0, limit: 50, totalCount: 2 },

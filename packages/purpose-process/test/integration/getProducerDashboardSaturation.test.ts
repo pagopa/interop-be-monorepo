@@ -159,6 +159,47 @@ describe("getProducerDashboardSaturation", () => {
     ]);
   });
 
+  it("should count the purposes with an Active or WaitingForApproval version, keeping the waiting load out of the approved one", async () => {
+    const v1 = makeDescriptor("1", 1000);
+    const eservice = makeEService("Anagrafe", [v1]);
+    await addOneEService(eservice);
+
+    // Counted: active, new purpose waiting for approval, quota change
+    // (counted once) and quota change of a suspended purpose
+    await addLoad(eservice, v1, [[purposeVersionState.active, 100]]);
+    await addLoad(eservice, v1, [[purposeVersionState.waitingForApproval, 40]]);
+    await addLoad(eservice, v1, [
+      [purposeVersionState.active, 200],
+      [purposeVersionState.waitingForApproval, 300],
+    ]);
+    await addLoad(eservice, v1, [
+      [purposeVersionState.suspended, 50],
+      [purposeVersionState.waitingForApproval, 60],
+    ]);
+    // Not counted: suspended, draft and rejected purposes
+    await addLoad(eservice, v1, [[purposeVersionState.suspended, 999]]);
+    await addLoad(eservice, v1, [[purposeVersionState.draft, 999]]);
+    await addLoad(eservice, v1, [[purposeVersionState.rejected, 999]]);
+
+    const result = await purposeService.getProducerDashboardSaturation(
+      defaultQuery,
+      ctx
+    );
+
+    expect(result.results).toEqual([
+      {
+        eservice: { id: eservice.id, name: "Anagrafe" },
+        descriptorId: v1.id,
+        version: "1",
+        activePurposesCount: 4,
+        approvedDailyCalls: 300,
+        dailyCallsTotal: 1000,
+        percentage: 30,
+        waitingForApprovalDailyCalls: 400,
+      },
+    ]);
+  });
+
   it("should include versions without load and only the dashboard descriptor states", async () => {
     const included = [
       descriptorState.published,

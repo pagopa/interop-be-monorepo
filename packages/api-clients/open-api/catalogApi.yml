@@ -3445,7 +3445,7 @@ components:
         waitingForApprovalPurposes:
           type: integer
           format: int32
-        activeAgreements:
+        consumersWithActiveOrSuspendedAgreements:
           type: integer
           format: int32
         alignment:
@@ -3472,7 +3472,7 @@ components:
         - eservices
         - pendingAgreements
         - waitingForApprovalPurposes
-        - activeAgreements
+        - consumersWithActiveOrSuspendedAgreements
         - alignment
         - averageActivePurposesPerEService
     EServiceSeed:
