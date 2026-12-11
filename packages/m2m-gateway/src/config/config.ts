@@ -22,6 +22,7 @@ const AgreementProcessServerConfig = z
     AGREEMENT_CONSUMER_DOCUMENTS_PATH: z.string(),
     AGREEMENT_CONSUMER_CONTRACTS_PATH: z.string(),
     AGREEMENT_CONSUMER_DOCUMENTS_CONTAINER: z.string(),
+    AGREEMENT_CONSUMER_SIGNED_DOCUMENTS_CONTAINER: z.string(),
   })
   .transform((c) => ({
     agreementProcessUrl: c.AGREEMENT_PROCESS_URL,
@@ -29,6 +30,8 @@ const AgreementProcessServerConfig = z
     agreementConsumerContractsPath: c.AGREEMENT_CONSUMER_CONTRACTS_PATH,
     agreementConsumerDocumentsContainer:
       c.AGREEMENT_CONSUMER_DOCUMENTS_CONTAINER,
+    agreementConsumerSignedDocumentsContainer:
+      c.AGREEMENT_CONSUMER_SIGNED_DOCUMENTS_CONTAINER,
   }));
 type AgreementProcessServerConfig = z.infer<
   typeof AgreementProcessServerConfig
@@ -62,11 +65,14 @@ const PurposeProcessServerConfig = z
   .object({
     PURPOSE_PROCESS_URL: APIEndpoint,
     RISK_ANALYSIS_DOCUMENTS_CONTAINER: z.string(),
+    PURPOSE_RISK_ANALYSIS_SIGNED_DOCUMENTS_CONTAINER: z.string(),
     RISK_ANALYSIS_DOCUMENTS_PATH: z.string(),
   })
   .transform((c) => ({
     purposeUrl: c.PURPOSE_PROCESS_URL,
     riskAnalysisDocumentsContainer: c.RISK_ANALYSIS_DOCUMENTS_CONTAINER,
+    purposeRiskAnalysisSignedDocumentsContainer:
+      c.PURPOSE_RISK_ANALYSIS_SIGNED_DOCUMENTS_CONTAINER,
     riskAnalysisDocumentsPath: c.RISK_ANALYSIS_DOCUMENTS_PATH,
   }));
 type PurposeProcessServerConfig = z.infer<typeof PurposeProcessServerConfig>;

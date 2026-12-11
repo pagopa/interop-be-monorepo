@@ -71,6 +71,7 @@ const errorCodes = {
   missingDiscreteConfig: "0049",
   tenantCertifiedDiscreteAttributeNotFound: "0050",
   eserviceTemplateVersionInterfaceNotFound: "0051",
+  agreementContractNotReady: "0053",
 };
 
 export type ErrorCodes = keyof typeof errorCodes;
@@ -334,6 +335,16 @@ export function agreementContractNotFound(
     detail: `Contract not found for agreement ${agreementId}`,
     code: "agreementContractNotFound",
     title: "Agreement contract not found",
+  });
+}
+
+export function agreementContractNotReady(
+  agreementId: string
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: `Contract for agreement ${agreementId} is not ready yet`,
+    code: "agreementContractNotReady",
+    title: "Agreement contract not ready",
   });
 }
 

@@ -493,14 +493,14 @@ export function agreementServiceBuilder(
         agreementId
       );
 
-      if (!agreement.contract) {
+      if (!agreement.signedContract) {
         throw agreementContractNotFound(agreementId);
       }
 
       return downloadDocument(
-        agreement.contract,
+        agreement.signedContract,
         fileManager,
-        config.agreementConsumerDocumentsContainer,
+        config.agreementConsumerSignedDocumentsContainer,
         logger
       );
     },

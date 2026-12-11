@@ -1,3 +1,4 @@
+import { purposeApi } from "pagopa-interop-api-clients";
 import { genericLogger } from "pagopa-interop-commons";
 import {
   getMockedApiPurpose,
@@ -28,23 +29,39 @@ import { getMockM2MAdminAppContext } from "../../mockUtils.js";
 import { expectDownloadedDocumentToBeEqual } from "../../multipartTestUtils.js";
 
 describe("downloadPurposeVersionRiskAnalysisDocument", () => {
-  const testFileContent = `This is a mock file content for testing purposes.
-It simulates the content of a Purpose version document file.
+  const unsignedRiskAnalysisFileContent = `This is a mock unsigned file content for testing purposes.
+It simulates the content of an unsigned Purpose version document file.
+On multiple lines.`;
+  const signedRiskAnalysisFileContent = `This is a mock signed file content for testing purposes.
+It simulates the content of a signed Purpose version document file.
 On multiple lines.`;
 
   const mockFileName = "riskAnalysis.txt";
+  const mockSignedFileName = "riskAnalysis-signed.txt";
 
   const mockRiskAnalysisId = generateId();
-  const mockPurposeVersionDocument = {
+  const mockSignedRiskAnalysisId = generateId();
+  const mockPurposeVersionDocument: purposeApi.PurposeVersionDocument = {
     id: mockRiskAnalysisId,
     contentType: "text/plain",
     path: `${config.riskAnalysisDocumentsPath}/${mockRiskAnalysisId}/${mockFileName}`,
     createdAt: new Date().toISOString(),
   };
 
-  const mockApiPurposeVersion = getMockedApiPurposeVersion({
-    riskAnalysis: mockPurposeVersionDocument,
-  });
+  const mockSignedPurposeVersionDocument: purposeApi.PurposeVersionSignedDocument =
+    {
+      id: mockSignedRiskAnalysisId,
+      contentType: "text/plain",
+      path: `${config.riskAnalysisDocumentsPath}/${mockSignedRiskAnalysisId}/${mockSignedFileName}`,
+      createdAt: new Date().toISOString(),
+    };
+
+  const mockApiPurposeVersion: purposeApi.PurposeVersion = {
+    ...getMockedApiPurposeVersion({
+      riskAnalysis: mockPurposeVersionDocument,
+    }),
+    signedContract: mockSignedPurposeVersionDocument,
+  };
 
   const mockPurposeProcessResponse = getMockWithMetadata(
     getMockedApiPurpose({
@@ -52,36 +69,56 @@ On multiple lines.`;
     })
   );
   const mockGetPurpose = vi.fn().mockResolvedValue(mockPurposeProcessResponse);
+  const mockGetRiskAnalysisSignedDocument = vi
+    .fn()
+    .mockResolvedValue(getMockWithMetadata(mockSignedPurposeVersionDocument));
 
   mockInteropBeClients.purposeProcessClient = {
     getPurpose: mockGetPurpose,
+    getRiskAnalysisSignedDocument: mockGetRiskAnalysisSignedDocument,
   } as unknown as PagoPAInteropBeClients["purposeProcessClient"];
 
   beforeEach(() => {
     // Clear mock counters and call information before each test
     mockGetPurpose.mockClear();
+    mockGetRiskAnalysisSignedDocument.mockClear();
   });
 
-  it("Should succeed, perform API clients calls, and retrieve the file", async () => {
+  it("Should succeed, perform API clients calls, and retrieve the signed file", async () => {
     await fileManager.storeBytes(
       {
         bucket: config.riskAnalysisDocumentsContainer,
         path: config.riskAnalysisDocumentsPath,
         resourceId: mockRiskAnalysisId,
         name: mockFileName,
-        content: Buffer.from(testFileContent),
+        content: Buffer.from(unsignedRiskAnalysisFileContent),
+      },
+      genericLogger
+    );
+
+    await fileManager.storeBytes(
+      {
+        bucket: config.purposeRiskAnalysisSignedDocumentsContainer,
+        path: config.riskAnalysisDocumentsPath,
+        resourceId: mockSignedRiskAnalysisId,
+        name: mockSignedFileName,
+        content: Buffer.from(signedRiskAnalysisFileContent),
       },
       genericLogger
     );
 
     expect(
-      (
-        await fileManager.listFiles(
-          config.riskAnalysisDocumentsContainer,
-          genericLogger
-        )
-      ).at(0)
-    ).toStrictEqual(mockPurposeVersionDocument.path);
+      await fileManager.listFiles(
+        config.riskAnalysisDocumentsContainer,
+        genericLogger
+      )
+    ).toContain(mockPurposeVersionDocument.path);
+    expect(
+      await fileManager.listFiles(
+        config.purposeRiskAnalysisSignedDocumentsContainer,
+        genericLogger
+      )
+    ).toContain(mockSignedPurposeVersionDocument.path);
 
     const result =
       await purposeService.downloadPurposeVersionRiskAnalysisDocument(
@@ -91,10 +128,14 @@ On multiple lines.`;
       );
 
     const expectedServiceResponse = {
-      id: mockRiskAnalysisId,
-      file: new File([Buffer.from(testFileContent)], mockFileName, {
-        type: mockPurposeVersionDocument.contentType,
-      }),
+      id: mockSignedRiskAnalysisId,
+      file: new File(
+        [Buffer.from(signedRiskAnalysisFileContent)],
+        mockSignedFileName,
+        {
+          type: mockSignedPurposeVersionDocument.contentType,
+        }
+      ),
       prettyName: undefined,
     };
 
@@ -102,6 +143,15 @@ On multiple lines.`;
     expectApiClientGetToHaveBeenCalledWith({
       mockGet: mockInteropBeClients.purposeProcessClient.getPurpose,
       params: { id: mockPurposeProcessResponse.data.id },
+    });
+    expectApiClientGetToHaveBeenCalledWith({
+      mockGet:
+        mockInteropBeClients.purposeProcessClient.getRiskAnalysisSignedDocument,
+      params: {
+        purposeId: mockPurposeProcessResponse.data.id,
+        versionId: mockApiPurposeVersion.id,
+        documentId: mockSignedPurposeVersionDocument.id,
+      },
     });
   });
 
@@ -121,7 +171,7 @@ On multiple lines.`;
     );
   });
 
-  it("Should throw purposeVersionDocumentNotFound in case the returned purpose version has no risk analysis and is in DRAFT state", async () => {
+  it("Should throw purposeVersionDocumentNotFound in case the returned purpose version has only the unsigned risk analysis and is in DRAFT state", async () => {
     mockGetPurpose.mockResolvedValueOnce({
       ...mockPurposeProcessResponse,
       data: {
@@ -130,7 +180,8 @@ On multiple lines.`;
           {
             ...mockApiPurposeVersion,
             state: "DRAFT",
-            riskAnalysis: undefined,
+            riskAnalysis: mockPurposeVersionDocument,
+            signedContract: undefined,
           },
         ],
       },
@@ -149,7 +200,7 @@ On multiple lines.`;
     );
   });
 
-  it("Should throw purposeVersionDocumentNotReady in case the returned purpose version is ACTIVE but has no risk analysis", async () => {
+  it("Should throw purposeVersionDocumentNotReady in case the returned purpose version is ACTIVE but has only the unsigned risk analysis", async () => {
     mockGetPurpose.mockResolvedValueOnce({
       ...mockPurposeProcessResponse,
       data: {
@@ -158,7 +209,8 @@ On multiple lines.`;
           {
             ...mockApiPurposeVersion,
             state: "ACTIVE",
-            riskAnalysis: undefined,
+            riskAnalysis: mockPurposeVersionDocument,
+            signedContract: undefined,
           },
         ],
       },
@@ -177,7 +229,7 @@ On multiple lines.`;
     );
   });
 
-  it("Should throw purposeVersionDocumentNotReady in case the returned purpose version is SUSPENDED but has no risk analysis", async () => {
+  it("Should throw purposeVersionDocumentNotReady in case the returned purpose version is SUSPENDED but has only the unsigned risk analysis", async () => {
     mockGetPurpose.mockResolvedValueOnce({
       ...mockPurposeProcessResponse,
       data: {
@@ -186,7 +238,8 @@ On multiple lines.`;
           {
             ...mockApiPurposeVersion,
             state: "SUSPENDED",
-            riskAnalysis: undefined,
+            riskAnalysis: mockPurposeVersionDocument,
+            signedContract: undefined,
           },
         ],
       },
