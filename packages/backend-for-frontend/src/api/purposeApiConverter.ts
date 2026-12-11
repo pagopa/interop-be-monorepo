@@ -114,7 +114,7 @@ export function toBffProducerEServiceMonitoringConsumerPurposes(
       state: result.state,
       suspendedByConsumer: result.suspendedByConsumer,
       suspendedByProducer: result.suspendedByProducer,
-      updatedAt: result.updatedAt,
+      purposeVersionCreatedAt: result.purposeVersionCreatedAt,
       hasPendingQuotaChange: result.hasPendingQuotaChange,
     })),
     pagination: consumerPurposes.pagination,
