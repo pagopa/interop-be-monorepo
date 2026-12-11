@@ -19,7 +19,10 @@ import {
   TenantNotificationConfigId,
   unsafeBrandId,
 } from "pagopa-interop-models";
-import { attributeNotFound } from "pagopa-interop-notification-commons";
+import {
+  attributeNotFound,
+  certifierTenantNotFound,
+} from "pagopa-interop-notification-commons";
 import { match } from "ts-pattern";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -165,6 +168,25 @@ describe("handleTenantCertifiedAttributeRevoked", async () => {
     expect(messages.length).toEqual(0);
   });
 
+  it("should still reject an unknown certifier origin", async () => {
+    const unknownCertifierAttribute: Attribute = {
+      ...getMockAttribute("Certified"),
+      origin: "unknown-certifier",
+    };
+    await addOneAttribute(unknownCertifierAttribute);
+
+    await expect(
+      handleTenantCertifiedAttributeRevoked({
+        tenant: targetTenant,
+        attributeId: unknownCertifierAttribute.id,
+        logger,
+        templateService,
+        readModelService,
+        correlationId: generateId<CorrelationId>(),
+      })
+    ).rejects.toThrow(certifierTenantNotFound("unknown-certifier"));
+  });
+
   it("should generate one message per user of the tenant whose attribute has been revoked", async () => {
     const messages = await handleTenantCertifiedAttributeRevoked({
       tenant: targetTenant,
@@ -251,6 +273,47 @@ describe("handleTenantCertifiedAttributeRevoked", async () => {
     });
   });
 
+  it.each([{ code: "any-code" }, { code: undefined }])(
+    "should notify SELFCARE revocation with code $code without a certifier lookup",
+    async ({ code }) => {
+      const importedAttribute: Attribute = {
+        ...getMockAttribute("Certified"),
+        name: "Imported attribute",
+        origin: "SELFCARE",
+        code,
+      };
+      await addOneAttribute(importedAttribute);
+      const certifierLookup = vi.spyOn(
+        readModelService,
+        "getTenantByCertifierId"
+      );
+
+      try {
+        const messages = await handleTenantCertifiedAttributeRevoked({
+          tenant: targetTenant,
+          attributeId: importedAttribute.id,
+          logger,
+          templateService,
+          readModelService,
+          correlationId: generateId<CorrelationId>(),
+        });
+
+        expect(messages).toHaveLength(users.length);
+        expect(certifierLookup).not.toHaveBeenCalled();
+        for (const message of messages) {
+          const body = message.email.body.replace(/\s+/g, " ");
+          expect(body).toContain(
+            `Al tuo ente è stato revocato l'attributo certificato "${importedAttribute.name}", importato dal Registro Imprese. Tutte le richieste di fruizione con questo attributo`
+          );
+          expect(body).not.toContain("SELFCARE");
+          expect(body).not.toContain("L'ente certificatore");
+        }
+      } finally {
+        certifierLookup.mockRestore();
+      }
+    }
+  );
+
   it.each<{
     certifiedAttribute: Attribute;
   }>([
@@ -294,6 +357,12 @@ describe("handleTenantCertifiedAttributeRevoked", async () => {
           })
           .exhaustive();
         expect(message.email.body).toContain(certifiedAttribute.name);
+        expect(message.email.body.replace(/\s+/g, " ")).toContain(
+          `L'ente certificatore ${certifiedAttribute.origin} ha revocato l'attributo certificato "${certifiedAttribute.name}".`
+        );
+        expect(message.email.body).not.toContain(
+          "importato dal Registro Imprese"
+        );
       });
     }
   );

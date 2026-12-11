@@ -20,7 +20,10 @@ import {
   unsafeBrandId,
   tenantUnitType,
 } from "pagopa-interop-models";
-import { attributeNotFound } from "pagopa-interop-notification-commons";
+import {
+  attributeNotFound,
+  certifierTenantNotFound,
+} from "pagopa-interop-notification-commons";
 import { match } from "ts-pattern";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -164,6 +167,25 @@ describe("handleTenantCertifiedAttributeAssigned", async () => {
     });
 
     expect(messages.length).toEqual(0);
+  });
+
+  it("should still reject an unknown certifier origin", async () => {
+    const unknownCertifierAttribute: Attribute = {
+      ...getMockAttribute("Certified"),
+      origin: "unknown-certifier",
+    };
+    await addOneAttribute(unknownCertifierAttribute);
+
+    await expect(
+      handleTenantCertifiedAttributeAssigned({
+        tenant: targetTenant,
+        attributeId: unknownCertifierAttribute.id,
+        logger,
+        templateService,
+        readModelService,
+        correlationId: generateId<CorrelationId>(),
+      })
+    ).rejects.toThrow(certifierTenantNotFound("unknown-certifier"));
   });
 
   it("should generate one message per user of the tenant that is assigned the attribute", async () => {
@@ -331,6 +353,47 @@ describe("handleTenantCertifiedAttributeAssigned", async () => {
             : `L'ente certificatore ${certifiedAttribute.origin} ha conferito al tuo ente l'attributo certificato "${certifiedAttribute.name}". Puoi ora utilizzarlo nelle richieste di fruizione.`
         );
       });
+    }
+  );
+
+  it.each([{ code: "any-code" }, { code: undefined }])(
+    "should notify SELFCARE assignment with code $code without a certifier lookup",
+    async ({ code }) => {
+      const importedAttribute: Attribute = {
+        ...getMockAttribute("Certified"),
+        name: "Imported attribute",
+        origin: "SELFCARE",
+        code,
+      };
+      await addOneAttribute(importedAttribute);
+      const certifierLookup = vi.spyOn(
+        readModelService,
+        "getTenantByCertifierId"
+      );
+
+      try {
+        const messages = await handleTenantCertifiedAttributeAssigned({
+          tenant: targetTenant,
+          attributeId: importedAttribute.id,
+          logger,
+          templateService,
+          readModelService,
+          correlationId: generateId<CorrelationId>(),
+        });
+
+        expect(messages).toHaveLength(users.length);
+        expect(certifierLookup).not.toHaveBeenCalled();
+        for (const message of messages) {
+          const body = message.email.body.replace(/\s+/g, " ");
+          expect(body).toContain(
+            `Hai ricevuto l'attributo certificato "${importedAttribute.name}", importato dal Registro Imprese. Puoi ora utilizzarlo nelle richieste di fruizione.`
+          );
+          expect(body).not.toContain("SELFCARE");
+          expect(body).not.toContain("L'ente certificatore");
+        }
+      } finally {
+        certifierLookup.mockRestore();
+      }
     }
   );
 
