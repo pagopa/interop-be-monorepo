@@ -412,7 +412,32 @@ const attributeRouter = (
         );
         return res.status(errorRes.status).send(errorRes);
       }
-    });
+    })
+    .post(
+      "/internal/certifiedAttributes/:attributeId/subunitPropagation/update",
+      async (req, res) => {
+        const ctx = fromAppContext(req.ctx);
+
+        try {
+          validateAuthorization(ctx, [INTERNAL_ROLE]);
+
+          await attributeRegistryService.internalUpdateAttributeSubunitPropagationFlag(
+            unsafeBrandId(req.params.attributeId),
+            req.body.subunitPropagationEnabled,
+            ctx
+          );
+
+          return res.status(204).send();
+        } catch (error) {
+          const errorRes = makeApiProblem(
+            error,
+            getAttributeByIdErrorMapper,
+            ctx
+          );
+          return res.status(errorRes.status).send(errorRes);
+        }
+      }
+    );
 
   return attributeRouter;
 };

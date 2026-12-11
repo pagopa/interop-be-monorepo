@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { isAxiosError } from "axios";
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import {
   bffApi,
   catalogApi,
@@ -29,9 +29,9 @@ import {
   delegationContractNotFound,
   delegationNotFound,
 } from "../model/errors.js";
-import { getLatestTenantContactEmail } from "../model/modelMappingUtils.js";
 import { BffAppContext, Headers } from "../utilities/context.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
+import { getOptionalTenantContact } from "../utilities/tenantContact.js";
 
 // eslint-disable-next-line max-params
 async function enhanceDelegation<
@@ -304,31 +304,6 @@ export function delegationServiceBuilder(
         },
       };
     },
-    async getDelegationContract(
-      delegationId: DelegationId,
-      contractId: DelegationContractId,
-      { headers, logger }: WithLogger<BffAppContext>
-    ): Promise<Buffer> {
-      logger.info(
-        `Retrieving delegation contract ${contractId} from delegation ${delegationId}`
-      );
-
-      const contract = await delegationClients.delegation.getDelegationContract(
-        {
-          params: { delegationId, contractId },
-          headers,
-        }
-      );
-
-      const contractBytes = await fileManager.get(
-        config.delegationContractsContainer,
-        contract.path,
-        logger
-      );
-
-      return Buffer.from(contractBytes);
-    },
-
     async getDelegationSignedContract(
       delegationId: DelegationId,
       contractId: DelegationContractId,
@@ -552,6 +527,11 @@ export function delegationServiceBuilder(
               headers,
             });
 
+            const producerContactMail = await getOptionalTenantContact(
+              tenantClient,
+              producer.id,
+              { headers, logger }
+            );
             return {
               id: eservice.id,
               name: eservice.name,
@@ -559,7 +539,7 @@ export function delegationServiceBuilder(
                 id: eservice.producerId,
                 name: producer.name,
                 kind: producer.kind,
-                contactMail: getLatestTenantContactEmail(producer),
+                contactMail: producerContactMail,
               },
             };
           })

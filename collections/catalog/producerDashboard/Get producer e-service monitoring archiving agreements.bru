@@ -1,0 +1,28 @@
+meta {
+  name: Get producer e-service monitoring archiving agreements
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{host-catalog}}/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/archivingAgreements?offset=0&limit=10&sortBy=DATE_DESC
+  body: none
+  auth: none
+}
+
+params:query {
+  offset: 0
+  limit: 10
+  sortBy: DATE_DESC
+  ~q: 
+}
+
+params:path {
+  eserviceId: {{eserviceId}}
+  descriptorId: {{descriptorId}}
+}
+
+headers {
+  Authorization: {{JWT}}
+  X-Correlation-Id: {{correlation-id}}
+}
