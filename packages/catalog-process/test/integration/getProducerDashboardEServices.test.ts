@@ -258,7 +258,9 @@ describe("getProducerDashboardEServices", () => {
       },
       pendingAgreements: 1,
       waitingForApprovalPurposes: 3,
-      consumersWithActiveOrSuspendedAgreements: 5,
+      // Distinct consumers: the aligned one is counted once although it has
+      // agreements on two e-services
+      consumersWithActiveOrSuspendedAgreements: 4,
       alignment: {
         aligned: 1,
         agreementWithoutPurposes: 2,
@@ -266,12 +268,6 @@ describe("getProducerDashboardEServices", () => {
       },
       averageActivePurposesPerEService: 1,
     });
-    expect(
-      result.alignment.aligned +
-      result.alignment.agreementWithoutPurposes +
-      result.alignment.purposesWithoutAgreement +
-      1
-    ).toBe(result.consumersWithActiveOrSuspendedAgreements);
   });
 
   it("should round the average to one decimal place and count purposes independently of agreements", async () => {

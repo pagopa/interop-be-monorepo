@@ -830,9 +830,10 @@ export function readModelServiceBuilderSQL(
               sql`count(*) filter (where ${agreement.state} = ${agreementState.pending})`
                 .mapWith(Number)
                 .as("pending"),
-            // P4 counts fruitions whose agreement is Active or Suspended
+            // P4 counts distinct consumers with an Active or Suspended
+            // agreement, like the totalConsumers summary of P11
             active:
-              sql`count(*) filter (where ${agreement.state} in (${agreementState.active}, ${agreementState.suspended}))`
+              sql`count(distinct ${agreement.consumerId}) filter (where ${agreement.state} in (${agreementState.active}, ${agreementState.suspended}))`
                 .mapWith(Number)
                 .as("active_agreements"),
             aligned:
