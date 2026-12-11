@@ -59,8 +59,14 @@
       ">
       <!-- Body 1 Desktop (from MUI Italia)-->
       <p>
-        L'ente certificatore {{ certifierName }} ha revocato l'attributo certificato
-        "{{ attributeName }}". Tutte le richieste di fruizione con questo attributo
+        {{#if isSelfcareAttribute}}
+          Al tuo ente è stato revocato l'attributo certificato
+          "{{ attributeName }}", importato dal {{ certifierName }}.
+        {{else}}
+          L'ente certificatore {{ certifierName }} ha revocato l'attributo certificato
+          "{{ attributeName }}".
+        {{/if}}
+        Tutte le richieste di fruizione con questo attributo
         saranno sospese e in futuro non potrai più utilizzare questo attributo
         per le richieste di fruizione.
       </p>

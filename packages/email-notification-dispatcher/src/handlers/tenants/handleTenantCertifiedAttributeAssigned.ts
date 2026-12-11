@@ -16,8 +16,12 @@ import {
 } from "pagopa-interop-notification-commons";
 
 import { config } from "../../config/config.js";
-import { certifierDatabaseOriginNames } from "../../config/constants.js";
+import {
+  certifierDatabaseOriginNames,
+  SELFCARE_ORIGIN_NAME,
+} from "../../config/constants.js";
 import { TenantHandlerParams } from "../../models/handlerParams.js";
+import { getAttributeSourceName } from "../../services/utils.js";
 
 const notificationType: NotificationType =
   "certifiedVerifiedAttributeAssignedRevokedToAssignee";
@@ -58,6 +62,7 @@ export async function handleTenantCertifiedAttributeAssigned(
   const isIPACertifiedAttribute =
     attribute.kind === attributeKind.certified &&
     attribute.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER;
+  const isSelfcareAttribute = attribute.origin === SELFCARE_ORIGIN_NAME;
 
   const targets = await getRecipientsForTenants({
     tenants: [tenant],
@@ -88,9 +93,10 @@ export async function handleTenantCertifiedAttributeAssigned(
         notificationType,
         entityId: tenant.id,
         ...(t.type === "Tenant" ? { recipientName: tenant.name } : {}),
-        certifierName,
+        certifierName: getAttributeSourceName(attribute, certifierName),
         attributeName: attribute.name,
         isIPACertifiedAttribute,
+        isSelfcareAttribute,
         selfcareId: t.selfcareId,
         bffUrl: config.bffUrl,
       }),
