@@ -1926,9 +1926,13 @@ export function readModelServiceBuilderSQL({
           suspendedByProducer: purposeInReadmodelPurpose.suspendedByProducer,
           purposeVersionCreatedAt: displayedVersion.purposeVersionCreatedAt,
           state: displayedVersion.state,
-          dailyCalls: sql<number>`${displayedVersion.dailyCalls}`.mapWith(
-            Number
-          ),
+          // Same rule of the consumer summary (approvedDailyCalls): only the
+          // daily calls of the Active versions are counted, so the purposes
+          // displayed in any other state (e.g. Suspended) show zero
+          dailyCalls:
+            sql<number>`CASE WHEN ${displayedVersion.state} = ${purposeVersionState.active} THEN ${displayedVersion.dailyCalls} ELSE 0 END`.mapWith(
+              Number
+            ),
           hasPendingQuotaChange: displayedVersion.hasPendingQuotaChange,
           totalCount: sql<number>`COUNT(*) OVER ()`.mapWith(Number),
         })

@@ -1990,6 +1990,10 @@ export function readModelServiceBuilderSQL(
             )
           )
       );
+      // Per the SRS the purposes count (exposed as activePurposesCount)
+      // includes the purposes with an Active or a WaitingForApproval version,
+      // each purpose counted once, not the Suspended ones. The estimated daily
+      // calls are only those of the Active versions.
       const purposes = readmodelDB.$with("pdc_purposes").as(
         readmodelDB
           .select({
@@ -1999,9 +2003,10 @@ export function readModelServiceBuilderSQL(
             activePurposesCount: sql<number>`COUNT(DISTINCT ${purpose.id})`
               .mapWith(Number)
               .as("pdc_active_purposes_count"),
-            approvedDailyCalls: sql<number>`SUM(${version.dailyCalls})`
-              .mapWith(Number)
-              .as("pdc_approved_daily_calls"),
+            approvedDailyCalls:
+              sql<number>`SUM(${version.dailyCalls}) FILTER (WHERE ${version.state} = ${purposeVersionState.active})`
+                .mapWith(Number)
+                .as("pdc_approved_daily_calls"),
           })
           .from(purpose)
           .innerJoin(version, eq(version.purposeId, purpose.id))
@@ -2012,7 +2017,10 @@ export function readModelServiceBuilderSQL(
           .where(
             and(
               eq(purpose.consumerId, consumerId),
-              eq(version.state, purposeVersionState.active)
+              inArray(version.state, [
+                purposeVersionState.active,
+                purposeVersionState.waitingForApproval,
+              ])
             )
           )
           .groupBy(purpose.eserviceId)
