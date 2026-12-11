@@ -306,7 +306,7 @@ describe("handleTenantCertifiedAttributeRevoked", async () => {
       certifiedAttribute: certifiedAttributeSELFCARE,
     },
   ])(
-    "should generate a complete and correct message for certified origin $certifiedAttribute.origin and code $certifiedAttribute.code",
+    "should generate a complete and correct message for certified origin $certifiedAttribute.origin",
     async ({ certifiedAttribute }) => {
       const expectedSelfcareRevocationText = `Al tuo ente è stato revocato l'attributo certificato "${certifiedAttribute.name}", importato dal Registro Imprese. Tutte le richieste di fruizione con questo attributo`;
       const expectedCertifierRevocationText = `L'ente certificatore ${certifiedAttribute.origin} ha revocato l'attributo certificato "${certifiedAttribute.name}".`;

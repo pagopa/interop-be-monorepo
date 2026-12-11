@@ -335,7 +335,7 @@ describe("handleTenantCertifiedAttributeAssigned", async () => {
       subUnitType: tenantUnitType.UO,
     },
   ])(
-    "should generate a complete and correct message for certified origin $certifiedAttribute.origin, code $certifiedAttribute.code and tenant type $subUnitType",
+    "should generate a complete and correct message for certified origin $certifiedAttribute.origin and tenant type $subUnitType",
     async ({ certifiedAttribute, subUnitType }) => {
       const expectedSelfcareAssignmentText = `Hai ricevuto l'attributo certificato "${certifiedAttribute.name}", importato dal Registro Imprese. Puoi ora utilizzarlo nelle richieste di fruizione.`;
       const expectedIpaAssignmentText = `Al tuo ente è stato conferito l'attributo certificato "${certifiedAttribute.name}". Puoi ora utilizzarlo nelle richieste di fruizione.`;
