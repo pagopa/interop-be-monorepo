@@ -355,7 +355,10 @@ export function readModelServiceBuilderSQL(readModelDB: DrizzleReturnType) {
       ]);
 
       return aggregateTenantArray({
-        tenantsSQL,
+        tenantsSQL: tenantsSQL.map((tenant) => ({
+          ...tenant,
+          contactId: null,
+        })),
         mailsSQL: [],
         certifiedAttributesSQL,
         certifiedDiscreteAttributesSQL,
