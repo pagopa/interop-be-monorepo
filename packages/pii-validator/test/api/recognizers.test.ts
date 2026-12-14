@@ -202,7 +202,7 @@ describe("recognition families", () => {
   });
 
   it("scans the numeric family once for all three categories", () => {
-    const source = "12345678901, 4111111111111111, 3494096457";
+    const source = "12345678903, 4111111111111111, 3494096457";
     const scans = captureScans(() => {
       expect(detectCategories(source)).toEqual([
         "IT_VAT_CODE",
