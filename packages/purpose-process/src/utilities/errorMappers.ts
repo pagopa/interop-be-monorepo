@@ -222,15 +222,18 @@ export const createReversePurposeErrorMapper = (
       () => HTTP_STATUS_FORBIDDEN
     )
     .with(
-      "eserviceNotFound",
       "eServiceModeNotAllowed",
-      "eserviceRiskAnalysisNotFound",
       "invalidFreeOfChargeReason",
       "missingFreeOfChargeReason",
       "agreementNotFound",
       "riskAnalysisValidationFailed",
       "riskAnalysisTenantKindMismatch",
       () => HTTP_STATUS_BAD_REQUEST
+    )
+    .with(
+      "eserviceNotFound",
+      "eserviceRiskAnalysisNotFound",
+      () => HTTP_STATUS_NOT_FOUND
     )
     .with("duplicatedPurposeTitle", () => HTTP_STATUS_CONFLICT)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
