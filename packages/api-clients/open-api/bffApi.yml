@@ -16607,6 +16607,7 @@ components:
           type: boolean
         freeOfChargeReason:
           type: string
+          maxLength: 250
         dailyCalls:
           type: integer
           format: int32
@@ -16681,6 +16682,7 @@ components:
           type: boolean
         freeOfChargeReason:
           type: string
+          maxLength: 250
         dailyCalls:
           type: integer
           format: int32
@@ -17869,6 +17871,7 @@ components:
           type: boolean
         freeOfChargeReason:
           type: string
+          maxLength: 250
         riskAnalysisForm:
           $ref: "#/components/schemas/RiskAnalysisFormSeed"
         dailyCalls:
@@ -17895,6 +17898,7 @@ components:
           type: boolean
         freeOfChargeReason:
           type: string
+          maxLength: 250
         dailyCalls:
           description: "maximum number of daily calls that this version can perform."
           type: integer
