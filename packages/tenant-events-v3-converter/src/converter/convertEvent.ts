@@ -545,6 +545,9 @@ function buildTargetEvent(
     .with({ type: "MaintenanceTenantDeleted" }, ({ type, data }) =>
       v3({ event_version: 3, type, data: { ...data, tenant } })
     )
+    .with({ type: "TenantParentUpdated" }, ({ type }) =>
+      v3({ event_version: 3, type, data: { tenant } })
+    )
     .with({ type: "TenantKindUpdated" }, ({ type, data }) =>
       v3({
         event_version: 3,

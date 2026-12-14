@@ -6789,7 +6789,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 20.19.9
+        version: 24.19.2
       '@types/pg':
         specifier: 'catalog:'
         version: 8.11.11
@@ -6804,10 +6804,10 @@ importers:
         version: 4.19.1
       typescript:
         specifier: 'catalog:'
-        version: 5.4.5
+        version: 5.9.3
       vitest:
         specifier: 'catalog:'
-        version: 4.1.0(@types/node@20.19.9)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
+        version: 4.1.0(@types/node@24.19.2)(jiti@2.6.1)(jsdom@22.1.0)(tsx@4.19.1)(yaml@2.8.3)
 
   packages/tenant-kind-history-consumer:
     dependencies:
@@ -11490,7 +11490,6 @@ packages:
   eslint@9.39.2:
     resolution: {integrity: sha512-LEyamqS7W5HB3ujJyvi0HQK/dtVINZvd5mAAp9eT5S/ujByGjiZLCzPcHVzuXbpJDJF/cxwHlfceVUDZ2lnSTw==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    deprecated: This version is no longer supported. Please see https://eslint.org/version-support for other options.
     hasBin: true
     peerDependencies:
       jiti: '*'
@@ -14255,9 +14254,6 @@ packages:
 
   zod@3.23.8:
     resolution: {integrity: sha512-XBx9AXhXktjUqnepgTiE5flcKIYWi/rme0Eaj+5Y0lftuGBq+jyRu/md4WnuxqgP1ubdpNCsYEYPxrzVHD8d6g==}
-
-  zod@4.2.1:
-    resolution: {integrity: sha512-0wZ1IRqGGhMP76gLqz8EyfBXKk0J2qo2+H3fi4mcUP/KtTocoX08nmIAHl1Z2kJIZbZee8KOpBCSNPRgauucjw==}
 
   zod@4.6.6:
     resolution: {integrity: sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==}
@@ -20665,7 +20661,7 @@ snapshots:
       smol-toml: 1.9.1
       strip-json-comments: 5.0.3
       typescript: 5.9.3
-      zod: 4.2.1
+      zod: 4.6.6
 
   kuler@2.0.0: {}
 
@@ -22771,7 +22767,5 @@ snapshots:
       zod: 3.23.8
 
   zod@3.23.8: {}
-
-  zod@4.2.1: {}
 
   zod@4.6.6: {}

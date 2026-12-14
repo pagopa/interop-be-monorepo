@@ -11,8 +11,10 @@ import {
   TenantMailDeletedV2,
   TenantMailKindV1,
   TenantOnboardedV2,
+  TenantParentUpdatedV2,
   TenantUpdatedV1,
   TenantV1,
+  TenantId,
   TenantV3,
   generateId,
   tenantMailKind,
@@ -266,6 +268,52 @@ describe("convertEvent", () => {
     expect(contactIds[5]).toBeUndefined();
     expect(decode(events[5])).toMatchObject({ contactId: contactIds[4] });
     expect(createContact).toHaveBeenCalledTimes(3);
+    expect(events.some(containsAddress)).toBe(false);
+  });
+
+  it("keeps the parent and root tenant of a V2 TenantParentUpdated", async () => {
+    const { createContact } = contactsStore();
+    const parentTenantId = unsafeBrandId<TenantId>(generateId());
+    const rootTenantId = unsafeBrandId<TenantId>(generateId());
+    const contact = mail(
+      tenantMailKind.ContactEmail,
+      contactA,
+      "2024-02-01T00:00:00Z"
+    );
+
+    const events = await convertAll(
+      [
+        source(
+          0,
+          "TenantOnboarded",
+          2,
+          TenantOnboardedV2.toBinary({
+            tenant: toTenantV2(tenant([contact])),
+          })
+        ),
+        source(
+          1,
+          "TenantParentUpdated",
+          2,
+          TenantParentUpdatedV2.toBinary({
+            tenant: toTenantV2({
+              ...tenant([contact]),
+              parentTenantId,
+              rootTenantId,
+            }),
+          })
+        ),
+      ],
+      createContact
+    );
+
+    expect(events[1].type).toBe("TenantParentUpdated");
+    expect(decode(events[1]).tenant).toMatchObject({
+      parentTenantId,
+      rootTenantId,
+      contactId: decode(events[0]).tenant?.contactId,
+    });
+    expect(createContact).toHaveBeenCalledTimes(1);
     expect(events.some(containsAddress)).toBe(false);
   });
 
