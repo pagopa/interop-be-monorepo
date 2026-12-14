@@ -1,7 +1,11 @@
 import { fail } from "assert";
 import { AxiosError, InternalAxiosRequestConfig } from "axios";
 import { constants } from "http2";
-import { InteropTokenGenerator, RateLimiter } from "pagopa-interop-commons";
+import {
+  InteropTokenGenerator,
+  RateLimiter,
+  dateToSeconds,
+} from "pagopa-interop-commons";
 import {
   getMockAuthData,
   getMockContext,
@@ -63,7 +67,7 @@ const tenantNotFoundAxiosApiError = new AxiosError(
   }
 );
 
-const desiredExp = 1797272715;
+const desiredExp = dateToSeconds(new Date()) + 3600;
 
 const rateLimiterStatus = {
   remaining: 100,
