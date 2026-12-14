@@ -81,11 +81,19 @@ export async function convertEvent(
     ? targetContactId(deps.existing, fail)
     : undefined;
 
+  // The contact is unchanged only if both its createdAt and its address
+  // match: an update can replace the address keeping the createdAt (e.g.
+  // MaintenanceTenantUpdated, whose mails come from the request).
+  const prevMail = prev?.tenant
+    ? currentContactMail(prev.tenant, fail)
+    : undefined;
   const transition: ContactTransition = !nextMail
     ? prevContact
       ? "removed"
       : "none"
-    : prevContact && prevContact.createdAt === nextMail.createdAt.getTime()
+    : prevContact &&
+        prevContact.createdAt === nextMail.createdAt.getTime() &&
+        prevMail?.address === nextMail.address
       ? "unchanged"
       : "set";
 

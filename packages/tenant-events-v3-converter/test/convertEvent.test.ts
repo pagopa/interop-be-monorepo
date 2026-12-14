@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import {
   ContactId,
+  MaintenanceTenantUpdatedV2,
   Tenant,
   TenantCreatedV1,
   TenantDeletedV1,
@@ -268,6 +269,45 @@ describe("convertEvent", () => {
     expect(contactIds[5]).toBeUndefined();
     expect(decode(events[5])).toMatchObject({ contactId: contactIds[4] });
     expect(createContact).toHaveBeenCalledTimes(3);
+    expect(events.some(containsAddress)).toBe(false);
+  });
+
+  it("creates a new contact when the address changes keeping the createdAt", async () => {
+    const { createContact, emails } = contactsStore();
+    const at = "2024-02-01T00:00:00Z";
+
+    const events = await convertAll(
+      [
+        source(
+          0,
+          "TenantOnboarded",
+          2,
+          TenantOnboardedV2.toBinary({
+            tenant: toTenantV2(
+              tenant([mail(tenantMailKind.ContactEmail, contactA, at)])
+            ),
+          })
+        ),
+        // The maintenance update replaces the mails with those of the
+        // request: new address, same createdAt.
+        source(
+          1,
+          "MaintenanceTenantUpdated",
+          2,
+          MaintenanceTenantUpdatedV2.toBinary({
+            tenant: toTenantV2(
+              tenant([mail(tenantMailKind.ContactEmail, contactB, at)])
+            ),
+          })
+        ),
+      ],
+      createContact
+    );
+
+    const contactIds = events.map((e) => decode(e).tenant?.contactId);
+    expect(emails.get(unsafeBrandId(contactIds[0] ?? ""))).toBe(contactA);
+    expect(emails.get(unsafeBrandId(contactIds[1] ?? ""))).toBe(contactB);
+    expect(createContact).toHaveBeenCalledTimes(2);
     expect(events.some(containsAddress)).toBe(false);
   });
 
