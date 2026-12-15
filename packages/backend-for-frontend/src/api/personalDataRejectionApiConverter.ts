@@ -1,12 +1,6 @@
 import { isAxiosError } from "axios";
 import { catalogApi, piiValidatorApi } from "pagopa-interop-api-clients";
-import { catalogErrorCodes } from "pagopa-interop-commons";
-import {
-  emptyErrorMapper,
-  genericError,
-  serviceErrorCode,
-  serviceName,
-} from "pagopa-interop-models";
+import { emptyErrorMapper, genericError } from "pagopa-interop-models";
 import { z } from "zod";
 
 import {
@@ -15,10 +9,14 @@ import {
 } from "../model/applyError.js";
 import { makeApiProblem } from "../model/errors.js";
 import { UserFacingProblem } from "../model/types.js";
+import {
+  PersonalDataFieldLabel,
+  PersonalDataRejectionRegistry,
+  personalDataRejectionRegistry,
+} from "./personalDataRejectionRegistry.js";
 
-const personalDataRejectedCode = `${serviceErrorCode[serviceName.CATALOG_PROCESS]}-${catalogErrorCodes.personalDataRejected}`;
-
-// Category and field labels live here; endpoint message templates are in the CSV.
+// Category labels live here; field labels in the registry; endpoint message
+// templates in the CSV.
 const categoryLabels = {
   it: {
     EMAIL_ADDRESS: "un indirizzo email",
@@ -42,70 +40,69 @@ const categoryLabels = {
   },
 } satisfies Record<"it" | "en", Record<piiValidatorApi.PiiCategory, string>>;
 
+function joinList(items: readonly string[], conjunction: string): string {
+  return items.length > 1
+    ? `${items.slice(0, -1).join(", ")} ${conjunction} ${items.at(-1)}`
+    : items[0];
+}
+
 function formatCategories(
   categories: readonly piiValidatorApi.PiiCategory[],
   labelsByCategory: Record<piiValidatorApi.PiiCategory, string>,
   conjunction: string,
   fallback: string
 ): string {
-  const labels = categories.map((category) => labelsByCategory[category]);
-  if (labels.length === 0) {
+  if (categories.length === 0) {
     return fallback;
   }
-  return labels.length > 1
-    ? `${labels.slice(0, -1).join(", ")} ${conjunction} ${labels.at(-1)}`
-    : labels[0];
+  return joinList(
+    categories.map((category) => labelsByCategory[category]),
+    conjunction
+  );
 }
-
-const fieldLabels = {
-  it: {
-    name: "Nome dell’e-service",
-    description: "Descrizione dell’e-service",
-  },
-  en: { name: "E-service name", description: "E-service description" },
-};
 
 const fieldCopy = {
   it: {
     conjunction: "e",
     fallback: "dati personali",
     single: (data: string, field: string) => `${data} nel campo “${field}”`,
-    both: "dati personali nei campi “Nome dell’e-service” e “Descrizione dell’e-service”",
+    many: (data: string, fields: string) => `${data} nei campi ${fields}`,
   },
   en: {
     conjunction: "and",
     fallback: "personal data",
     single: (data: string, field: string) => `${data} in the “${field}” field`,
-    both: "personal data in the “E-service name” and “E-service description” fields",
+    many: (data: string, fields: string) => `${data} in the ${fields} fields`,
   },
 };
 
-type RejectedField = "name" | "description";
-
-// Only ordinary writes share field-aware presentation; template routes are excluded.
-const fieldsByEndpoint: Record<string, readonly RejectedField[] | undefined> = {
-  "POST /eservices": ["name", "description"],
-  "PUT /eservices/:eServiceId": ["name", "description"],
-  "PATCH /eservices/:eServiceId": ["name", "description"],
-  "POST /import/eservices": ["name", "description"],
-  "POST /eservices/:eServiceId/name/update": ["name"],
-};
-
 function formatFields(
-  fields: ReadonlyMap<RejectedField, piiValidatorApi.PiiCategory[]>,
+  categoriesByField: ReadonlyMap<string, piiValidatorApi.PiiCategory[]>,
   locale: "it" | "en",
-  acceptedFields: readonly RejectedField[] | undefined
+  acceptedFields: Readonly<Record<string, PersonalDataFieldLabel>> | undefined
 ): string {
-  const { conjunction, fallback, single, both } = fieldCopy[locale];
-  const labels = fieldLabels[locale];
-
-  if (fields.size === 0) {
-    return acceptedFields?.length === 1
-      ? single(fallback, labels[acceptedFields[0]])
-      : both;
+  const { conjunction, fallback, single, many } = fieldCopy[locale];
+  if (!acceptedFields) {
+    return fallback;
   }
-  return [...fields]
-    .map(([field, categories]) =>
+  const labels = Object.values(acceptedFields).map((label) => label[locale]);
+  if (labels.length === 0) {
+    return fallback;
+  }
+
+  if (categoriesByField.size === 0) {
+    return labels.length === 1
+      ? single(fallback, labels[0])
+      : many(
+          fallback,
+          joinList(
+            labels.map((label) => `“${label}”`),
+            conjunction
+          )
+        );
+  }
+  return [...categoriesByField]
+    .map(([fieldId, categories]) =>
       single(
         formatCategories(
           categories,
@@ -113,97 +110,104 @@ function formatFields(
           conjunction,
           fallback
         ),
-        labels[field]
+        acceptedFields[fieldId][locale]
       )
     )
     .join("; ");
 }
 
-// Strip unrelated upstream properties instead of carrying arbitrary error data.
-const rejectionItem = catalogApi.ProblemError.strip().extend({
-  code: z.literal(personalDataRejectedCode),
-  fieldId: z.enum(["name", "description"]),
-  detectedCategories: piiValidatorApi.PiiCategory.array().nonempty(),
-});
-const rejectionProblem = catalogApi.Problem.strip().extend({
-  type: z.literal("about:blank"),
-  status: z.literal(400),
-  detail: z.string(),
-  errors: z.array(rejectionItem).nonempty(),
-});
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
-
-export async function toPersonalDataRejectionProblem(
+export type PersonalDataRejectionConverter = (
   error: unknown,
   ctx: Parameters<typeof makeApiProblem>[2],
   operationalLogMessage?: string
-): Promise<UserFacingProblem | undefined> {
-  const invalidProblem = (): UserFacingProblem =>
-    makeApiProblem(
-      genericError("Invalid personal data rejection response"),
-      emptyErrorMapper,
-      ctx,
-      operationalLogMessage
-    );
+) => Promise<UserFacingProblem | undefined>;
 
-  // Status/base Problem mapping stays with the ordinary builder. Metadata only
-  // selects presentation copy; invalid metadata must not change that mapping.
-  const acceptedFields = ctx.endpoint
-    ? fieldsByEndpoint[ctx.endpoint]
-    : undefined;
-  let problem: UserFacingProblem;
-  let categories: piiValidatorApi.PiiCategory[] = [];
-  const categoriesByField = new Map<
-    z.infer<typeof rejectionItem>["fieldId"],
-    piiValidatorApi.PiiCategory[]
-  >();
-  try {
-    if (!isAxiosError<unknown>(error)) {
-      return undefined;
-    }
-    const response = error.response;
-    const data = response?.data;
-    if (!isRecord(data) || !Array.isArray(data.errors)) {
-      return undefined;
-    }
-    const codes = data.errors.map((item: unknown) =>
-      isRecord(item) ? item.code : undefined
-    );
-    if (!codes.includes(personalDataRejectedCode)) {
-      return undefined;
-    }
-    // Explicit projection avoids reading/logging unrelated upstream properties.
-    // The builder, not the optional DPIA schema, validates the base envelope.
-    problem = makeApiProblem(
-      {
-        isAxiosError: true,
-        response: {
-          status: response?.status,
-          data: {
-            type: data.type,
-            status: data.status,
-            title: data.title,
-            detail: data.detail,
-            correlationId: data.correlationId,
-            errors: data.errors.map((item: unknown) =>
-              isRecord(item) ? { code: item.code, detail: item.detail } : item
-            ),
+export function makePersonalDataRejectionConverter(
+  registry: PersonalDataRejectionRegistry
+): PersonalDataRejectionConverter {
+  const isRejectionCode = (code: unknown): boolean =>
+    typeof code === "string" && registry.rejectionCodes.has(code);
+
+  // The Problem schema is the same in every process API.
+  // Strip unrelated upstream properties instead of carrying arbitrary error data.
+  const rejectionItem = catalogApi.ProblemError.strip().extend({
+    code: z.string().refine(isRejectionCode),
+    fieldId: z.string(),
+    detectedCategories: piiValidatorApi.PiiCategory.array().nonempty(),
+  });
+  const rejectionProblem = catalogApi.Problem.strip().extend({
+    type: z.literal("about:blank"),
+    status: z.literal(400),
+    detail: z.string(),
+    errors: z.array(rejectionItem).nonempty(),
+  });
+
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null;
+
+  return async (error, ctx, operationalLogMessage) => {
+    const invalidProblem = (): UserFacingProblem =>
+      makeApiProblem(
+        genericError("Invalid personal data rejection response"),
+        emptyErrorMapper,
+        ctx,
+        operationalLogMessage
+      );
+
+    // Status/base Problem mapping stays with the ordinary builder. Metadata only
+    // selects presentation copy; invalid metadata must not change that mapping.
+    const acceptedFields = ctx.endpoint
+      ? registry.fieldsByEndpoint[ctx.endpoint]
+      : undefined;
+    let problem: UserFacingProblem;
+    let categories: piiValidatorApi.PiiCategory[] = [];
+    const categoriesByField = new Map<string, piiValidatorApi.PiiCategory[]>();
+    try {
+      if (!isAxiosError<unknown>(error)) {
+        return undefined;
+      }
+      const response = error.response;
+      const data = response?.data;
+      if (!isRecord(data) || !Array.isArray(data.errors)) {
+        return undefined;
+      }
+      const codes = data.errors.map((item: unknown) =>
+        isRecord(item) ? item.code : undefined
+      );
+      if (!codes.some(isRejectionCode)) {
+        return undefined;
+      }
+      // Explicit projection avoids reading/logging unrelated upstream properties.
+      // The builder, not the optional DPIA schema, validates the base envelope.
+      problem = makeApiProblem(
+        {
+          isAxiosError: true,
+          response: {
+            status: response?.status,
+            data: {
+              type: data.type,
+              status: data.status,
+              title: data.title,
+              detail: data.detail,
+              correlationId: data.correlationId,
+              errors: data.errors.map((item: unknown) =>
+                isRecord(item) ? { code: item.code, detail: item.detail } : item
+              ),
+            },
           },
         },
-      },
-      emptyErrorMapper,
-      ctx,
-      operationalLogMessage
-    );
-    try {
-      const parsed = rejectionProblem.safeParse(data);
-      if (response?.status === 400 && parsed.success) {
+        emptyErrorMapper,
+        ctx,
+        operationalLogMessage
+      );
+      try {
+        const parsed = rejectionProblem.safeParse(data);
         if (
+          response?.status === 400 &&
+          parsed.success &&
           acceptedFields &&
           parsed.data.errors.every((item) =>
-            acceptedFields.includes(item.fieldId)
+            Object.hasOwn(acceptedFields, item.fieldId)
           )
         ) {
           // Validate the entire batch before composing any field-specific copy.
@@ -216,50 +220,60 @@ export async function toPersonalDataRejectionProblem(
               ]),
             ]);
           }
-        } else if (
-          ctx.endpoint === "POST /eservices/:eServiceId/description/update" &&
-          parsed.data.errors.length === 1 &&
-          parsed.data.errors[0].fieldId === "description"
-        ) {
-          // Preserve the legacy description POST presentation contract.
-          categories = [...new Set(parsed.data.errors[0].detectedCategories)];
+          // Category-only copy is for single-field rejections.
+          if (parsed.data.errors.length === 1) {
+            categories = [...new Set(parsed.data.errors[0].detectedCategories)];
+          }
         }
+      } catch {
+        // A synthetic throwing metadata getter also falls back to generic copy.
       }
     } catch {
-      // A synthetic throwing metadata getter also falls back to generic copy.
+      // Non-serializable base-property access failures cannot be forwarded safely.
+      return invalidProblem();
     }
-  } catch {
-    // Non-serializable base-property access failures cannot be forwarded safely.
-    return invalidProblem();
-  }
-  const localizedProblem = await applyPlaceholderToError(
-    { ...problem, detail: undefined },
-    [
-      "{personalDataCategoriesIt}",
-      "{personalDataCategoriesEn}",
-      "{personalDataFieldsIt}",
-      "{personalDataFieldsEn}",
-    ],
-    () =>
-      placeholderMapperGenerator(
-        () => categories,
-        (value, message) =>
-          message
-            .replace("{personalDataCategoriesIt}", () =>
-              formatCategories(value, categoryLabels.it, "e", "dati personali")
-            )
-            .replace("{personalDataCategoriesEn}", () =>
-              formatCategories(value, categoryLabels.en, "and", "personal data")
-            )
-            .replace("{personalDataFieldsIt}", () =>
-              formatFields(categoriesByField, "it", acceptedFields)
-            )
-            .replace("{personalDataFieldsEn}", () =>
-              formatFields(categoriesByField, "en", acceptedFields)
-            ),
-        () => undefined
-      )
-  );
-  // Interpolation belongs only to userMessage; preserve all technical fields.
-  return { ...problem, userMessage: localizedProblem.userMessage };
+    const localizedProblem = await applyPlaceholderToError(
+      { ...problem, detail: undefined },
+      [
+        "{personalDataCategoriesIt}",
+        "{personalDataCategoriesEn}",
+        "{personalDataFieldsIt}",
+        "{personalDataFieldsEn}",
+      ],
+      () =>
+        placeholderMapperGenerator(
+          () => categories,
+          (value, message) =>
+            message
+              .replace("{personalDataCategoriesIt}", () =>
+                formatCategories(
+                  value,
+                  categoryLabels.it,
+                  "e",
+                  "dati personali"
+                )
+              )
+              .replace("{personalDataCategoriesEn}", () =>
+                formatCategories(
+                  value,
+                  categoryLabels.en,
+                  "and",
+                  "personal data"
+                )
+              )
+              .replace("{personalDataFieldsIt}", () =>
+                formatFields(categoriesByField, "it", acceptedFields)
+              )
+              .replace("{personalDataFieldsEn}", () =>
+                formatFields(categoriesByField, "en", acceptedFields)
+              ),
+          () => undefined
+        )
+    );
+    // Interpolation belongs only to userMessage; preserve all technical fields.
+    return { ...problem, userMessage: localizedProblem.userMessage };
+  };
 }
+
+export const toPersonalDataRejectionProblem: PersonalDataRejectionConverter =
+  makePersonalDataRejectionConverter(personalDataRejectionRegistry);
