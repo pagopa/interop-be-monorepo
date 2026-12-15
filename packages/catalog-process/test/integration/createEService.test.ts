@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
+import { catalogApi } from "pagopa-interop-api-clients";
 import {
   decodeProtobufPayload,
   getMockAuthData,
@@ -458,6 +459,26 @@ describe("create eservice", () => {
         description: "Details on www.evil.example.com",
       }),
       text: "Details on www.evil.example.com",
+    },
+    {
+      label: "descriptor.description",
+      seedOverride: (): Pick<catalogApi.EServiceSeed, "descriptor"> => ({
+        descriptor: {
+          ...buildDescriptorSeedForEserviceCreation(mockDescriptor),
+          description: "Descriptor details at https://example.test",
+        },
+      }),
+      text: "Descriptor details at https://example.test",
+    },
+    {
+      label: "descriptor.audience",
+      seedOverride: (): Pick<catalogApi.EServiceSeed, "descriptor"> => ({
+        descriptor: {
+          ...buildDescriptorSeedForEserviceCreation(mockDescriptor),
+          audience: ["Consumers at https://example.test"],
+        },
+      }),
+      text: "Consumers at https://example.test",
     },
   ])(
     "should throw hyperlinkDetectionError when eservice $label contains a hyperlink",

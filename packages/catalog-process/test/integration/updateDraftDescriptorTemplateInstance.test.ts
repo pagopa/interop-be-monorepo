@@ -30,6 +30,7 @@ import {
   unsafeBrandId,
   attributeKind,
   attributeCertifiedDiscreteComparator,
+  hyperlinkDetectionError,
 } from "pagopa-interop-models";
 import { expect, describe, it } from "vitest";
 
@@ -58,6 +59,34 @@ describe("update draft descriptor instance", () => {
   const mockDescriptor = getMockDescriptor();
   const mockEService = getMockEService();
   const mockDocument = getMockDocument();
+  it("should reject a hyperlink in the audience of a draft descriptor instance", async () => {
+    const template: EServiceTemplate = getMockEServiceTemplate();
+    const descriptor: Descriptor = {
+      ...mockDescriptor,
+      state: descriptorState.draft,
+    };
+    const eservice: EService = {
+      ...mockEService,
+      descriptors: [descriptor],
+      templateId: template.id,
+    };
+    await addOneEServiceTemplate(template);
+    await addOneEService(eservice);
+
+    const audienceWithHyperlink: string = "Consumers at https://example.test";
+    await expect(
+      catalogService.updateDraftDescriptorTemplateInstance(
+        eservice.id,
+        descriptor.id,
+        {
+          ...buildUpdateDescriptorSeed(descriptor),
+          audience: ["Public administrations", audienceWithHyperlink],
+        },
+        getMockContext({ authData: getMockAuthData(eservice.producerId) })
+      )
+    ).rejects.toThrowError(hyperlinkDetectionError(audienceWithHyperlink));
+  });
+
   it("should write on event-store for the update of a draft descriptor instance", async () => {
     const template = getMockEServiceTemplate();
 

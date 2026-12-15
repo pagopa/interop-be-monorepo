@@ -14,6 +14,7 @@ import {
   EService,
   EServiceId,
   generateId,
+  hyperlinkDetectionError,
   operationForbidden,
 } from "pagopa-interop-models";
 import request from "supertest";
@@ -114,6 +115,10 @@ describe("API /templates/eservices/{eServiceId}/descriptors/{descriptorId} autho
     },
     {
       error: inconsistentDailyCalls(),
+      expectedStatus: 400,
+    },
+    {
+      error: hyperlinkDetectionError("Consumers at https://example.test"),
       expectedStatus: 400,
     },
     {
