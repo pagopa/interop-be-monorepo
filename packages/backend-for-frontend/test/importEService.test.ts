@@ -323,6 +323,25 @@ describe("importEService", () => {
     });
   });
   describe("error case", () => {
+    it("should throw invalidZipStructure error when file is not a zip archive", async () => {
+      const storedBytes = await fileManager.storeBytes(
+        {
+          bucket: config.importEserviceContainer,
+          path: `${config.importEservicePath}`,
+          resourceId: `${tenantId}`,
+          name: `${fileResource.filename}`,
+          content: Buffer.from("openapi: 3.0.0\n"),
+        },
+        genericLogger
+      );
+      expect(storedBytes).toBe(
+        `${config.importEservicePath}/${tenantId}/${fileResource.filename}`
+      );
+
+      await expect(
+        catalogService.importEService(fileResource, bffMockContext)
+      ).rejects.toThrowError(invalidZipStructure("Error reading zip file"));
+    });
     it("should throw invalidZipStructure error when file name is not configuration.json", async () => {
       const zip = new AdmZip();
       const jsonFilename = "invalid_file.json";

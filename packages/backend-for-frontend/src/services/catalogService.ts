@@ -2095,9 +2095,13 @@ export function catalogServiceBuilder(
         logger
       );
 
-      const zip = new AdmZip(Buffer.from(zipFile));
-
-      const entries = zip.getEntries();
+      const entries = (() => {
+        try {
+          return new AdmZip(Buffer.from(zipFile)).getEntries();
+        } catch {
+          throw invalidZipStructure("Error reading zip file");
+        }
+      })();
       const topLevelSegments = new Set(
         entries.map((e) => e.entryName.split("/")[0])
       );
