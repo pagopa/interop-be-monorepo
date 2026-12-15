@@ -143,6 +143,7 @@ describe("tenantServiceBuilder.getTenant", () => {
     const service = tenantServiceBuilder(
       tenantProcessClient as never,
       attributeProcessClient as never,
+      {} as never,
       {} as never
     );
 
@@ -262,6 +263,7 @@ describe("tenantServiceBuilder.getTenant", () => {
     const service = tenantServiceBuilder(
       tenantProcessClient as never,
       attributeProcessClient as never,
+      {} as never,
       {} as never
     );
 
@@ -345,6 +347,7 @@ describe("tenantServiceBuilder.getTenant", () => {
     const service = tenantServiceBuilder(
       tenantProcessClient as never,
       attributeProcessClient as never,
+      {} as never,
       {} as never
     );
 
@@ -468,6 +471,7 @@ describe("tenantServiceBuilder.getCertifiedAttributes", () => {
           totalCount: 4,
         }),
       } as never,
+      {} as never,
       {} as never
     );
 
