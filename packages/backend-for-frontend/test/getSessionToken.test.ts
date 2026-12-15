@@ -1,7 +1,11 @@
 import { fail } from "assert";
 import { AxiosError, InternalAxiosRequestConfig } from "axios";
 import { constants } from "http2";
-import { InteropTokenGenerator, RateLimiter } from "pagopa-interop-commons";
+import {
+  InteropTokenGenerator,
+  RateLimiter,
+  dateToSeconds,
+} from "pagopa-interop-commons";
 import {
   getMockAuthData,
   getMockContext,
@@ -63,6 +67,8 @@ const tenantNotFoundAxiosApiError = new AxiosError(
   }
 );
 
+const desiredExp = dateToSeconds(new Date()) + 3600;
+
 const rateLimiterStatus = {
   remaining: 100,
   reset: 1000,
@@ -77,6 +83,7 @@ const verifyJwtTokenMockFn = vi.fn().mockImplementation((token: string) =>
         ...getMockSessionClaims([userRole.ADMIN_ROLE], validSelfcareId),
         jti: identityTokenJti,
         uid: identityTokenUid,
+        desired_exp: desiredExp,
       },
     }))
     .with(unverifiableIdentityToken, () =>
@@ -87,16 +94,23 @@ const verifyJwtTokenMockFn = vi.fn().mockImplementation((token: string) =>
         ...getMockSessionClaims([userRole.ADMIN_ROLE], validSelfcareId),
         jti: `${identityTokenJti}\nForged log line`,
         uid: identityTokenUid,
+        desired_exp: desiredExp,
       },
     }))
     .with(identityTokenTenantNotFound, () => ({
-      decoded: getMockSessionClaims([userRole.ADMIN_ROLE], selfcareIdNotFound),
+      decoded: {
+        ...getMockSessionClaims([userRole.ADMIN_ROLE], selfcareIdNotFound),
+        desired_exp: desiredExp,
+      },
     }))
     .with(identityTokenTenantLoginNotAllowed, () => ({
-      decoded: getMockSessionClaims(
-        [userRole.ADMIN_ROLE],
-        selfcareIdTokenLoginNotAllowed
-      ),
+      decoded: {
+        ...getMockSessionClaims(
+          [userRole.ADMIN_ROLE],
+          selfcareIdTokenLoginNotAllowed
+        ),
+        desired_exp: desiredExp,
+      },
     }))
     .with(invalidTokenMissingUserRole, () => ({
       decoded: getMockSessionClaims([], validSelfcareId),
@@ -198,6 +212,20 @@ describe("getSessionToken", async () => {
         rateLimiterStatus,
       },
     });
+    expect(interopTokenGeneratorMock.generateSessionToken).toHaveBeenCalledWith(
+      expect.anything(),
+      { expiresAt: desiredExp }
+    );
+  });
+
+  it("should throw invalidClaim error if desired_exp is missing from the identity token", async () => {
+    verifyJwtTokenMockFn.mockResolvedValueOnce({
+      decoded: getMockSessionClaims([userRole.ADMIN_ROLE], validSelfcareId),
+    });
+
+    await expect(
+      authorizationService.getSessionToken(validIdentityToken, mockContext)
+    ).rejects.toMatchObject({ code: invalidClaim("").code });
   });
 
   it("should throw invalidClaim error if the identity token is invalid", async () => {

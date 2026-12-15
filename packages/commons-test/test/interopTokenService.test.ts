@@ -91,6 +91,28 @@ describe("Token Generator", () => {
   } as unknown as KMSClient;
 
   describe("Session JWT Token", () => {
+    it.each([
+      [{ jwtDuration: 500 }, mockTimeStamp + 500],
+      [{ expiresAt: mockTimeStamp + 123 }, mockTimeStamp + 123],
+    ])(
+      "should set the expiration according to %o",
+      async (expiration, expectedExp) => {
+        const interopTokenGenerator = new InteropTokenGenerator(
+          sessionTokenGenerationConfig,
+          kmsClient
+        );
+
+        const actualToken = await interopTokenGenerator.generateSessionToken(
+          getMockSessionClaims([userRole.API_ROLE]),
+          expiration
+        );
+
+        expect(deserializeJWT(actualToken.serialized)).toMatchObject({
+          iat: mockTimeStamp,
+          exp: expectedExp,
+        });
+      }
+    );
     it("should have Session claims for multiple user roles: api,security", async () => {
       const claims = getMockSessionClaims([
         userRole.API_ROLE,
@@ -102,10 +124,8 @@ describe("Token Generator", () => {
         kmsClient
       );
 
-      const actualToken = await interopTokenGenerator.generateSessionToken(
-        claims,
-        1000
-      );
+      const actualToken =
+        await interopTokenGenerator.generateSessionToken(claims);
       expect(actualToken.header).toEqual({
         alg: algorithm.RS256,
         use: "sig",
@@ -145,10 +165,8 @@ describe("Token Generator", () => {
           kmsClient
         );
 
-        const actualToken = await interopTokenGenerator.generateSessionToken(
-          claims,
-          1000
-        );
+        const actualToken =
+          await interopTokenGenerator.generateSessionToken(claims);
         expect(actualToken.header).toEqual({
           alg: algorithm.RS256,
           use: "sig",
