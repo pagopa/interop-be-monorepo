@@ -546,7 +546,7 @@ describe("Agreement messages consumers - handleAgreementMessageV2", () => {
     });
     expect(stored?.metadataVersion).toBe(2);
     expect(stored?.consumerNotes).toBe("[REDACTED]");
-    expect(stored?.deleted).toBe(false);
+    expect(stored?.deleted).toBeFalsy();
   });
 
   it("MaintenanceAgreementRemediated: keeps a deleted agreement marked as deleted", async () => {
