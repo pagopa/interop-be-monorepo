@@ -34,6 +34,7 @@ const eventV2TypeMapper = (
       "EServiceArchivingRequestCanceledByDelegate",
       "EServiceArchivingRequestCanceledByRevokedDelegation",
       "MaintenanceEServicePersonalDataFlagReset",
+      "MaintenanceEServiceRemediated",
       () => "catalog_item_updated"
     )
     .with(

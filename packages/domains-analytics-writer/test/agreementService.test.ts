@@ -511,4 +511,94 @@ describe("Agreement messages consumers - handleAgreementMessageV2", () => {
     );
     ct.forEach((c) => expect(c.deleted).toBe(true));
   });
+
+  it("MaintenanceAgreementRemediated: upserts the remediated state", async () => {
+    const mock = { ...getMockAgreement(), consumerNotes: "Mario Rossi" };
+
+    const addMsg: AgreementEventEnvelopeV2 = {
+      sequence_num: 1,
+      stream_id: mock.id,
+      version: 1,
+      event_version: 2,
+      type: "AgreementAdded",
+      data: { agreement: toAgreementV2(mock) } as AgreementAddedV2,
+      log_date: new Date(),
+    };
+    await handleAgreementMessageV2([addMsg], dbContext);
+
+    const remediationMsg: AgreementEventEnvelopeV2 = {
+      sequence_num: 2,
+      stream_id: mock.id,
+      version: 2,
+      event_version: 2,
+      type: "MaintenanceAgreementRemediated",
+      data: {
+        remediationId: generateId(),
+        agreement: toAgreementV2({ ...mock, consumerNotes: "[REDACTED]" }),
+        deleted: false,
+      },
+      log_date: new Date(),
+    };
+    await handleAgreementMessageV2([remediationMsg], dbContext);
+
+    const stored = await getOneFromDb(dbContext, AgreementDbTable.agreement, {
+      id: mock.id,
+    });
+    expect(stored?.metadataVersion).toBe(2);
+    expect(stored?.consumerNotes).toBe("[REDACTED]");
+    expect(stored?.deleted).toBe(false);
+  });
+
+  it("MaintenanceAgreementRemediated: keeps a deleted agreement marked as deleted", async () => {
+    const mock = { ...getMockAgreement(), consumerNotes: "Mario Rossi" };
+
+    const addMsg: AgreementEventEnvelopeV2 = {
+      sequence_num: 1,
+      stream_id: mock.id,
+      version: 1,
+      event_version: 2,
+      type: "AgreementAdded",
+      data: { agreement: toAgreementV2(mock) } as AgreementAddedV2,
+      log_date: new Date(),
+    };
+    const delMsg: AgreementEventEnvelopeV2 = {
+      sequence_num: 2,
+      stream_id: mock.id,
+      version: 2,
+      event_version: 2,
+      type: "AgreementDeleted",
+      data: { agreement: toAgreementV2(mock) } as AgreementDeletedV2,
+      log_date: new Date(),
+    };
+    await handleAgreementMessageV2([addMsg, delMsg], dbContext);
+
+    const remediationMsg: AgreementEventEnvelopeV2 = {
+      sequence_num: 3,
+      stream_id: mock.id,
+      version: 3,
+      event_version: 2,
+      type: "MaintenanceAgreementRemediated",
+      data: {
+        remediationId: generateId(),
+        agreement: toAgreementV2({ ...mock, consumerNotes: "[REDACTED]" }),
+        deleted: true,
+      },
+      log_date: new Date(),
+    };
+    await handleAgreementMessageV2([remediationMsg], dbContext);
+
+    const stored = await getOneFromDb(dbContext, AgreementDbTable.agreement, {
+      id: mock.id,
+    });
+    expect(stored?.metadataVersion).toBe(3);
+    expect(stored?.consumerNotes).toBe("[REDACTED]");
+    expect(stored?.deleted).toBe(true);
+
+    const storedStamps = await getManyFromDb(
+      dbContext,
+      AgreementDbTable.agreement_stamp,
+      { agreementId: mock.id }
+    );
+    storedStamps.forEach((stamp) => expect(stamp.deleted).toBe(true));
+  });
 });

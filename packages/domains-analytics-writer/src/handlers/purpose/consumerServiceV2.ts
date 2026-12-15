@@ -13,6 +13,7 @@ import { z } from "zod";
 import { DBContext } from "../../db/db.js";
 import { PurposeDeletingSchema } from "../../model/purpose/purpose.js";
 import { purposeServiceBuilder } from "../../service/purposeService.js";
+import { markItemsAsDeleted } from "../../utils/remediationHelper.js";
 import { distinctByKeys } from "../../utils/sqlQueryHelper.js";
 
 export async function handlePurposeMessageV2(
@@ -57,7 +58,8 @@ export async function handlePurposeMessageV2(
             "PurposeRiskAnalysisSigned",
             "PurposeRiskAnalysisRejected",
             "PurposeRiskAnalysisFormEdited",
-            "MaintenancePurposeRiskAnalysisFixReviewerWorkflow"
+            "MaintenancePurposeRiskAnalysisFixReviewerWorkflow",
+            "MaintenancePurposeRemediated"
           ),
         },
         (msg) => {
@@ -72,16 +74,20 @@ export async function handlePurposeMessageV2(
           );
 
           upsertPurposeBatch.push(
-            PurposeItemsSchema.parse({
-              purposeSQL: splitResult.purposeSQL,
-              riskAnalysisFormSQL: splitResult.riskAnalysisFormSQL,
-              riskAnalysisAnswersSQL: splitResult.riskAnalysisAnswersSQL,
-              versionsSQL: splitResult.versionsSQL,
-              versionDocumentsSQL: splitResult.versionDocumentsSQL,
-              versionStampsSQL: splitResult.versionStampsSQL,
-              versionSignedDocumentsSQL: splitResult.versionSignedDocumentsSQL,
-              reviewersSQL: splitResult.reviewersSQL,
-            } satisfies z.input<typeof PurposeItemsSchema>)
+            markItemsAsDeleted(
+              PurposeItemsSchema.parse({
+                purposeSQL: splitResult.purposeSQL,
+                riskAnalysisFormSQL: splitResult.riskAnalysisFormSQL,
+                riskAnalysisAnswersSQL: splitResult.riskAnalysisAnswersSQL,
+                versionsSQL: splitResult.versionsSQL,
+                versionDocumentsSQL: splitResult.versionDocumentsSQL,
+                versionStampsSQL: splitResult.versionStampsSQL,
+                versionSignedDocumentsSQL:
+                  splitResult.versionSignedDocumentsSQL,
+                reviewersSQL: splitResult.reviewersSQL,
+              } satisfies z.input<typeof PurposeItemsSchema>),
+              msg.type === "MaintenancePurposeRemediated" && msg.data.deleted
+            )
           );
         }
       )

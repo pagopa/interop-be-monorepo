@@ -123,6 +123,7 @@ export async function handleMessageV2({
       { type: "ConsumerDelegationRejected" },
       { type: "DelegationContractGenerated" },
       { type: "DelegationSignedContractGenerated" },
+      { type: "MaintenanceDelegationRemediated" },
       () => Promise.resolve()
     )
     .exhaustive();

@@ -72,9 +72,9 @@ function toOutboundAgreementDocumentV2(
 
 export function toOutboundEventV2(
   message: AgreementEventEnvelopeV2
-): OutboundAgreementEvent {
+): OutboundAgreementEvent | undefined {
   return match(message)
-    .returnType<OutboundAgreementEvent>()
+    .returnType<OutboundAgreementEvent | undefined>()
     .with(
       { type: "AgreementDeleted" },
       { type: "AgreementAdded" },
@@ -142,6 +142,13 @@ export function toOutboundEventV2(
         streamVersion: msg.version,
         timestamp: new Date(),
       })
+    )
+    .with(
+      // TODO (PIN-11871): publish the remediation maintenance event, applying the
+      // same export filters of the domain, once @pagopa/interop-outbound-models
+      // includes it. Until then it is not propagated to the outbound topic.
+      { type: "MaintenanceAgreementRemediated" },
+      () => undefined
     )
     .exhaustive();
 }

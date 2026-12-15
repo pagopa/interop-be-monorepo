@@ -95,3 +95,9 @@ message PurposeTemplateEServiceTemplateUnlinkedV2 {
   eservice.template.v2.EServiceTemplateV2 eserviceTemplate = 2;
   string eserviceTemplateVersionId = 3;
 }
+
+message MaintenancePurposeTemplateRemediatedV2 {
+  string remediationId = 1;
+  PurposeTemplateV2 purposeTemplate = 2;
+  bool deleted = 3;
+}

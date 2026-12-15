@@ -427,7 +427,8 @@ export async function handleMessageV2(
           "EServiceDescriptorArchivingRequestCanceledByDelegate",
           "EServiceDescriptorArchivingRequestCanceledByRevokedDelegation",
           "MaintenanceEServicePersonalDataFlagReset",
-          "EServiceDescriptorRestoredToDraftByRevokedDelegation"
+          "EServiceDescriptorRestoredToDraftByRevokedDelegation",
+          "MaintenanceEServiceRemediated"
         ),
       },
       () => Promise.resolve()

@@ -39,6 +39,8 @@ import {
   ProducerKeychainKeyDeletedV2,
   ProducerKeychainUserAddedV2,
   ProducerKeychainUserDeletedV2,
+  MaintenanceClientRemediatedV2,
+  MaintenanceProducerKeychainRemediatedV2,
 } from "../gen/v2/authorization/events.js";
 import { protobufDecoder } from "../protobuf/protobuf.js";
 
@@ -151,6 +153,12 @@ export function authorizationEventToBinaryDataV2(
     )
     .with({ type: "ProducerKeychainEServiceRemoved" }, ({ data }) =>
       ProducerKeychainEServiceRemovedV2.toBinary(data)
+    )
+    .with({ type: "MaintenanceClientRemediated" }, ({ data }) =>
+      MaintenanceClientRemediatedV2.toBinary(data)
+    )
+    .with({ type: "MaintenanceProducerKeychainRemediated" }, ({ data }) =>
+      MaintenanceProducerKeychainRemediatedV2.toBinary(data)
     )
     .exhaustive();
 }
@@ -329,6 +337,16 @@ export const AuthorizationEventV2 = z.discriminatedUnion("type", [
     event_version: z.literal(2),
     type: z.literal("ProducerKeychainEServiceRemoved"),
     data: protobufDecoder(ProducerKeychainEServiceRemovedV2),
+  }),
+  z.object({
+    event_version: z.literal(2),
+    type: z.literal("MaintenanceClientRemediated"),
+    data: protobufDecoder(MaintenanceClientRemediatedV2),
+  }),
+  z.object({
+    event_version: z.literal(2),
+    type: z.literal("MaintenanceProducerKeychainRemediated"),
+    data: protobufDecoder(MaintenanceProducerKeychainRemediatedV2),
   }),
 ]);
 export type AuthorizationEventV2 = z.infer<typeof AuthorizationEventV2>;

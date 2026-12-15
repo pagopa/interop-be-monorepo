@@ -385,6 +385,7 @@ export async function handleMessageV2({
       { type: "EServiceTemplateVersionAsyncExchangeCallbackInterfaceDeleted" },
       { type: "EServiceTemplateVersionPublished" },
       { type: "EServiceTemplateVersionSuspended" },
+      { type: "MaintenanceEServiceTemplateRemediated" },
       () => Promise.resolve
     )
     .exhaustive();

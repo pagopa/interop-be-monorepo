@@ -102,7 +102,9 @@ export async function handleAuthorizationEvent(
           "ProducerKeychainNameUpdated",
           "ProducerKeychainDescriptionUpdated",
           "ProducerKeychainDeleted",
-          "ProducerKeychainUserAdded"
+          "ProducerKeychainUserAdded",
+          "MaintenanceClientRemediated",
+          "MaintenanceProducerKeychainRemediated"
         ),
       },
       () => {

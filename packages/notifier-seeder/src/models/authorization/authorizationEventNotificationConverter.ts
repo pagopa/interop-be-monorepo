@@ -68,7 +68,9 @@ export const toAuthorizationEventNotification = (
           "ProducerKeychainUserAdded",
           "ProducerKeychainUserDeleted",
           "ProducerKeychainEServiceAdded",
-          "ProducerKeychainEServiceRemoved"
+          "ProducerKeychainEServiceRemoved",
+          "MaintenanceClientRemediated",
+          "MaintenanceProducerKeychainRemediated"
         ),
       },
       () => undefined

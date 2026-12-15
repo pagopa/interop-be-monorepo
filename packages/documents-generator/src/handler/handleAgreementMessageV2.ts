@@ -120,7 +120,8 @@ export async function handleAgreementMessageV2(
           "AgreementSuspendedByPlatform",
           "AgreementRejected",
           "AgreementContractGenerated",
-          "AgreementSignedContractGenerated"
+          "AgreementSignedContractGenerated",
+          "MaintenanceAgreementRemediated"
         ),
       },
       () => Promise.resolve()

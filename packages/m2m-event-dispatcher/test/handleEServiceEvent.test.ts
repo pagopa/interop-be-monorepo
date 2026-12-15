@@ -75,7 +75,10 @@ describe("handleEServiceEvent test", async () => {
 
             const testCasesData = await match(eventType)
               .with(
-                "MaintenanceEServiceRiskAnalysisSetTenantKind",
+                P.union(
+                  "MaintenanceEServiceRiskAnalysisSetTenantKind",
+                  "MaintenanceEServiceRemediated"
+                ),
                 async () => [
                   {
                     descriptors: [getMockDescriptor(descriptorState.draft)],
@@ -315,7 +318,8 @@ describe("handleEServiceEvent test", async () => {
                 testReadModelService
               );
               if (
-                eventType === "MaintenanceEServiceRiskAnalysisSetTenantKind"
+                eventType === "MaintenanceEServiceRiskAnalysisSetTenantKind" ||
+                eventType === "MaintenanceEServiceRemediated"
               ) {
                 expect(
                   testM2mEventWriterService.insertEServiceM2MEvent

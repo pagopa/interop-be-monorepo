@@ -147,7 +147,8 @@ export async function handlePurposeDocument(
           "PurposeRiskAnalysisSigned",
           "PurposeRiskAnalysisRejected",
           "PurposeRiskAnalysisFormEdited",
-          "MaintenancePurposeRiskAnalysisFixReviewerWorkflow"
+          "MaintenancePurposeRiskAnalysisFixReviewerWorkflow",
+          "MaintenancePurposeRemediated"
         ),
       },
       () => Promise.resolve()

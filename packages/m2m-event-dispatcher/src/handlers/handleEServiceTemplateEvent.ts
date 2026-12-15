@@ -96,6 +96,7 @@ export async function handleEServiceTemplateEvent(
     )
     .with(
       { type: "MaintenanceEServiceTemplateRiskAnalysisSetTenantKind" },
+      { type: "MaintenanceEServiceTemplateRemediated" },
       () => {
         logger.info(
           `Skipping M2M event creation for ${decodedMessage.type} message`

@@ -209,7 +209,8 @@ describe("handlePurposeEvent test", async () => {
                   "PurposeTitleUpdated",
                   "PurposeDescriptionUpdated",
                   "MaintenancePurposeRiskAnalysisSetTenantKind",
-                  "MaintenancePurposeRiskAnalysisFixReviewerWorkflow"
+                  "MaintenancePurposeRiskAnalysisFixReviewerWorkflow",
+                  "MaintenancePurposeRemediated"
                 ),
                 () => [
                   {

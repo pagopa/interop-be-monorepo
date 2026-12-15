@@ -145,7 +145,8 @@ export async function handleDelegationMessageV2(
           "ProducerDelegationRejected",
           "ProducerDelegationSubmitted",
           "DelegationContractGenerated",
-          "DelegationSignedContractGenerated"
+          "DelegationSignedContractGenerated",
+          "MaintenanceDelegationRemediated"
         ),
       },
       () => Promise.resolve()

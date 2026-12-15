@@ -166,6 +166,17 @@ export const handlePurposeMessageV2 = async (
           );
         }
       )
+      .with({ type: "MaintenancePurposeRemediated" }, (event) => {
+        if (!event.data.purpose?.id) {
+          throw missingKafkaMessageDataError("purposeId", event.type);
+        }
+        allPurposeDataToStore.push({
+          event_name: event.type,
+          id: event.data.purpose.id,
+          eventTimestamp: timestamp,
+          correlationId,
+        });
+      })
       .exhaustive();
   }
 

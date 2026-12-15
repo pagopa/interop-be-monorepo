@@ -32,6 +32,8 @@ const eventV2TypeMapper = (
       "ProducerKeychainUserDeleted",
       "ProducerKeychainEServiceAdded",
       "ProducerKeychainEServiceRemoved",
+      "MaintenanceClientRemediated",
+      "MaintenanceProducerKeychainRemediated",
       () => {
         throw new Error("Not implemented");
       }

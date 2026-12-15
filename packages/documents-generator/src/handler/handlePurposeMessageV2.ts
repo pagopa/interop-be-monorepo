@@ -176,7 +176,8 @@ export async function handlePurposeMessageV2(
           "PurposeRiskAnalysisSigned",
           "PurposeRiskAnalysisRejected",
           "PurposeRiskAnalysisFormEdited",
-          "MaintenancePurposeRiskAnalysisFixReviewerWorkflow"
+          "MaintenancePurposeRiskAnalysisFixReviewerWorkflow",
+          "MaintenancePurposeRemediated"
         ),
       },
       () => Promise.resolve()

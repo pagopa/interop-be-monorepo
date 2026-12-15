@@ -101,7 +101,8 @@ export async function exportInterfaceV2(
           "EServiceDescriptorAsyncExchangeCallbackInterfaceAdded",
           "EServiceDescriptorAsyncExchangeCallbackInterfaceDeleted",
           "MaintenanceEServiceDescriptorUnarchived",
-          "EServiceDescriptorRestoredToDraftByRevokedDelegation"
+          "EServiceDescriptorRestoredToDraftByRevokedDelegation",
+          "MaintenanceEServiceRemediated"
         ),
       },
       () => undefined

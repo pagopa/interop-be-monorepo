@@ -120,7 +120,8 @@ export async function handleDelegationDocument(
           "ConsumerDelegationRevoked",
           "ProducerDelegationApproved",
           "ConsumerDelegationApproved",
-          "DelegationSignedContractGenerated"
+          "DelegationSignedContractGenerated",
+          "MaintenanceDelegationRemediated"
         ),
       },
       () => Promise.resolve()

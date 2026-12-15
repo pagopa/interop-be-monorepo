@@ -43,3 +43,9 @@ message DelegationContractGeneratedV2 {
 message DelegationSignedContractGeneratedV2 {
   DelegationV2 delegation = 1;
 }
+
+message MaintenanceDelegationRemediatedV2 {
+  string remediationId = 1;
+  DelegationV2 delegation = 2;
+  bool deleted = 3;
+}

@@ -41,5 +41,10 @@ export async function handleAttributeEvent(
         );
       }
     )
+    .with({ type: "MaintenanceAttributeRemediated" }, () => {
+      logger.info(
+        `Skipping M2M event creation for ${decodedMessage.type} message`
+      );
+    })
     .exhaustive();
 }

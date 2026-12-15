@@ -14,6 +14,7 @@ import { z } from "zod";
 import { DBContext } from "../../db/db.js";
 import { AgreementDeletingSchema } from "../../model/agreement/agreement.js";
 import { agreementServiceBuilder } from "../../service/agreementService.js";
+import { markItemsAsDeleted } from "../../utils/remediationHelper.js";
 import { distinctByKeys } from "../../utils/sqlQueryHelper.js";
 
 export async function handleAgreementMessageV2(
@@ -72,7 +73,8 @@ export async function handleAgreementMessageV2(
             "AgreementSetMissingCertifiedAttributesByPlatform",
             "AgreementArchivedByRevokedDelegation",
             "AgreementContractGenerated",
-            "AgreementSignedContractGenerated"
+            "AgreementSignedContractGenerated",
+            "MaintenanceAgreementRemediated"
           ),
         },
         (msg) => {
@@ -88,13 +90,16 @@ export async function handleAgreementMessageV2(
           );
 
           upsertAgreementBatch.push(
-            AgreementItemsSchema.parse({
-              agreementSQL: result.agreementSQL,
-              attributesSQL: result.attributesSQL,
-              consumerDocumentsSQL: result.consumerDocumentsSQL,
-              contractSQL: result.contractSQL,
-              stampsSQL: result.stampsSQL,
-            } satisfies z.input<typeof AgreementItemsSchema>)
+            markItemsAsDeleted(
+              AgreementItemsSchema.parse({
+                agreementSQL: result.agreementSQL,
+                attributesSQL: result.attributesSQL,
+                consumerDocumentsSQL: result.consumerDocumentsSQL,
+                contractSQL: result.contractSQL,
+                stampsSQL: result.stampsSQL,
+              } satisfies z.input<typeof AgreementItemsSchema>),
+              msg.type === "MaintenanceAgreementRemediated" && msg.data.deleted
+            )
           );
         }
       )

@@ -94,6 +94,7 @@ export const toAgreementEventNotification = (
     .with(
       { type: "AgreementContractGenerated" },
       { type: "AgreementSignedContractGenerated" },
+      { type: "MaintenanceAgreementRemediated" },
       () => undefined
     )
     .exhaustive();

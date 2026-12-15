@@ -90,5 +90,12 @@ export function toOutboundEventV2(
         timestamp: new Date(),
       })
     )
+    .with(
+      // TODO (PIN-11871): publish the remediation maintenance event, applying the
+      // same export filters of the domain, once @pagopa/interop-outbound-models
+      // includes it. Until then it is not propagated to the outbound topic.
+      { type: "MaintenanceDelegationRemediated" },
+      () => undefined
+    )
     .exhaustive();
 }

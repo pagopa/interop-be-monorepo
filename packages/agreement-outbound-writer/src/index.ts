@@ -36,19 +36,21 @@ async function processMessage({
       : generateId<CorrelationId>(),
   });
 
-  const outboundEvent: AgreementOutboundEvent = match(msg)
+  const outboundEvent: AgreementOutboundEvent | undefined = match(msg)
     .with({ event_version: 1 }, (msg) => toOutboundEventV1(msg))
     .with({ event_version: 2 }, (msg) => toOutboundEventV2(msg))
     .exhaustive();
 
-  await producer.send({
-    messages: [
-      {
-        key: outboundEvent.stream_id,
-        value: encodeOutboundAgreementEvent(outboundEvent),
-      },
-    ],
-  });
+  if (outboundEvent) {
+    await producer.send({
+      messages: [
+        {
+          key: outboundEvent.stream_id,
+          value: encodeOutboundAgreementEvent(outboundEvent),
+        },
+      ],
+    });
+  }
 
   loggerInstance.info(
     `Outbound event sent! Partition number: ${partition}. Offset: ${message.offset}`

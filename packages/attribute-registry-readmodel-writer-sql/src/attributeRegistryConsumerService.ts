@@ -25,5 +25,17 @@ export async function handleMessage(
         );
       }
     )
+    .with({ type: "MaintenanceAttributeRemediated" }, async (msg) => {
+      if (msg.data.deleted) {
+        return;
+      }
+      if (!msg.data.attribute) {
+        throw missingKafkaMessageDataError("attribute", message.type);
+      }
+      await attributeWriterService.upsertAttribute(
+        fromAttributeV1(msg.data.attribute),
+        msg.version
+      );
+    })
     .exhaustive();
 }

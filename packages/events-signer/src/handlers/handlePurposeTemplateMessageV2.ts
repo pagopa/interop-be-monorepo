@@ -92,6 +92,17 @@ export const handlePurposeTemplateMessageV2 = async (
           );
         }
       )
+      .with({ type: "MaintenancePurposeTemplateRemediated" }, (event) => {
+        if (!event.data.purposeTemplate?.id) {
+          throw missingKafkaMessageDataError("purposeTemplateId", event.type);
+        }
+        allPurposeTemplateDataToStore.push({
+          event_name: event.type,
+          id: event.data.purposeTemplate.id,
+          eventTimestamp: timestamp,
+          correlationId,
+        });
+      })
       .exhaustive();
   }
 
