@@ -5,8 +5,9 @@ import { z } from "zod";
 import * as catalogApi from "./catalogApi.js";
 
 const invalidRejection = (): Error =>
-  new Error("Invalid Catalog personal data rejection");
+  new Error("Invalid personal data rejection");
 
+// The Problem schema is the same in every process API.
 // Generic wire metadata remains permissive; these constraints select enrichment,
 // never the base Problem's status or technical-error mapping.
 const rejectionItem = catalogApi.ProblemError.strip().extend({
@@ -23,7 +24,7 @@ const rejectionProblem = catalogApi.Problem.strip().extend({
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
-type CatalogPersonalDataRejection = {
+type PersonalDataRejectionProjection = {
   error: {
     isAxiosError: true;
     response: { status: number | undefined; data: Record<string, unknown> };
@@ -35,13 +36,14 @@ type CatalogPersonalDataRejection = {
  * Project candidate base properties for the caller's unchanged ordinary builder.
  * Optional PII metadata only selects trusted enriched errors. Unreadable base
  * access throws a fixed diagnostic; no raw upstream error is forwarded.
- * The caller owns public field mapping and derives the full Catalog error code.
+ * The caller owns public field mapping and derives the full error code of the
+ * rejecting process (see personalDataRejectedCode in commons).
  */
-export function toCatalogPersonalDataRejectionProblem(
+export function projectPersonalDataRejectionProblem(
   error: unknown,
   publicFields: ReadonlyMap<string, string>,
   rejectionCode: string
-): CatalogPersonalDataRejection | undefined {
+): PersonalDataRejectionProjection | undefined {
   try {
     if (!isAxiosError<unknown>(error)) {
       return undefined;
@@ -60,7 +62,7 @@ export function toCatalogPersonalDataRejectionProblem(
     }
     // Like the BFF converter, project before reading optional metadata. The
     // ordinary builder validates this base and owns body-vs-HTTP status policy.
-    const projected: CatalogPersonalDataRejection = {
+    const projected: PersonalDataRejectionProjection = {
       error: {
         isAxiosError: true,
         response: {
