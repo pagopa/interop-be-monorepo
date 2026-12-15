@@ -265,6 +265,7 @@ export const verifyVerifiedAttributeErrorMapper = (
       () => HTTP_STATUS_FORBIDDEN
     )
     .with(
+      "attributeAlreadyVerified",
       "tenantContactRequiresEventsV3",
       "tenantLegacyMailsNotMigrated",
       () => HTTP_STATUS_CONFLICT

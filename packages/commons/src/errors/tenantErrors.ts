@@ -45,4 +45,5 @@ export const tenantErrorCodes = {
   tenantRootMustBeMainInstitution: "0044",
   aooTenantParentMustBeRootTenant: "0045",
   uoTenantParentMustBeRootTenantOrAooTenant: "0046",
+  attributeAlreadyVerified: "0047",
 };
