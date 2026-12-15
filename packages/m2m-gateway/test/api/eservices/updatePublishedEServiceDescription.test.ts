@@ -372,7 +372,7 @@ describe("PATCH /eservices/:eserviceId/description router test", () => {
       await expectSanitizedFailure(error);
       expect(
         JSON.stringify([...logCapture.mock.calls, ...errorCapture.mock.calls])
-      ).toContain("Invalid Catalog personal data rejection");
+      ).toContain("Invalid personal data rejection");
     }
   });
 

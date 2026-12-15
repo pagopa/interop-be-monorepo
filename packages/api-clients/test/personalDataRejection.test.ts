@@ -2,7 +2,7 @@ import { AxiosError, AxiosHeaders } from "axios";
 import { PiiCategory } from "pagopa-interop-commons";
 import { describe, expect, it } from "vitest";
 
-import { toCatalogPersonalDataRejectionProblem } from "../src/index.js";
+import { projectPersonalDataRejectionProblem } from "../src/index.js";
 
 const fields = new Map([
   ["description", "description"],
@@ -35,8 +35,8 @@ function upstream(data: unknown = body, status = 400): AxiosError {
 function project(
   error: unknown,
   mapping = fields
-): ReturnType<typeof toCatalogPersonalDataRejectionProblem> {
-  return toCatalogPersonalDataRejectionProblem(error, mapping, item.code);
+): ReturnType<typeof projectPersonalDataRejectionProblem> {
+  return projectPersonalDataRejectionProblem(error, mapping, item.code);
 }
 const base = {
   ...body,
@@ -184,7 +184,7 @@ describe("Catalog personal data rejection public projection", () => {
       },
     });
     expect(() => project(upstream(data))).toThrowError(
-      "Invalid Catalog personal data rejection"
+      "Invalid personal data rejection"
     );
   });
 
