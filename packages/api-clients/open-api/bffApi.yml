@@ -16953,6 +16953,12 @@ components:
         parent:
           type: string
           description: The name of the root parent
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParentTenant"
       required:
         - id
         - description

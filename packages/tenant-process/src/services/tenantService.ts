@@ -2516,6 +2516,17 @@ export function tenantServiceBuilder(
       }
       return tenant.data;
     },
+    async getTenantsWithHierarchyBySelfcareIds(
+      selfcareIds: string[],
+      { logger }: WithLogger<AppContext<UIAuthData | InternalAuthData>>
+    ): Promise<tenantApi.SelfcareTenantHierarchy[]> {
+      logger.info(
+        `Retrieving hierarchies for ${selfcareIds.length} Selfcare IDs`
+      );
+      return await readModelService.getTenantsWithHierarchyBySelfcareIds(
+        selfcareIds
+      );
+    },
     async internalUpsertTenant(
       internalTenantSeed: tenantApi.InternalTenantSeed,
       { correlationId, logger }: WithLogger<AppContext<InternalAuthData>>
