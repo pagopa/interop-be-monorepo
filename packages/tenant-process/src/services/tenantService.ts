@@ -2521,7 +2521,7 @@ export function tenantServiceBuilder(
       { logger }: WithLogger<AppContext<UIAuthData | InternalAuthData>>
     ): Promise<tenantApi.SelfcareTenantHierarchy[]> {
       logger.info(
-        `Retrieving hierarchies for ${selfcareIds.length} Selfcare IDs`
+        `Retrieving tenant hierarchy information for ${selfcareIds.length} Selfcare IDs`
       );
       return await readModelService.getTenantsWithHierarchyBySelfcareIds(
         selfcareIds
