@@ -54,20 +54,20 @@ describe("getTenantsWithHierarchyBySelfcareIds", () => {
         { selfcareId: rootId },
         {
           selfcareId: aooId,
-          subUnitType: "AOO",
+          subUnitType: tenantUnitType.AOO,
           parentTenants: [{ id: root.id, name: root.name }],
         },
         {
           selfcareId: uoId,
-          subUnitType: "UO",
+          subUnitType: tenantUnitType.UO,
           parentTenants: [
-            { id: aoo.id, name: aoo.name, subUnitType: "AOO" },
+            { id: aoo.id, name: aoo.name, subUnitType: tenantUnitType.AOO },
             { id: root.id, name: root.name },
           ],
         },
         {
           selfcareId: directUoId,
-          subUnitType: "UO",
+          subUnitType: tenantUnitType.UO,
           parentTenants: [{ id: root.id, name: root.name }],
         },
       ])

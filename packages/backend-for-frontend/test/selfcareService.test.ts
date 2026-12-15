@@ -3,10 +3,15 @@ import {
   selfcareV2ClientApi,
   SelfcareV2InstitutionClient,
   SelfcareV2UsersClient,
+  tenantApi,
 } from "pagopa-interop-api-clients";
 import { genericLogger } from "pagopa-interop-commons";
-import { getMockAuthData, getMockContext } from "pagopa-interop-commons-test";
-import { generateId } from "pagopa-interop-models";
+import {
+  getMockAuthData,
+  getMockContext,
+  getMockTenantHierarchy,
+} from "pagopa-interop-commons-test";
+import { generateId, tenantUnitType } from "pagopa-interop-models";
 import { describe, expect, it, vi } from "vitest";
 
 import type { PagoPAInteropBeClients } from "../src/clients/clientsProvider.js";
@@ -91,8 +96,9 @@ describe("selfcareService", () => {
 
   it("should enrich institutions with tenant hierarchy and keep missing tenants", async () => {
     const ids: string[] = Array.from({ length: 4 }, () => generateId());
-    const root = { id: generateId(), name: "Root" };
-    const aoo = { id: generateId(), name: "AOO", subUnitType: "AOO" as const };
+    const [aoo, root] = tenantApi.ParentTenant.array()
+      .length(2)
+      .parse(getMockTenantHierarchy({ populateHierarchy: true }).parentTenants);
     const v2getUserInstitution = vi.fn().mockResolvedValue(
       ids.map((id) => ({
         userId: generateId(),
@@ -103,9 +109,17 @@ describe("selfcareService", () => {
     );
     const getTenantsWithHierarchyBySelfcareIds = vi.fn().mockResolvedValue({
       results: [
-        { selfcareId: ids[2], subUnitType: "UO", parentTenants: [aoo, root] },
+        {
+          selfcareId: ids[2],
+          subUnitType: tenantUnitType.UO,
+          parentTenants: [aoo, root],
+        },
         { selfcareId: ids[0] },
-        { selfcareId: ids[1], subUnitType: "AOO", parentTenants: [root] },
+        {
+          selfcareId: ids[1],
+          subUnitType: tenantUnitType.AOO,
+          parentTenants: [root],
+        },
       ],
     });
     const clients = {
@@ -129,8 +143,12 @@ describe("selfcareService", () => {
       }))
     ).toEqual([
       { id: ids[0], subUnitType: undefined, parentTenants: undefined },
-      { id: ids[1], subUnitType: "AOO", parentTenants: [root] },
-      { id: ids[2], subUnitType: "UO", parentTenants: [aoo, root] },
+      { id: ids[1], subUnitType: tenantUnitType.AOO, parentTenants: [root] },
+      {
+        id: ids[2],
+        subUnitType: tenantUnitType.UO,
+        parentTenants: [aoo, root],
+      },
       { id: ids[3], subUnitType: undefined, parentTenants: undefined },
     ]);
     expect(getTenantsWithHierarchyBySelfcareIds).toHaveBeenCalledOnce();
@@ -181,7 +199,13 @@ describe("selfcareService", () => {
     const id = generateId();
     const root = { id: generateId(), name: "Root" };
     const getTenantsWithHierarchyBySelfcareIds = vi.fn().mockResolvedValue({
-      results: [{ selfcareId: id, subUnitType: "AOO", parentTenants: [root] }],
+      results: [
+        {
+          selfcareId: id,
+          subUnitType: tenantUnitType.AOO,
+          parentTenants: [root],
+        },
+      ],
     });
     const clients = {
       selfcareV2UserClient: {
@@ -213,14 +237,14 @@ describe("selfcareService", () => {
         id,
         description: "First",
         userProductRoles: ["ADMIN"],
-        subUnitType: "AOO",
+        subUnitType: tenantUnitType.AOO,
         parentTenants: [root],
       },
       {
         id,
         description: "Second",
         userProductRoles: ["LIMITED"],
-        subUnitType: "AOO",
+        subUnitType: tenantUnitType.AOO,
         parentTenants: [root],
       },
     ]);
@@ -281,7 +305,11 @@ describe("selfcareService", () => {
       .mockRejectedValueOnce(new Error("Batch unavailable"))
       .mockResolvedValueOnce({
         results: [
-          { selfcareId: ids[200], subUnitType: "AOO", parentTenants: [root] },
+          {
+            selfcareId: ids[200],
+            subUnitType: tenantUnitType.AOO,
+            parentTenants: [root],
+          },
         ],
       });
     const warn = vi.fn();
@@ -327,7 +355,7 @@ describe("selfcareService", () => {
       id: ids[200],
       description: ids[200],
       userProductRoles: [],
-      subUnitType: "AOO",
+      subUnitType: tenantUnitType.AOO,
       parentTenants: [root],
     });
     expect(warn).toHaveBeenCalledOnce();

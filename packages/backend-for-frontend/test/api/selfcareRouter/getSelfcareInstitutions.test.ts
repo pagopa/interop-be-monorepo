@@ -1,7 +1,10 @@
-import { bffApi } from "pagopa-interop-api-clients";
+import { bffApi, tenantApi } from "pagopa-interop-api-clients";
 import { authRole } from "pagopa-interop-commons";
-import { generateToken } from "pagopa-interop-commons-test";
-import { generateId } from "pagopa-interop-models";
+import {
+  generateToken,
+  getMockTenantHierarchy,
+} from "pagopa-interop-commons-test";
+import { generateId, tenantUnitType } from "pagopa-interop-models";
 import request from "supertest";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -19,7 +22,7 @@ describe("API GET /selfcare/institutions", () => {
       description: "Mock Institution A",
       userProductRoles: ["ADMIN"],
       parent: "Mock Parent A",
-      subUnitType: "AOO",
+      subUnitType: tenantUnitType.AOO,
       parentTenants: [{ id: generateId(), name: "Root" }],
     },
     {
@@ -27,9 +30,9 @@ describe("API GET /selfcare/institutions", () => {
       description: "Mock Institution B",
       userProductRoles: ["LIMITED"],
       parent: "Mock Parent B",
-      subUnitType: "UO",
+      subUnitType: tenantUnitType.UO,
       parentTenants: [
-        { id: generateId(), name: "AOO", subUnitType: "AOO" },
+        { id: generateId(), name: "AOO", subUnitType: tenantUnitType.AOO },
         { id: generateId(), name: "Root" },
       ],
     },
@@ -59,8 +62,9 @@ describe("API GET /selfcare/institutions", () => {
 
   it("Should return hierarchy from the tenant service for Selfcare institutions", async () => {
     const selfcareId = generateId();
-    const root = { id: generateId(), name: "Root" };
-    const aoo = { id: generateId(), name: "AOO", subUnitType: "AOO" as const };
+    const [aoo, root] = tenantApi.ParentTenant.array()
+      .length(2)
+      .parse(getMockTenantHierarchy({ populateHierarchy: true }).parentTenants);
     const clients = {
       selfcareV2UserClient: {
         v2getUserInstitution: vi.fn().mockResolvedValue([
@@ -75,7 +79,11 @@ describe("API GET /selfcare/institutions", () => {
         selfcare: {
           getTenantsWithHierarchyBySelfcareIds: vi.fn().mockResolvedValue({
             results: [
-              { selfcareId, subUnitType: "UO", parentTenants: [aoo, root] },
+              {
+                selfcareId,
+                subUnitType: tenantUnitType.UO,
+                parentTenants: [aoo, root],
+              },
             ],
           }),
         },
@@ -92,7 +100,7 @@ describe("API GET /selfcare/institutions", () => {
         id: selfcareId,
         description: "UO",
         userProductRoles: ["ADMIN"],
-        subUnitType: "UO",
+        subUnitType: tenantUnitType.UO,
         parentTenants: [aoo, root],
       },
     ]);

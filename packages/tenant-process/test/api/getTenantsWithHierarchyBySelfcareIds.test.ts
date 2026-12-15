@@ -1,5 +1,10 @@
+import { tenantApi } from "pagopa-interop-api-clients";
 import { authRole, AuthRole } from "pagopa-interop-commons";
-import { generateToken } from "pagopa-interop-commons-test";
+import {
+  generateToken,
+  getMockTenant,
+  getMockTenantHierarchy,
+} from "pagopa-interop-commons-test";
 import { generateId } from "pagopa-interop-models";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,9 +12,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, tenantService } from "../vitest.api.setup.js";
 
 describe("API POST /tenants/selfcare/hierarchies test", () => {
-  const selfcareId = generateId();
-  const parent = { id: generateId(), name: "Root" };
-  const results = [{ selfcareId, subUnitType: "AOO", parentTenants: [parent] }];
+  const tenant = getMockTenant();
+  const selfcareId = tenantApi.SelfcareTenantHierarchy.shape.selfcareId.parse(
+    tenant.selfcareId
+  );
+  const results: tenantApi.SelfcareTenantHierarchy[] = [
+    { selfcareId, ...getMockTenantHierarchy({ populateHierarchy: true }) },
+  ];
 
   beforeEach(() => {
     tenantService.getTenantsWithHierarchyBySelfcareIds = vi
