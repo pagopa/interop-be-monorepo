@@ -62,7 +62,7 @@ describe("API GET /selfcare/institutions", () => {
 
   it("Should return hierarchy from the tenant service for Selfcare institutions", async () => {
     const selfcareId = generateId();
-    const [aoo, root] = tenantApi.ParentTenant.array()
+    const [parentTenant, rootTenant] = tenantApi.ParentTenant.array()
       .length(2)
       .parse(getMockTenantHierarchy({ populateHierarchy: true }).parentTenants);
     const clients = {
@@ -82,7 +82,7 @@ describe("API GET /selfcare/institutions", () => {
               {
                 selfcareId,
                 subUnitType: tenantUnitType.UO,
-                parentTenants: [aoo, root],
+                parentTenants: [parentTenant, rootTenant],
               },
             ],
           }),
@@ -101,7 +101,7 @@ describe("API GET /selfcare/institutions", () => {
         description: "UO",
         userProductRoles: ["ADMIN"],
         subUnitType: tenantUnitType.UO,
-        parentTenants: [aoo, root],
+        parentTenants: [parentTenant, rootTenant],
       },
     ]);
   });

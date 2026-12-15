@@ -6,69 +6,80 @@ import { addOneTenant, tenantService } from "../integrationUtils.js";
 
 describe("getTenantsWithHierarchyBySelfcareIds", () => {
   it("should get root, AOO and UO hierarchies without unknown or duplicate IDs", async () => {
-    const rootId = generateId();
-    const aooId = generateId();
-    const uoId = generateId();
-    const directUoId = generateId();
-    const root: Tenant = {
+    const rootTenantSelfcareId = generateId();
+    const aooTenantSelfcareId = generateId();
+    const uoTenantSelfcareId = generateId();
+    const directUoTenantSelfcareId = generateId();
+    const rootTenant: Tenant = {
       ...getMockTenant(),
-      selfcareId: rootId,
+      selfcareId: rootTenantSelfcareId,
       name: "Root",
     };
-    const aoo: Tenant = {
+    const aooTenant: Tenant = {
       ...getMockTenant(),
-      selfcareId: aooId,
+      selfcareId: aooTenantSelfcareId,
       name: "AOO",
       subUnitType: tenantUnitType.AOO,
-      parentTenantId: root.id,
-      rootTenantId: root.id,
+      parentTenantId: rootTenant.id,
+      rootTenantId: rootTenant.id,
     };
-    const uo: Tenant = {
+    const uoTenant: Tenant = {
       ...getMockTenant(),
-      selfcareId: uoId,
+      selfcareId: uoTenantSelfcareId,
       name: "UO",
       subUnitType: tenantUnitType.UO,
-      parentTenantId: aoo.id,
-      rootTenantId: root.id,
+      parentTenantId: aooTenant.id,
+      rootTenantId: rootTenant.id,
     };
-    const directUo: Tenant = {
+    const directUoTenant: Tenant = {
       ...getMockTenant(),
-      selfcareId: directUoId,
+      selfcareId: directUoTenantSelfcareId,
       name: "Direct UO",
       subUnitType: tenantUnitType.UO,
-      parentTenantId: root.id,
-      rootTenantId: root.id,
+      parentTenantId: rootTenant.id,
+      rootTenantId: rootTenant.id,
     };
-    await addOneTenant(root);
-    await addOneTenant(aoo);
-    await addOneTenant(uo);
-    await addOneTenant(directUo);
+    await addOneTenant(rootTenant);
+    await addOneTenant(aooTenant);
+    await addOneTenant(uoTenant);
+    await addOneTenant(directUoTenant);
 
     const results = await tenantService.getTenantsWithHierarchyBySelfcareIds(
-      [rootId, aooId, uoId, directUoId, uoId, generateId()],
+      [
+        rootTenantSelfcareId,
+        aooTenantSelfcareId,
+        uoTenantSelfcareId,
+        directUoTenantSelfcareId,
+        uoTenantSelfcareId,
+        generateId(),
+      ],
       getMockContext({})
     );
     expect(results).toHaveLength(4);
     expect(results).toEqual(
       expect.arrayContaining([
-        { selfcareId: rootId },
+        { selfcareId: rootTenantSelfcareId },
         {
-          selfcareId: aooId,
+          selfcareId: aooTenantSelfcareId,
           subUnitType: tenantUnitType.AOO,
-          parentTenants: [{ id: root.id, name: root.name }],
+          parentTenants: [{ id: rootTenant.id, name: rootTenant.name }],
         },
         {
-          selfcareId: uoId,
+          selfcareId: uoTenantSelfcareId,
           subUnitType: tenantUnitType.UO,
           parentTenants: [
-            { id: aoo.id, name: aoo.name, subUnitType: tenantUnitType.AOO },
-            { id: root.id, name: root.name },
+            {
+              id: aooTenant.id,
+              name: aooTenant.name,
+              subUnitType: tenantUnitType.AOO,
+            },
+            { id: rootTenant.id, name: rootTenant.name },
           ],
         },
         {
-          selfcareId: directUoId,
+          selfcareId: directUoTenantSelfcareId,
           subUnitType: tenantUnitType.UO,
-          parentTenants: [{ id: root.id, name: root.name }],
+          parentTenants: [{ id: rootTenant.id, name: rootTenant.name }],
         },
       ])
     );

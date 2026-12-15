@@ -95,30 +95,39 @@ describe("selfcareService", () => {
   });
 
   it("should enrich institutions with tenant hierarchy and keep missing tenants", async () => {
-    const ids: string[] = Array.from({ length: 4 }, () => generateId());
-    const [aoo, root] = tenantApi.ParentTenant.array()
+    const rootSelfcareId = generateId();
+    const aooSelfcareId = generateId();
+    const uoSelfcareId = generateId();
+    const missingTenantSelfcareId = generateId();
+    const institutionSelfcareIds = [
+      rootSelfcareId,
+      aooSelfcareId,
+      uoSelfcareId,
+      missingTenantSelfcareId,
+    ];
+    const [parentTenant, rootTenant] = tenantApi.ParentTenant.array()
       .length(2)
       .parse(getMockTenantHierarchy({ populateHierarchy: true }).parentTenants);
     const v2getUserInstitution = vi.fn().mockResolvedValue(
-      ids.map((id) => ({
+      institutionSelfcareIds.map((selfcareId) => ({
         userId: generateId(),
-        institutionId: id,
-        institutionDescription: `Institution ${id}`,
+        institutionId: selfcareId,
+        institutionDescription: `Institution ${selfcareId}`,
         products: [{ productRole: "ADMIN" }],
       }))
     );
     const getTenantsWithHierarchyBySelfcareIds = vi.fn().mockResolvedValue({
       results: [
         {
-          selfcareId: ids[2],
+          selfcareId: uoSelfcareId,
           subUnitType: tenantUnitType.UO,
-          parentTenants: [aoo, root],
+          parentTenants: [parentTenant, rootTenant],
         },
-        { selfcareId: ids[0] },
+        { selfcareId: rootSelfcareId },
         {
-          selfcareId: ids[1],
+          selfcareId: aooSelfcareId,
           subUnitType: tenantUnitType.AOO,
-          parentTenants: [root],
+          parentTenants: [rootTenant],
         },
       ],
     });
@@ -142,31 +151,39 @@ describe("selfcareService", () => {
         parentTenants,
       }))
     ).toEqual([
-      { id: ids[0], subUnitType: undefined, parentTenants: undefined },
-      { id: ids[1], subUnitType: tenantUnitType.AOO, parentTenants: [root] },
+      { id: rootSelfcareId, subUnitType: undefined, parentTenants: undefined },
       {
-        id: ids[2],
-        subUnitType: tenantUnitType.UO,
-        parentTenants: [aoo, root],
+        id: aooSelfcareId,
+        subUnitType: tenantUnitType.AOO,
+        parentTenants: [rootTenant],
       },
-      { id: ids[3], subUnitType: undefined, parentTenants: undefined },
+      {
+        id: uoSelfcareId,
+        subUnitType: tenantUnitType.UO,
+        parentTenants: [parentTenant, rootTenant],
+      },
+      {
+        id: missingTenantSelfcareId,
+        subUnitType: undefined,
+        parentTenants: undefined,
+      },
     ]);
     expect(getTenantsWithHierarchyBySelfcareIds).toHaveBeenCalledOnce();
     expect(getTenantsWithHierarchyBySelfcareIds).toHaveBeenCalledWith(
-      { selfcareIds: ids },
+      { selfcareIds: institutionSelfcareIds },
       { headers: ctx.headers }
     );
   });
 
   it("should return the institution without hierarchy when tenant lookup fails", async () => {
     const error = new Error("Tenant service unavailable");
-    const id = generateId();
+    const selfcareId = generateId();
     const warn = vi.fn();
     const clients = {
       selfcareV2UserClient: {
         v2getUserInstitution: vi.fn().mockResolvedValue([
           {
-            institutionId: id,
+            institutionId: selfcareId,
             institutionDescription: "Institution",
             products: [],
           },
@@ -188,7 +205,7 @@ describe("selfcareService", () => {
     await expect(
       selfcareServiceBuilder(clients).getSelfcareInstitutions(ctx)
     ).resolves.toEqual([
-      { id, description: "Institution", userProductRoles: [] },
+      { id: selfcareId, description: "Institution", userProductRoles: [] },
     ]);
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining(`Tenant service unavailable`)
@@ -196,14 +213,14 @@ describe("selfcareService", () => {
   });
 
   it("should retrieve each tenant once when institutions have duplicate Selfcare IDs", async () => {
-    const id = generateId();
-    const root = { id: generateId(), name: "Root" };
+    const selfcareId = generateId();
+    const rootTenant = { id: generateId(), name: "Root" };
     const getTenantsWithHierarchyBySelfcareIds = vi.fn().mockResolvedValue({
       results: [
         {
-          selfcareId: id,
+          selfcareId,
           subUnitType: tenantUnitType.AOO,
-          parentTenants: [root],
+          parentTenants: [rootTenant],
         },
       ],
     });
@@ -211,12 +228,12 @@ describe("selfcareService", () => {
       selfcareV2UserClient: {
         v2getUserInstitution: vi.fn().mockResolvedValue([
           {
-            institutionId: id,
+            institutionId: selfcareId,
             institutionDescription: "First",
             products: [{ productRole: "ADMIN" }],
           },
           {
-            institutionId: id,
+            institutionId: selfcareId,
             institutionDescription: "Second",
             products: [{ productRole: "LIMITED" }],
           },
@@ -234,29 +251,29 @@ describe("selfcareService", () => {
       selfcareServiceBuilder(clients).getSelfcareInstitutions(ctx)
     ).resolves.toEqual([
       {
-        id,
+        id: selfcareId,
         description: "First",
         userProductRoles: ["ADMIN"],
         subUnitType: tenantUnitType.AOO,
-        parentTenants: [root],
+        parentTenants: [rootTenant],
       },
       {
-        id,
+        id: selfcareId,
         description: "Second",
         userProductRoles: ["LIMITED"],
         subUnitType: tenantUnitType.AOO,
-        parentTenants: [root],
+        parentTenants: [rootTenant],
       },
     ]);
     expect(getTenantsWithHierarchyBySelfcareIds).toHaveBeenCalledWith(
-      { selfcareIds: [id] },
+      { selfcareIds: [selfcareId] },
       { headers: ctx.headers }
     );
     expect(getTenantsWithHierarchyBySelfcareIds).toHaveBeenCalledOnce();
   });
 
   it("should share a failed lookup between institutions with the same Selfcare ID", async () => {
-    const id = generateId();
+    const selfcareId = generateId();
     const getTenantsWithHierarchyBySelfcareIds = vi
       .fn()
       .mockRejectedValue(new Error("Tenant service unavailable"));
@@ -265,7 +282,7 @@ describe("selfcareService", () => {
       selfcareV2UserClient: {
         v2getUserInstitution: vi.fn().mockResolvedValue(
           ["First", "Second"].map((description) => ({
-            institutionId: id,
+            institutionId: selfcareId,
             institutionDescription: description,
             products: [],
           }))
@@ -283,16 +300,18 @@ describe("selfcareService", () => {
     await expect(
       selfcareServiceBuilder(clients).getSelfcareInstitutions(ctx)
     ).resolves.toEqual([
-      { id, description: "First", userProductRoles: [] },
-      { id, description: "Second", userProductRoles: [] },
+      { id: selfcareId, description: "First", userProductRoles: [] },
+      { id: selfcareId, description: "Second", userProductRoles: [] },
     ]);
     expect(getTenantsWithHierarchyBySelfcareIds).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledOnce();
   });
 
   it("should request at most 100 unique IDs per batch sequentially and continue after a failed batch", async () => {
-    const ids = Array.from({ length: 201 }, () => generateId());
-    const root = { id: generateId(), name: "Root" };
+    const institutionSelfcareIds = Array.from({ length: 201 }, () =>
+      generateId()
+    );
+    const rootTenant = { id: generateId(), name: "Root" };
     let resolveFirst: (value: { results: never[] }) => void = () => {
       throw new Error("First batch was not started");
     };
@@ -306,9 +325,9 @@ describe("selfcareService", () => {
       .mockResolvedValueOnce({
         results: [
           {
-            selfcareId: ids[200],
+            selfcareId: institutionSelfcareIds[200],
             subUnitType: tenantUnitType.AOO,
-            parentTenants: [root],
+            parentTenants: [rootTenant],
           },
         ],
       });
@@ -316,11 +335,13 @@ describe("selfcareService", () => {
     const clients = {
       selfcareV2UserClient: {
         v2getUserInstitution: vi.fn().mockResolvedValue(
-          [...ids, ids[0]].map((id) => ({
-            institutionId: id,
-            institutionDescription: id,
-            products: [],
-          }))
+          [...institutionSelfcareIds, institutionSelfcareIds[0]].map(
+            (selfcareId) => ({
+              institutionId: selfcareId,
+              institutionDescription: selfcareId,
+              products: [],
+            })
+          )
         ),
       },
       tenantProcessClient: {
@@ -341,22 +362,31 @@ describe("selfcareService", () => {
     const result = await resultPromise;
 
     expect(getTenantsWithHierarchyBySelfcareIds.mock.calls).toEqual([
-      [{ selfcareIds: ids.slice(0, 100) }, { headers: ctx.headers }],
-      [{ selfcareIds: ids.slice(100, 200) }, { headers: ctx.headers }],
-      [{ selfcareIds: ids.slice(200) }, { headers: ctx.headers }],
+      [
+        { selfcareIds: institutionSelfcareIds.slice(0, 100) },
+        { headers: ctx.headers },
+      ],
+      [
+        { selfcareIds: institutionSelfcareIds.slice(100, 200) },
+        { headers: ctx.headers },
+      ],
+      [
+        { selfcareIds: institutionSelfcareIds.slice(200) },
+        { headers: ctx.headers },
+      ],
     ]);
     expect(result).toHaveLength(202);
     expect(result[100]).toEqual({
-      id: ids[100],
-      description: ids[100],
+      id: institutionSelfcareIds[100],
+      description: institutionSelfcareIds[100],
       userProductRoles: [],
     });
     expect(result[200]).toEqual({
-      id: ids[200],
-      description: ids[200],
+      id: institutionSelfcareIds[200],
+      description: institutionSelfcareIds[200],
       userProductRoles: [],
       subUnitType: tenantUnitType.AOO,
-      parentTenants: [root],
+      parentTenants: [rootTenant],
     });
     expect(warn).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledWith(

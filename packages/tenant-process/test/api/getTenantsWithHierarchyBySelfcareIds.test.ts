@@ -12,18 +12,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, tenantService } from "../vitest.api.setup.js";
 
 describe("API POST /tenants/selfcare/hierarchies test", () => {
-  const tenant = getMockTenant();
+  const mockTenant = getMockTenant();
   const selfcareId = tenantApi.SelfcareTenantHierarchy.shape.selfcareId.parse(
-    tenant.selfcareId
+    mockTenant.selfcareId
   );
-  const results: tenantApi.SelfcareTenantHierarchy[] = [
+  const mockTenantsWithHierarchy: tenantApi.SelfcareTenantHierarchy[] = [
     { selfcareId, ...getMockTenantHierarchy({ populateHierarchy: true }) },
   ];
 
   beforeEach(() => {
     tenantService.getTenantsWithHierarchyBySelfcareIds = vi
       .fn()
-      .mockResolvedValue(results);
+      .mockResolvedValue(mockTenantsWithHierarchy);
   });
 
   const authorizedRoles: AuthRole[] = [
@@ -48,7 +48,7 @@ describe("API POST /tenants/selfcare/hierarchies test", () => {
     async (role) => {
       const response = await makeRequest(role, { selfcareIds: [selfcareId] });
       expect(response.status).toBe(200);
-      expect(response.body).toEqual({ results });
+      expect(response.body).toEqual({ results: mockTenantsWithHierarchy });
       expect(
         tenantService.getTenantsWithHierarchyBySelfcareIds
       ).toHaveBeenCalledWith([selfcareId], expect.anything());
