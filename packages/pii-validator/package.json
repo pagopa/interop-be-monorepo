@@ -32,6 +32,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@huggingface/transformers": "catalog:",
     "@zodios/core": "catalog:",
     "@zodios/express": "catalog:",
     "axios": "catalog:",

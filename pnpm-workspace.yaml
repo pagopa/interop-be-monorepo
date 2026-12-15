@@ -22,6 +22,7 @@ catalog:
   "@aws-sdk/s3-request-presigner": 3.842.0
   "@aws-sdk/util-dynamodb": 3.840.0
   "@faker-js/faker": 10.5.0
+  "@huggingface/transformers": 4.3.2
   "@pagopa/eslint-config": 5.1.2
   "@protobuf-ts/plugin": 2.9.4
   "@protobuf-ts/protoc": 2.9.4
