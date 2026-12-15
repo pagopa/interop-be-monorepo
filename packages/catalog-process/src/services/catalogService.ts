@@ -29,8 +29,7 @@ import {
   explicitPropertiesChecker,
   deleteFiles,
   PersonalDataPrevention,
-  DetectionRequest,
-  readPersonalDataRejection,
+  assertPersonalDataAllowed,
 } from "pagopa-interop-commons";
 import {
   agreementApprovalPolicy,
@@ -78,7 +77,6 @@ import {
   AsyncExchangeProperties,
   Technology,
   GracePeriodDays,
-  InternalError,
 } from "pagopa-interop-models";
 import { match, P } from "ts-pattern";
 
@@ -99,7 +97,6 @@ import {
   DEFAULT_DAILY_CALLS_TOTAL,
 } from "../model/domain/constants.js";
 import {
-  personalDataRejected,
   attributeNotFound,
   audienceCannotBeEmpty,
   descriptorAttributeGroupSupersetMissingInAttributesSeed,
@@ -1455,14 +1452,12 @@ export function catalogServiceBuilder(
         ctx
       );
 
-      await assertEserviceTextAllowed(
-        {
-          fields: [
-            { fieldId: "name", text: seed.name },
-            { fieldId: "description", text: seed.description },
-          ],
-        },
-        personalDataPrevention,
+      await assertPersonalDataAllowed(
+        [
+          { fieldId: "name", text: seed.name },
+          { fieldId: "description", text: seed.description },
+        ],
+        { personalDataPrevention, config },
         ctx
       );
 
@@ -1538,13 +1533,14 @@ export function catalogServiceBuilder(
           })
         : undefined;
 
-      const fields = [
-        ...(name !== undefined ? [{ fieldId: "name", text: name }] : []),
-        ...(description !== undefined
-          ? [{ fieldId: "description", text: description }]
-          : []),
-      ];
-      await assertEserviceTextAllowed({ fields }, personalDataPrevention, ctx);
+      await assertPersonalDataAllowed(
+        [
+          { fieldId: "name", text: name },
+          { fieldId: "description", text: description },
+        ],
+        { personalDataPrevention, config },
+        ctx
+      );
 
       if (updatedDraftEservice !== undefined) {
         const updatedEservice = updatedDraftEservice;
@@ -3703,9 +3699,9 @@ export function catalogServiceBuilder(
 
       assertUpdatedDescriptionDiffersFromCurrent(description, eservice.data);
 
-      await assertEserviceTextAllowed(
-        { fields: [{ fieldId: "description", text: description }] },
-        personalDataPrevention,
+      await assertPersonalDataAllowed(
+        [{ fieldId: "description", text: description }],
+        { personalDataPrevention, config },
         { correlationId, logger }
       );
 
@@ -3860,9 +3856,9 @@ export function catalogServiceBuilder(
         name,
       };
 
-      await assertEserviceTextAllowed(
-        { fields: [{ fieldId: "name", text: name }] },
-        personalDataPrevention,
+      await assertPersonalDataAllowed(
+        [{ fieldId: "name", text: name }],
+        { personalDataPrevention, config },
         { correlationId, logger }
       );
 
@@ -6449,33 +6445,6 @@ function getEServiceInterfacePathsOnTechnologyChange(
   );
 }
 
-async function assertEserviceTextAllowed(
-  request: DetectionRequest,
-  personalDataPrevention: PersonalDataPrevention,
-  { correlationId, logger }: WithLogger<Pick<AppContext, "correlationId">>
-): Promise<void> {
-  if (
-    request.fields.length === 0 ||
-    !isFeatureFlagEnabled(config, "featureFlagPersonalDataPrevention")
-  ) {
-    return;
-  }
-  try {
-    await personalDataPrevention.assertAllowed(request, {
-      correlationId,
-      logger,
-    });
-  } catch (error) {
-    if (
-      error instanceof InternalError &&
-      error.code === "PERSONAL_DATA_REJECTED"
-    ) {
-      throw personalDataRejected(readPersonalDataRejection(error));
-    }
-    throw error;
-  }
-}
-
 async function updateDraftEService(
   eserviceId: EServiceId,
   typeAndSeed: { type: "put"; seed: catalogApi.UpdateEServiceSeed },
@@ -6506,14 +6475,12 @@ async function updateDraftEService(
     typeAndSeed
   );
 
-  await assertEserviceTextAllowed(
-    {
-      fields: [
-        { fieldId: "name", text: typeAndSeed.seed.name },
-        { fieldId: "description", text: typeAndSeed.seed.description },
-      ],
-    },
-    personalDataPrevention,
+  await assertPersonalDataAllowed(
+    [
+      { fieldId: "name", text: typeAndSeed.seed.name },
+      { fieldId: "description", text: typeAndSeed.seed.description },
+    ],
+    { personalDataPrevention, config },
     { correlationId, logger }
   );
 

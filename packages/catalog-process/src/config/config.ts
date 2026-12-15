@@ -1,5 +1,4 @@
 import {
-  APIEndpoint,
   ApplicationAuditProducerConfig,
   CommonHTTPServiceConfig,
   EventStoreConfig,
@@ -10,6 +9,7 @@ import {
   FeatureFlagTenantKindInRiskAnalysisConfig,
   FeatureFlagProducerDashboardConfig,
   FileManagerConfig,
+  PiiValidatorConfig,
   ReadModelSQLDbConfig,
   S3Config,
   TenantKindHistoryDBConfig,
@@ -37,6 +37,7 @@ const CatalogProcessConfig = CommonHTTPServiceConfig.and(ReadModelSQLDbConfig)
   .and(FeatureFlagAttributeCertifiedDiscreteConfig)
   .and(TenantKindHistoryDBConfig)
   .and(FeatureFlagPersonalDataPreventionConfig)
+  .and(PiiValidatorConfig)
   .and(FeatureFlagTenantKindInRiskAnalysisConfig)
   .and(
     z
@@ -47,11 +48,9 @@ const CatalogProcessConfig = CommonHTTPServiceConfig.and(ReadModelSQLDbConfig)
           .number()
           .default(3 * 1024 * 1024),
         PRODUCER_ALLOWED_ORIGINS: z.string(),
-        PII_VALIDATOR_URL: APIEndpoint,
       })
       .transform((c) => ({
         eserviceDocumentsPath: c.ESERVICE_DOCUMENTS_PATH,
-        piiValidatorUrl: c.PII_VALIDATOR_URL,
         maxFileSizeBytes: c.MAX_FILE_SIZE_BYTES,
         maxInterfaceFileSizeBytes: c.MAX_INTERFACE_FILE_SIZE_BYTES,
         producerAllowedOrigins: c.PRODUCER_ALLOWED_ORIGINS.split(",")
