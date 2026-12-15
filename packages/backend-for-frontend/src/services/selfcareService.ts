@@ -95,7 +95,7 @@ export function selfcareServiceBuilder({
             user.surname?.toLowerCase().includes(query.toLowerCase())
         );
 
-  async function getTenantHierarchiesBySelfcareIds(
+  async function getTenantsWithHierarchyBySelfcareIds(
     selfcareIds: string[],
     { headers, logger }: WithLogger<BffAppContext>
   ): Promise<tenantApi.SelfcareTenantHierarchy[]> {
@@ -207,7 +207,7 @@ export function selfcareServiceBuilder({
         return selfcareInstitution ? [selfcareInstitution] : [];
       });
 
-      const tenantsWithHierarchy = await getTenantHierarchiesBySelfcareIds(
+      const tenantsWithHierarchy = await getTenantsWithHierarchyBySelfcareIds(
         selfcareInstitutions.map(({ id }) => id),
         ctx
       );
