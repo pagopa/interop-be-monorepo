@@ -54,6 +54,12 @@ describe("API POST /reverse/purposes test", () => {
         extraField: 1,
       },
     },
+    {
+      body: {
+        ...mockPurposeSeed,
+        freeOfChargeReason: "a".repeat(251),
+      },
+    },
   ])("Should return 400 if passed invalid data: %s", async ({ body }) => {
     const token = generateToken(authRole.ADMIN_ROLE);
     const res = await makeRequest(token, body as bffApi.PurposeEServiceSeed);

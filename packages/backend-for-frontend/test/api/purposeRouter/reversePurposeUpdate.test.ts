@@ -76,6 +76,12 @@ describe("API POST /reverse/purposes/{purposeId} test", () => {
         extraField: 1,
       },
     },
+    {
+      body: {
+        ...mockPurposeUpdateContent,
+        freeOfChargeReason: "a".repeat(251),
+      },
+    },
   ])(
     "Should return 400 if passed invalid data: %s",
     async ({ purposeId, body }) => {
