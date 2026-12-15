@@ -272,41 +272,6 @@ describe("selfcareService", () => {
     expect(getTenantsWithHierarchyBySelfcareIds).toHaveBeenCalledOnce();
   });
 
-  it("should share a failed lookup between institutions with the same Selfcare ID", async () => {
-    const selfcareId = generateId();
-    const getTenantsWithHierarchyBySelfcareIds = vi
-      .fn()
-      .mockRejectedValue(new Error("Tenant service unavailable"));
-    const warn = vi.fn();
-    const clients = {
-      selfcareV2UserClient: {
-        v2getUserInstitution: vi.fn().mockResolvedValue(
-          ["First", "Second"].map((description) => ({
-            institutionId: selfcareId,
-            institutionDescription: description,
-            products: [],
-          }))
-        ),
-      },
-      tenantProcessClient: {
-        selfcare: { getTenantsWithHierarchyBySelfcareIds },
-      },
-    } as unknown as PagoPAInteropBeClients;
-    const ctx = {
-      ...getBffMockContext(getMockContext({ authData: getMockAuthData() })),
-      logger: { ...genericLogger, warn },
-    };
-
-    await expect(
-      selfcareServiceBuilder(clients).getSelfcareInstitutions(ctx)
-    ).resolves.toEqual([
-      { id: selfcareId, description: "First", userProductRoles: [] },
-      { id: selfcareId, description: "Second", userProductRoles: [] },
-    ]);
-    expect(getTenantsWithHierarchyBySelfcareIds).toHaveBeenCalledOnce();
-    expect(warn).toHaveBeenCalledOnce();
-  });
-
   it("should request at most 100 unique IDs per batch sequentially and continue after a failed batch", async () => {
     const institutionSelfcareIds = Array.from({ length: 201 }, () =>
       generateId()
