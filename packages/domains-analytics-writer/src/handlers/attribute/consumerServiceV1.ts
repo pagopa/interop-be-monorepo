@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import { DBContext } from "../../db/db.js";
 import { attributeServiceBuilder } from "../../service/attributeService.js";
+import { markRowAsDeleted } from "../../utils/remediationHelper.js";
 
 export async function handleAttributeMessageV1(
   messages: AttributeEventEnvelope[],
@@ -25,7 +26,11 @@ export async function handleAttributeMessageV1(
     match(message)
       .with(
         {
-          type: P.union("AttributeAdded", "AttributeSubunitPropagationUpdated"),
+          type: P.union(
+            "AttributeAdded",
+            "AttributeSubunitPropagationUpdated",
+            "MaintenanceAttributeRemediated"
+          ),
         },
         (msg) => {
           if (!msg.data.attribute) {
@@ -38,8 +43,11 @@ export async function handleAttributeMessageV1(
             msg.version
           );
           upsertBatch.push(
-            AttributeSchema.parse(
-              attribute satisfies z.input<typeof AttributeSchema>
+            markRowAsDeleted(
+              AttributeSchema.parse(
+                attribute satisfies z.input<typeof AttributeSchema>
+              ),
+              msg.type === "MaintenanceAttributeRemediated" && msg.data.deleted
             )
           );
         }

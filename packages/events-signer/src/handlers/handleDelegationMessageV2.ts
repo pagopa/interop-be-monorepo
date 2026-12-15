@@ -81,6 +81,17 @@ export const handleDelegationMessageV2 = async (
           );
         }
       )
+      .with({ type: "MaintenanceDelegationRemediated" }, (event) => {
+        if (!event.data.delegation?.id) {
+          throw missingKafkaMessageDataError("delegationId", event.type);
+        }
+        allDelegationDataToStore.push({
+          event_name: event.type,
+          id: event.data.delegation.id,
+          eventTimestamp: timestamp,
+          correlationId,
+        });
+      })
       .exhaustive();
   }
 

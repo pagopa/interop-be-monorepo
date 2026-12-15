@@ -57,5 +57,11 @@ export async function handleMessageV2(
         );
       }
     )
+    .with({ type: "MaintenanceAgreementRemediated" }, async (message) => {
+      if (message.data.deleted) {
+        return;
+      }
+      await agreementWriterService.upsertAgreement(agreement, message.version);
+    })
     .exhaustive();
 }

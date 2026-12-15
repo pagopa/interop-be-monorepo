@@ -80,7 +80,8 @@ export async function handleEServiceTemplateEvent(
           "EServiceTemplateVersionActivated",
           "EServiceTemplatePersonalDataFlagUpdatedAfterPublication",
           "EServiceTemplateVersionAsyncExchangeCallbackInterfaceAdded",
-          "EServiceTemplateVersionAsyncExchangeCallbackInterfaceDeleted"
+          "EServiceTemplateVersionAsyncExchangeCallbackInterfaceDeleted",
+          "MaintenanceEServiceTemplateRemediated"
         ),
       },
       () => {

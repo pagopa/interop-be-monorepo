@@ -49,6 +49,7 @@ import {
   PurposeRiskAnalysisRejectedV2,
   PurposeRiskAnalysisFormEditedV2,
   PurposeRiskAnalysisSelfAssignedV2,
+  MaintenancePurposeRemediatedV2,
 } from "../gen/v2/purpose/events.js";
 import { protobufDecoder } from "../protobuf/protobuf.js";
 
@@ -197,6 +198,9 @@ export function purposeEventToBinaryDataV2(event: PurposeEventV2): Uint8Array {
       { type: "MaintenancePurposeRiskAnalysisFixReviewerWorkflow" },
       ({ data }) =>
         MaintenancePurposeRiskAnalysisFixReviewerWorkflowV2.toBinary(data)
+    )
+    .with({ type: "MaintenancePurposeRemediated" }, ({ data }) =>
+      MaintenancePurposeRemediatedV2.toBinary(data)
     )
     .exhaustive();
 }
@@ -425,6 +429,11 @@ export const PurposeEventV2 = z.discriminatedUnion("type", [
     event_version: z.literal(2),
     type: z.literal("MaintenancePurposeRiskAnalysisFixReviewerWorkflow"),
     data: protobufDecoder(MaintenancePurposeRiskAnalysisFixReviewerWorkflowV2),
+  }),
+  z.object({
+    event_version: z.literal(2),
+    type: z.literal("MaintenancePurposeRemediated"),
+    data: protobufDecoder(MaintenancePurposeRemediatedV2),
   }),
 ]);
 export type PurposeEventV2 = z.infer<typeof PurposeEventV2>;

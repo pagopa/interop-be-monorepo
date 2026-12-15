@@ -40,7 +40,9 @@ async function processMessage(kafkaMessage: EachMessagePayload): Promise<void> {
       );
 
       const event = toCatalogItemEventNotification(decodedMessage);
-      const message = buildCatalogMessage(decodedMessage, event);
+      const message = event
+        ? buildCatalogMessage(decodedMessage, event)
+        : undefined;
       return { decodedMessage, message };
     })
     .with(config.purposeTopic, () => {

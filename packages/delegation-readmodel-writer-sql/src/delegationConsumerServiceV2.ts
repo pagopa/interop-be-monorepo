@@ -33,5 +33,17 @@ export async function handleMessageV2(
         );
       }
     )
+    .with({ type: "MaintenanceDelegationRemediated" }, async (message) => {
+      if (message.data.deleted) {
+        return;
+      }
+      if (!message.data.delegation) {
+        throw missingKafkaMessageDataError("delegation", message.type);
+      }
+      await delegationWriterService.upsertDelegation(
+        fromDelegationV2(message.data.delegation),
+        message.version
+      );
+    })
     .exhaustive();
 }

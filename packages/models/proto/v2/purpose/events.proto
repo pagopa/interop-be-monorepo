@@ -160,3 +160,9 @@ message PurposeRiskAnalysisSelfAssignedV2 {
 message MaintenancePurposeRiskAnalysisFixReviewerWorkflowV2 {
   PurposeV2 purpose = 1;
 }
+
+message MaintenancePurposeRemediatedV2 {
+  string remediationId = 1;
+  PurposeV2 purpose = 2;
+  bool deleted = 3;
+}

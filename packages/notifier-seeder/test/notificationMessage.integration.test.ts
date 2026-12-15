@@ -147,7 +147,8 @@ describe("Notification tests", async () => {
 
       const catalogMessage = buildCatalogMessage(
         catalogEventEnvelope,
-        CatalogItemEventNotification
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        CatalogItemEventNotification!
       );
       await queueWriter.send(catalogMessage, genericLogger);
 

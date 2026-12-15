@@ -85,6 +85,7 @@ import {
   EServiceDescriptorArchivingRequestedByDelegateV2,
   EServiceDescriptorArchivingRequestRejectedByDelegatorV2,
   EServiceDescriptorUpdatedByRevokedDelegationV2,
+  MaintenanceEServiceRemediatedV2,
 } from "../gen/v2/eservice/events.js";
 import { protobufDecoder } from "../protobuf/protobuf.js";
 
@@ -381,6 +382,9 @@ export function catalogEventToBinaryDataV2(event: EServiceEventV2): Uint8Array {
       { type: "EServiceDescriptorRestoredToDraftByRevokedDelegation" },
       ({ data }) =>
         EServiceDescriptorUpdatedByRevokedDelegationV2.toBinary(data)
+    )
+    .with({ type: "MaintenanceEServiceRemediated" }, ({ data }) =>
+      MaintenanceEServiceRemediatedV2.toBinary(data)
     )
     .exhaustive();
 }
@@ -809,6 +813,11 @@ export const EServiceEventV2 = z.discriminatedUnion("type", [
     event_version: z.literal(2),
     type: z.literal("EServiceDescriptorRestoredToDraftByRevokedDelegation"),
     data: protobufDecoder(EServiceDescriptorUpdatedByRevokedDelegationV2),
+  }),
+  z.object({
+    event_version: z.literal(2),
+    type: z.literal("MaintenanceEServiceRemediated"),
+    data: protobufDecoder(MaintenanceEServiceRemediatedV2),
   }),
 ]);
 export type EServiceEventV2 = z.infer<typeof EServiceEventV2>;

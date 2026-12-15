@@ -166,4 +166,36 @@ describe("toCatalogItemEventNotification", () => {
       },
     });
   });
+
+  it.each([false, true])(
+    "should ignore the MaintenanceEServiceRemediated event (deleted: %s)",
+    (deleted) => {
+      const result = toCatalogItemEventNotification({
+        sequence_num: 1,
+        stream_id: eserviceId,
+        version: 2,
+        correlation_id: generateId(),
+        log_date: new Date(),
+        event_version: 2,
+        type: "MaintenanceEServiceRemediated",
+        data: {
+          remediationId: generateId(),
+          eservice: toEServiceV2({
+            id: eserviceId,
+            producerId,
+            name: "eservice",
+            description: "description",
+            technology: technology.rest,
+            descriptors: [],
+            createdAt: new Date(),
+            riskAnalysis: [],
+            mode: eserviceMode.deliver,
+          }),
+          deleted,
+        },
+      });
+
+      expect(result).toBeUndefined();
+    }
+  );
 });

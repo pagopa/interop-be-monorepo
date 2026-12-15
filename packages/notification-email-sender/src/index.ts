@@ -178,7 +178,8 @@ export async function handleCatalogMessage(
           "EServiceDescriptorArchivingRequestCanceledByRevokedDelegation",
           "MaintenanceEServicePersonalDataFlagReset",
           "MaintenanceEServiceDescriptorUnarchived",
-          "EServiceDescriptorRestoredToDraftByRevokedDelegation"
+          "EServiceDescriptorRestoredToDraftByRevokedDelegation",
+          "MaintenanceEServiceRemediated"
         ),
       },
       () => {
@@ -276,7 +277,8 @@ export async function handlePurposeMessage(
           "PurposeRiskAnalysisSigned",
           "PurposeRiskAnalysisRejected",
           "PurposeRiskAnalysisFormEdited",
-          "MaintenancePurposeRiskAnalysisFixReviewerWorkflow"
+          "MaintenancePurposeRiskAnalysisFixReviewerWorkflow",
+          "MaintenancePurposeRemediated"
         ),
       },
       () => {
@@ -346,7 +348,8 @@ export async function handleAgreementMessage(
           "AgreementDeletedByRevokedDelegation",
           "AgreementArchivedByRevokedDelegation",
           "AgreementContractGenerated",
-          "AgreementSignedContractGenerated"
+          "AgreementSignedContractGenerated",
+          "MaintenanceAgreementRemediated"
         ),
       },
       () => {

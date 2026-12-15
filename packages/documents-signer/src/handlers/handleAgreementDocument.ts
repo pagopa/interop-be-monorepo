@@ -118,7 +118,8 @@ export async function handleAgreementDocument(
           "AgreementSuspendedByConsumer",
           "AgreementSuspendedByPlatform",
           "AgreementRejected",
-          "AgreementSignedContractGenerated"
+          "AgreementSignedContractGenerated",
+          "MaintenanceAgreementRemediated"
         ),
       },
       () => Promise.resolve()

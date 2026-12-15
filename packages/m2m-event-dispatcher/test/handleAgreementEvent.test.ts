@@ -155,7 +155,11 @@ describe("handleAgreementEvent test", async () => {
                 /**
                  * Not handled events
                  */
-                .with("AgreementContractGenerated", () => undefined)
+                .with(
+                  "AgreementContractGenerated",
+                  "MaintenanceAgreementRemediated",
+                  () => undefined
+                )
                 .exhaustive();
 
               await handleAgreementEvent(

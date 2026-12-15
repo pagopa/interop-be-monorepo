@@ -33,6 +33,7 @@ const eventV2TypeMapper = (
       "AgreementArchivedByRevokedDelegation",
       "AgreementContractGenerated",
       "AgreementSignedContractGenerated",
+      "MaintenanceAgreementRemediated",
       () => "agreement_updated"
     )
     .with(

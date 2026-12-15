@@ -4,6 +4,7 @@ import {
   AttributeEventEnvelope,
   toAttributeV1,
   AttributeEvent,
+  generateId,
 } from "pagopa-interop-models";
 import { match } from "ts-pattern";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +25,11 @@ describe("handleAttributeEvent test", async () => {
     vi.clearAllMocks();
   });
 
-  it.each(AttributeEvent.options.map((o) => o.shape.type.value))(
+  it.each(
+    AttributeEvent.options
+      .map((o) => o.shape.type.value)
+      .filter((type) => type !== "MaintenanceAttributeRemediated")
+  )(
     "should write %s M2M event with the right visibility",
     async (eventType: AttributeEvent["type"]) => {
       const message = {
@@ -54,6 +59,8 @@ describe("handleAttributeEvent test", async () => {
           resourceVersion: message.version,
           attributeId: attribute.id,
         }))
+        // Filtered out above: covered by a dedicated test
+        .with("MaintenanceAttributeRemediated", async () => undefined)
         .exhaustive();
 
       await handleAttributeEvent(
@@ -70,6 +77,31 @@ describe("handleAttributeEvent test", async () => {
       expect(actualM2MEvent).toEqual(expectedM2MEvent);
     }
   );
+
+  it("should skip M2M event creation for MaintenanceAttributeRemediated", async () => {
+    const message = {
+      ...getMockEventEnvelopeCommons(),
+      stream_id: attribute.id,
+      type: "MaintenanceAttributeRemediated",
+      event_version: 1,
+      data: {
+        remediationId: generateId(),
+        attribute: toAttributeV1(attribute),
+        deleted: false,
+      },
+    } as AttributeEventEnvelope;
+
+    await handleAttributeEvent(
+      message,
+      new Date(),
+      genericLogger,
+      testM2mEventWriterService
+    );
+
+    expect(
+      testM2mEventWriterService.insertAttributeM2MEvent
+    ).not.toHaveBeenCalled();
+  });
 
   it("should not write the event if the same resource version is already present", async () => {
     const message = {

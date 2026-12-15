@@ -65,5 +65,11 @@ export async function handleMessageV2(
         await purposeWriterService.upsertPurpose(purpose, message.version);
       }
     )
+    .with({ type: "MaintenancePurposeRemediated" }, async (message) => {
+      if (message.data.deleted) {
+        return;
+      }
+      await purposeWriterService.upsertPurpose(purpose, message.version);
+    })
     .exhaustive();
 }

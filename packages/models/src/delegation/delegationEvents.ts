@@ -13,6 +13,7 @@ import {
   ConsumerDelegationRevokedV2,
   DelegationContractGeneratedV2,
   DelegationSignedContractGeneratedV2,
+  MaintenanceDelegationRemediatedV2,
 } from "../gen/v2/delegation/events.js";
 import { protobufDecoder } from "../protobuf/protobuf.js";
 
@@ -67,6 +68,11 @@ export const DelegationEventV2 = z.discriminatedUnion("type", [
     type: z.literal("DelegationSignedContractGenerated"),
     data: protobufDecoder(DelegationSignedContractGeneratedV2),
   }),
+  z.object({
+    event_version: z.literal(2),
+    type: z.literal("MaintenanceDelegationRemediated"),
+    data: protobufDecoder(MaintenanceDelegationRemediatedV2),
+  }),
 ]);
 
 export type DelegationEventV2 = z.infer<typeof DelegationEventV2>;
@@ -104,6 +110,9 @@ export function delegationEventToBinaryDataV2(
     )
     .with({ type: "DelegationSignedContractGenerated" }, ({ data }) =>
       DelegationSignedContractGeneratedV2.toBinary(data)
+    )
+    .with({ type: "MaintenanceDelegationRemediated" }, ({ data }) =>
+      MaintenanceDelegationRemediatedV2.toBinary(data)
     )
     .exhaustive();
 }

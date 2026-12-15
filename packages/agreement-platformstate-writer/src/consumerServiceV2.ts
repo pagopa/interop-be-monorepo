@@ -289,6 +289,7 @@ export async function handleMessageV2(
       { type: "AgreementDeletedByRevokedDelegation" },
       { type: "AgreementContractGenerated" },
       { type: "AgreementSignedContractGenerated" },
+      { type: "MaintenanceAgreementRemediated" },
       () => Promise.resolve()
     )
     .exhaustive();

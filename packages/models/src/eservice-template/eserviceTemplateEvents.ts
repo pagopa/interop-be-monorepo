@@ -29,6 +29,7 @@ import {
   EServiceTemplatePersonalDataFlagUpdatedAfterPublicationV2,
   EServiceTemplateVersionAsyncExchangeCallbackInterfaceAddedV2,
   EServiceTemplateVersionAsyncExchangeCallbackInterfaceDeletedV2,
+  MaintenanceEServiceTemplateRemediatedV2,
 } from "../gen/v2/eservice-template/events.js";
 import { protobufDecoder } from "../protobuf/protobuf.js";
 
@@ -175,6 +176,11 @@ export const EServiceTemplateEventV2 = z.discriminatedUnion("type", [
       EServiceTemplateVersionAsyncExchangeCallbackInterfaceDeletedV2
     ),
   }),
+  z.object({
+    event_version: z.literal(2),
+    type: z.literal("MaintenanceEServiceTemplateRemediated"),
+    data: protobufDecoder(MaintenanceEServiceTemplateRemediatedV2),
+  }),
 ]);
 
 export type EServiceTemplateEventV2 = z.infer<typeof EServiceTemplateEventV2>;
@@ -276,6 +282,9 @@ export function eserviceTemplateEventToBinaryDataV2(
         EServiceTemplateVersionAsyncExchangeCallbackInterfaceDeletedV2.toBinary(
           data
         )
+    )
+    .with({ type: "MaintenanceEServiceTemplateRemediated" }, ({ data }) =>
+      MaintenanceEServiceTemplateRemediatedV2.toBinary(data)
     )
     .exhaustive();
 }

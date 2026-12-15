@@ -60,10 +60,27 @@ export async function handleMessageV2(
           "ClientUserAdded",
           "ClientUserDeleted",
           "ClientPurposeAdded",
-          "ClientPurposeRemoved"
+          "ClientPurposeRemoved",
+          "MaintenanceClientRemediated"
         ),
       },
       () => Promise.resolve
+    )
+    .with(
+      { type: "MaintenanceProducerKeychainRemediated" },
+      async (message) => {
+        if (message.data.deleted) {
+          return;
+        }
+        const producerKeychain = message.data.producerKeychain;
+        if (!producerKeychain) {
+          throw missingKafkaMessageDataError("producerKeychain", message.type);
+        }
+        await producerKeychainWriterService.upsertProducerKeychain(
+          fromProducerKeychainV2(producerKeychain),
+          message.version
+        );
+      }
     )
     .exhaustive();
 }

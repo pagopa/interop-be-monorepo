@@ -100,7 +100,8 @@ export async function handlePurposeTemplateMessageV2(
           "PurposeTemplateSuspended",
           "PurposeTemplateUnsuspended",
           "RiskAnalysisTemplateDocumentGenerated",
-          "RiskAnalysisTemplateSignedDocumentGenerated"
+          "RiskAnalysisTemplateSignedDocumentGenerated",
+          "MaintenancePurposeTemplateRemediated"
         ),
       },
       () => Promise.resolve()

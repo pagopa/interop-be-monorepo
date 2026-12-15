@@ -126,5 +126,17 @@ export async function handleMessageV2(
         }
       );
     })
+    .with({ type: "MaintenancePurposeTemplateRemediated" }, async (msg) => {
+      if (msg.data.deleted) {
+        return;
+      }
+      if (!msg.data.purposeTemplate) {
+        throw missingKafkaMessageDataError("purposeTemplate", msg.type);
+      }
+      await purposeTemplateWriterService.upsertPurposeTemplate(
+        fromPurposeTemplateV2(msg.data.purposeTemplate),
+        msg.version
+      );
+    })
     .exhaustive();
 }

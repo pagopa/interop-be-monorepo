@@ -30,7 +30,9 @@ describe("handleEServiceTemplateEvent test", async () => {
   const eserviceTemplateEventTypes = EServiceTemplateEventV2.options
     .map((o) => o.shape.type.value)
     .filter(
-      (type) => type !== "MaintenanceEServiceTemplateRiskAnalysisSetTenantKind"
+      (type) =>
+        type !== "MaintenanceEServiceTemplateRiskAnalysisSetTenantKind" &&
+        type !== "MaintenanceEServiceTemplateRemediated"
     );
 
   describe.each(eserviceTemplateEventTypes)(
@@ -198,7 +200,11 @@ describe("handleEServiceTemplateEvent test", async () => {
             ]
           )
           .with(
-            "MaintenanceEServiceTemplateRiskAnalysisSetTenantKind",
+            // Filtered out above: covered by dedicated tests
+            P.union(
+              "MaintenanceEServiceTemplateRiskAnalysisSetTenantKind",
+              "MaintenanceEServiceTemplateRemediated"
+            ),
             async () => [
               {
                 versions: [
@@ -287,6 +293,32 @@ describe("handleEServiceTemplateEvent test", async () => {
     await handleEServiceTemplateEvent(
       message,
       eventTimestamp,
+      genericLogger,
+      testM2mEventWriterService
+    );
+
+    expect(
+      testM2mEventWriterService.insertEServiceTemplateM2MEvent
+    ).toHaveBeenCalledTimes(0);
+  });
+
+  it("should skip M2M event creation for MaintenanceEServiceTemplateRemediated", async () => {
+    const eserviceTemplate = getMockEServiceTemplate();
+
+    const message = {
+      ...getMockEventEnvelopeCommons(),
+      stream_id: eserviceTemplate.id,
+      type: "MaintenanceEServiceTemplateRemediated",
+      data: {
+        remediationId: generateId(),
+        eserviceTemplate: toEServiceTemplateV2(eserviceTemplate),
+        deleted: false,
+      },
+    } as EServiceTemplateEventEnvelopeV2;
+
+    await handleEServiceTemplateEvent(
+      message,
+      new Date(),
       genericLogger,
       testM2mEventWriterService
     );

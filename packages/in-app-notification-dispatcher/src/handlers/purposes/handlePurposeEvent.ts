@@ -174,7 +174,8 @@ export async function handlePurposeEvent(
           "RiskAnalysisSignedDocumentGenerated",
           "MaintenancePurposeRiskAnalysisSetTenantKind",
           "PurposeRiskAnalysisFormEdited",
-          "MaintenancePurposeRiskAnalysisFixReviewerWorkflow"
+          "MaintenancePurposeRiskAnalysisFixReviewerWorkflow",
+          "MaintenancePurposeRemediated"
         ),
       },
       () => {

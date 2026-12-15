@@ -77,7 +77,9 @@ export async function handleMessageV2(
           "ProducerKeychainUserAdded",
           "ProducerKeychainUserDeleted",
           "ProducerKeychainEServiceAdded",
-          "ProducerKeychainEServiceRemoved"
+          "ProducerKeychainEServiceRemoved",
+          "MaintenanceClientRemediated",
+          "MaintenanceProducerKeychainRemediated"
         ),
       },
       () => Promise.resolve

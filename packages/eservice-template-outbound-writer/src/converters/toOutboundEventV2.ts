@@ -138,5 +138,12 @@ export function toOutboundEventV2(
       { type: "MaintenanceEServiceTemplateRiskAnalysisSetTenantKind" },
       () => undefined
     )
+    .with(
+      // TODO (PIN-11871): publish the remediation maintenance event, applying the
+      // same export filters of the domain, once @pagopa/interop-outbound-models
+      // includes it. Until then it is not propagated to the outbound topic.
+      { type: "MaintenanceEServiceTemplateRemediated" },
+      () => undefined
+    )
     .exhaustive();
 }
