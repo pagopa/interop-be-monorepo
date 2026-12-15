@@ -612,7 +612,7 @@ export function purposeServiceBuilder(
         throw purposeVersionNotFound(purposeId, versionId);
       }
 
-      if (!version.riskAnalysis) {
+      if (!version.signedContract) {
         if (
           version.state === purposeApi.PurposeVersionState.Values.ACTIVE ||
           version.state === purposeApi.PurposeVersionState.Values.SUSPENDED
@@ -622,12 +622,22 @@ export function purposeServiceBuilder(
         throw purposeVersionDocumentNotFound(purposeId, versionId);
       }
 
-      const name = basename(version.riskAnalysis.path);
+      const { data: signedDocument } =
+        await clients.purposeProcessClient.getRiskAnalysisSignedDocument({
+          params: {
+            purposeId,
+            versionId,
+            documentId: version.signedContract.id,
+          },
+          headers,
+        });
+
+      const name = basename(signedDocument.path);
 
       return downloadDocument(
-        { ...version.riskAnalysis, name },
+        { ...signedDocument, name },
         fileManager,
-        config.riskAnalysisDocumentsContainer,
+        config.purposeRiskAnalysisSignedDocumentsContainer,
         logger
       );
     },

@@ -57,6 +57,8 @@ describe("API GET /purposes/{purposeId}/versions/{versionId}/signedDocuments/{do
     authRole.ADMIN_ROLE,
     authRole.SUPPORT_ROLE,
     authRole.VIEWER_ROLE,
+    authRole.M2M_ROLE,
+    authRole.M2M_ADMIN_ROLE,
   ];
 
   it.each(authorizedRoles)(

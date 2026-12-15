@@ -10,7 +10,10 @@ import request from "supertest";
 import { describe, it, expect, vi } from "vitest";
 
 import { appBasePath } from "../../../src/config/appBasePath.js";
-import { agreementContractNotFound } from "../../../src/model/errors.js";
+import {
+  agreementContractNotFound,
+  agreementContractNotReady,
+} from "../../../src/model/errors.js";
 import { getMockDownloadedDocument } from "../../mockUtils.js";
 import {
   testExpectedMultipartResponse,
@@ -111,5 +114,16 @@ describe("GET /agreements/:agreementId/contract router test", () => {
     const res = await makeRequest(token, generateId());
 
     expect(res.status).toBe(404);
+  });
+
+  it("Should return 503 if the agreement contract is not ready", async () => {
+    mockAgreementService.downloadAgreementConsumerContract = vi
+      .fn()
+      .mockRejectedValue(agreementContractNotReady(generateId()));
+
+    const token = generateToken(authRole.M2M_ADMIN_ROLE);
+    const res = await makeRequest(token, generateId());
+
+    expect(res.status).toBe(503);
   });
 });
