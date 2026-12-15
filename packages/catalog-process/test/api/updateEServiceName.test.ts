@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { catalogApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockDescriptor,
@@ -23,7 +27,6 @@ import {
   eServiceUpdateSameNameConflict,
   eServiceNameDuplicateForProducer,
   eServiceNotFound,
-  personalDataRejected,
   eserviceTemplateNameConflict,
   eserviceWithoutValidDescriptors,
   templateInstanceNotAllowed,
@@ -95,7 +98,7 @@ describe("API /eservices/{eServiceId}/name/update authorization test", () => {
   it("maps personal data rejection to public 400 / 001-0079", async () => {
     catalogService.updateEServiceName = vi
       .fn()
-      .mockRejectedValueOnce(personalDataRejected());
+      .mockRejectedValueOnce(personalDataRejectedApiError());
     const res = await makeRequest(
       generateToken(authRole.ADMIN_ROLE),
       mockEService.id

@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { catalogApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockDescriptor,
@@ -14,7 +18,6 @@ import { describe, it, expect, vi } from "vitest";
 import { eServiceToApiEService } from "../../src/model/domain/apiConverter.js";
 import {
   eServiceNameDuplicateForProducer,
-  personalDataRejected,
   eserviceTemplateNameConflict,
   inconsistentDailyCalls,
   invalidDelegationFlags,
@@ -92,7 +95,7 @@ describe("API /eservices authorization test", () => {
   it("maps personal data rejection to public 400 / 001-0079", async () => {
     catalogService.createEService = vi
       .fn()
-      .mockRejectedValueOnce(personalDataRejected());
+      .mockRejectedValueOnce(personalDataRejectedApiError());
     const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
     expect(res.status).toBe(400);
     expect(res.body.errors).toEqual([
