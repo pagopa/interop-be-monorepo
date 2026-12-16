@@ -34,17 +34,22 @@ Alphanumeric candidates are whole Moo tokens of Unicode letters, marks, numbers 
 ## Isolated BardsAI core (not used by `/detect`)
 
 `src/services/bardsAi/model.ts` exposes an explicit async `bardsAiAdapterBuilder({ modelRoot })`.
-Build once and reuse its `analyzeText(text)` method. It returns internal native labels
-(e.g. `PERSON_NAME`) and UTF-16 `[start, end)` spans, without copying candidate text.
+Build once and reuse its `analyzeText(text)` method. It returns only native
+`PERSON_NAME` spans with UTF-16 `[start, end)` offsets, without copying candidate
+text. All native labels compete during scoring. Email matches only suppress
+overlapping name spans. Future iterations can add categories and their own
+validation rules to complement the deterministic checks.
 There is no public category mapping, HTTP wiring, new persistence or accuracy claim.
 Initialization and inference errors are fixed typed internal errors, without raw causes.
 The inherited 512-token guard is internal; product handling of long texts is deferred.
 
 Provide a local root containing `bardsai/eu-pii-anonimization-multilang-v2/` with
 `config.json`, `tokenizer_config.json`, `tokenizer.json` and `onnx/model_quantized.onnx`.
-The pinned revision is `07a9a69b0d75c551f5f9450b290f864bfc7dfb51`, CPU/q8.
-No assets are downloaded automatically or stored in this repository. Remote loading
-and browser/filesystem caches are disabled. The opt-in smoke validates the manifest's
+Prepare the assets from the revision pinned in `src/config/bardsAi-model-manifest.json`.
+Transformers.js loads the supplied local files as-is, on CPU with q8 weights.
+The adapter applies the process-wide Transformers.js offline policy before loading:
+remote loading and browser, filesystem, and custom caches are disabled. Each
+loader also requires local files. The opt-in smoke validates the manifest's
 four file sizes and two SHA-256 digests before loading; the other two files have no
 manifest digest, so this is not complete cryptographic asset verification.
 
@@ -71,7 +76,7 @@ adapter, checks one initialization, sanitized failures, and blocks JS fetch/sock
 network attempts. It is not an OS-level network sandbox. The ordinary API/auth test
 runners exclude this asset-dependent smoke. Test typechecking includes it via `check`.
 The decoder is the PoC's Apache-2.0 TypeScript port of BardsAI's official `word_re`
-decoder, including its native span post-processing (not PoC business rules/mapping).
+decoder, with span post-processing scoped to person names.
 Attribution is retained in `decoder.ts`; the license is in `src/services/bardsAi/LICENSE`.
 
 ## S3 storage configuration

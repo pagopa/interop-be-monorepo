@@ -1,52 +1,33 @@
+// SPDX-License-Identifier: Apache-2.0
+// https://huggingface.co/spaces/bardsai/eu-pii-anonymization-demo/raw/main/pii.js
+// Interop adaptations: typed inputs, externally supplied token IDs and label catalog,
+// span-only output, and validation of logits before decoding. See ./LICENSE.
 import { Tensor } from "@huggingface/transformers";
 
-// SPDX-License-Identifier: Apache-2.0
-// Ported from free-text-personal-data-check a8af59adb8baf65e7f98b37e76c120e75dd0f26d.
-// Interop changes: formatting, return annotation and lint-only escape/comment edits.
-// TypeScript/Node port of BardsAI's official JavaScript word_re decoder:
-// https://huggingface.co/spaces/bardsai/eu-pii-anonymization-demo/raw/main/pii.js
-// Upstream model/demo license: Apache-2.0. Decoder behavior is kept separate
-// from application category mapping and policy.
+const WINDOW_BODY_SIZE = 510;
+const WINDOW_OVERLAP = 128;
+const WINDOW_STEP = WINDOW_BODY_SIZE - WINDOW_OVERLAP;
+
 const WORD = /[^\s,;|"<>()[\]{}*^]+/gu;
 const EMAIL =
   /(?<![\p{L}\p{N}_.+-])[\p{L}\p{N}_.+-]+@[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.[A-Za-z]{2,}(?![\p{L}\p{N}_-])/gu;
-const W = "[\\p{L}\\p{N}_]";
-const URLISH = new RegExp(
-  `(https?://|www\\.|${W}\\.[a-z]{2,}(?!${W})|/${W})`,
-  "iu"
-);
-const ID_TYPES = new Set([
-  "PERSON_IDENTIFIER",
-  "BANK_ACCOUNT_IDENTIFIER",
-  "PAYMENT_CARD",
-  "ACCOUNT_IDENTIFIER",
-  "DOCUMENT_IDENTIFIER",
-  "VEHICLE_IDENTIFIER",
-]);
 const isSpace = (value: string): boolean => /\s/u.test(value);
-const isDigit = (value: string): boolean => /\p{Nd}/u.test(value);
 const utf8Length = (point: number): number =>
   point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
 
 type Offset = [number, number];
-export type DecoderEntity = Readonly<{
+// Native labels and UTF-16 offsets; the HTTP category vocabulary is separate.
+export type NativeEntity = Readonly<{
   start: number;
   end: number;
   label: string;
-  text: string;
 }>;
-type Tokenizer = Readonly<{
-  encode(
-    text: string,
-    options: Readonly<{ add_special_tokens: false }>
-  ): number[];
-  get_vocab(): Map<string, number> | Record<string, number>;
-}>;
-type Model = ((
+type Vocabulary =
+  | ReadonlyMap<string, number>
+  | Readonly<Record<string, number>>;
+type Model = (
   inputs: Readonly<Record<string, Tensor>>
-) => Promise<{ logits: { data: ArrayLike<number> } }>) & {
-  config: { id2label: Record<string | number, string> };
-};
+) => Promise<{ logits: { data: ArrayLike<number> } }>;
 
 export function tokenOffsets(
   text: string,
@@ -93,19 +74,6 @@ export function tokenOffsets(
   return offsets;
 }
 
-function valid(
-  text: string,
-  start: number,
-  end: number,
-  type: string
-): boolean {
-  const value = text.slice(start, end);
-  const digits = [...value].filter(isDigit).length;
-  if (type === "IDENTIFYING_LINK") return URLISH.test(value);
-  if (type === "PHONE_NUMBER") return digits >= 5;
-  if (ID_TYPES.has(type)) return digits >= 2;
-  return true;
-}
 function stripped(value: string, chars: string): string {
   let start = 0,
     end = value.length;
@@ -115,7 +83,6 @@ function stripped(value: string, chars: string): string {
 }
 
 export class BardsAiDecoder {
-  readonly #tokenizer: Tokenizer;
   readonly #model: Model;
   readonly #labels: readonly string[];
   readonly #types: readonly string[];
@@ -126,16 +93,16 @@ export class BardsAiDecoder {
   readonly #eos: number;
 
   constructor({
-    tokenizer,
+    vocabulary,
     model,
-  }: Readonly<{ tokenizer: Tokenizer; model: Model }>) {
-    this.#tokenizer = tokenizer;
+    labels,
+  }: Readonly<{
+    vocabulary: Vocabulary;
+    model: Model;
+    labels: readonly string[];
+  }>) {
     this.#model = model;
-    const id2label = model.config.id2label;
-    this.#labels = Object.keys(id2label)
-      .map(Number)
-      .sort((a, b) => a - b)
-      .map((key) => id2label[key]);
+    this.#labels = labels;
     this.#types = [
       ...new Set(
         this.#labels
@@ -154,8 +121,8 @@ export class BardsAiDecoder {
     this.#isBeginning = this.#labels.map(
       (label) => label.startsWith("B-") || label.startsWith("S-")
     );
-    const vocab = tokenizer.get_vocab();
-    const entries = vocab instanceof Map ? [...vocab] : Object.entries(vocab);
+    const entries =
+      vocabulary instanceof Map ? [...vocabulary] : Object.entries(vocabulary);
     const idToToken: string[] = [];
     for (const [token, id] of entries) idToToken[id] = token;
     this.#idToToken = idToToken;
@@ -168,13 +135,15 @@ export class BardsAiDecoder {
     this.#eos = eos;
   }
 
-  async #charProbabilities(text: string): Promise<{
+  async #charProbabilities(
+    text: string,
+    ids: readonly number[]
+  ): Promise<{
     accumulated: Float64Array;
     count: Float64Array;
     beginningMass: Float64Array;
     width: number;
   }> {
-    const ids = this.#tokenizer.encode(text, { add_special_tokens: false });
     const offsets = tokenOffsets(
       text,
       ids.map((id) => this.#idToToken[id] ?? "")
@@ -184,10 +153,8 @@ export class BardsAiDecoder {
     const accumulated = new Float64Array(text.length * width),
       count = new Float64Array(text.length),
       beginningMass = new Float64Array(text.length);
-    const body = 510,
-      step = 382;
-    for (let start = 0; ; start += step) {
-      const chunk = ids.slice(start, start + body);
+    for (let start = 0; ; start += WINDOW_STEP) {
+      const chunk = ids.slice(start, start + WINDOW_BODY_SIZE);
       const input = [this.#bos, ...chunk, this.#eos].map(BigInt);
       const shape = [1, input.length];
       const output = await this.#model({
@@ -232,15 +199,18 @@ export class BardsAiDecoder {
         count[spanStart] += 1;
         beginningMass[spanStart] += beginning;
       }
-      if (start + body >= ids.length) break;
+      if (start + WINDOW_BODY_SIZE >= ids.length) break;
     }
     return { accumulated, count, beginningMass, width };
   }
 
-  async #wordSpans(text: string): Promise<[number, number, string][]> {
+  async #wordSpans(
+    text: string,
+    ids: readonly number[]
+  ): Promise<NativeEntity[]> {
     const { accumulated, count, beginningMass, width } =
-      await this.#charProbabilities(text);
-    const spans: [number, number, string][] = [];
+      await this.#charProbabilities(text, ids);
+    const spans: NativeEntity[] = [];
     for (const match of text.matchAll(WORD)) {
       let start = match.index,
         end = match.index + match[0].length;
@@ -265,42 +235,40 @@ export class BardsAiDecoder {
           winner = column;
       if (winner === this.#types.length) continue;
       const beginning = beginningMass[first] / Math.max(count[first], 1);
-      const type = this.#types[winner],
-        previous = spans.at(-1);
+      const label = this.#types[winner];
+      const previous = spans.at(-1);
+      const gap = previous ? text.slice(previous.end, start) : "";
       if (
         previous &&
-        previous[2] === type &&
-        stripped(text.slice(previous[1], start), " ,-/.()") === "" &&
-        !text.slice(previous[1], start).includes("\n\n") &&
+        previous.label === label &&
+        stripped(gap, " ,-/.()") === "" &&
+        !gap.includes("\n\n") &&
         beginning < 0.5
       )
-        previous[1] = end;
-      else spans.push([start, end, type]);
+        spans[spans.length - 1] = { start: previous.start, end, label };
+      else spans.push({ start, end, label });
     }
     return spans;
   }
 
-  async predict(text: string): Promise<readonly DecoderEntity[]> {
+  async predict(
+    text: string,
+    ids: readonly number[]
+  ): Promise<readonly NativeEntity[]> {
     if (!text.trim()) return [];
-    let spans = (await this.#wordSpans(text)).filter((span) =>
-      valid(text, ...span)
-    );
-    const emails = [...text.matchAll(EMAIL)].map(
-      (match): Offset => [match.index, match.index + match[0].length]
-    );
-    if (emails.length)
-      spans = spans
-        .filter(
-          (span) =>
-            !emails.some(([start, end]) => span[0] < end && start < span[1])
-        )
-        .concat(emails.map(([start, end]) => [start, end, "EMAIL_ADDRESS"]));
-    spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    return spans.map(([start, end, label]) => ({
-      start,
-      end,
-      label,
-      text: text.slice(start, end),
+    // Keep all labels in the scoring; this iteration emits only PERSON_NAME.
+    // Future iterations can add categories and their own validation rules to
+    // complement the deterministic checks.
+    const spans = await this.#wordSpans(text, ids);
+    // Email matches only suppress overlapping names.
+    const emails = [...text.matchAll(EMAIL)].map((match) => ({
+      start: match.index,
+      end: match.index + match[0].length,
     }));
+    return spans.filter(
+      (span) =>
+        span.label === "PERSON_NAME" &&
+        !emails.some(({ start, end }) => span.start < end && start < span.end)
+    );
   }
 }

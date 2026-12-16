@@ -4,20 +4,37 @@ import {
   env,
 } from "@huggingface/transformers";
 import { resolve } from "node:path";
+import { z } from "zod";
 
-import { BARDS_AI_CONFIG } from "../../config/bardsAiConfig.js";
+import {
+  BARDS_AI_CONFIG,
+  BARDS_AI_OFFLINE_ENV,
+} from "../../config/bardsAiConfig.js";
 import {
   bardsAiInferenceFailed,
   bardsAiInitializationFailed,
 } from "../../model/errors.js";
-import { BardsAiDecoder } from "./decoder.js";
+import { BardsAiDecoder, type NativeEntity } from "./decoder.js";
 
-// Native model labels and UTF-16 spans only: not the public PiiCategory vocabulary.
-export type NativeEntity = Readonly<{
-  start: number;
-  end: number;
-  label: string;
-}>;
+const modelConfigSchema = z.object({
+  id2label: z.record(
+    z.string().regex(/^(?:0|[1-9][0-9]*)$/u),
+    z.string().min(1)
+  ),
+});
+
+function readModelLabels(config: unknown): readonly string[] {
+  const { id2label } = modelConfigSchema.parse(config);
+  const labels = Object.values(id2label);
+  if (
+    labels.length === 0 ||
+    !Object.keys(id2label).every((key, index) => key === String(index))
+  ) {
+    throw bardsAiInitializationFailed();
+  }
+  return labels;
+}
+
 export type BardsAiModel = Readonly<{
   analyzeText(text: string): Promise<readonly NativeEntity[]>;
 }>;
@@ -26,13 +43,11 @@ export async function bardsAiAdapterBuilder({
   modelRoot,
 }: Readonly<{ modelRoot: string }>): Promise<BardsAiModel> {
   try {
-    env.allowRemoteModels = false;
-    env.allowLocalModels = true;
-    env.useBrowserCache = false;
-    env.useFSCache = false;
+    // Transformers.js shares this runtime policy across the process.
+    Object.assign(env, BARDS_AI_OFFLINE_ENV);
     // Absolute per-instance path avoids changing Transformers' global localModelPath.
     const modelPath = resolve(modelRoot, BARDS_AI_CONFIG.modelId);
-    const [rawTokenizer, rawModel] = await Promise.all([
+    const [tokenizer, model] = await Promise.all([
       AutoTokenizer.from_pretrained(
         modelPath,
         BARDS_AI_CONFIG.tokenizerOptions
@@ -42,27 +57,23 @@ export async function bardsAiAdapterBuilder({
         BARDS_AI_CONFIG.modelOptions
       ),
     ]);
-    type DecoderOptions = ConstructorParameters<typeof BardsAiDecoder>[0];
-    const tokenizer = rawTokenizer as unknown as DecoderOptions["tokenizer"];
+
     const decoder = new BardsAiDecoder({
-      tokenizer,
-      model: rawModel as unknown as DecoderOptions["model"],
+      vocabulary: tokenizer.get_vocab(),
+      model,
+      labels: readModelLabels(model.config),
     });
     return {
       async analyzeText(text: string): Promise<readonly NativeEntity[]> {
         try {
-          const tokenCount = tokenizer.encode(text, {
+          const tokenIds = tokenizer.encode(text, {
             add_special_tokens: false,
-          }).length;
-          if (tokenCount > BARDS_AI_CONFIG.tokenBudget) {
+          });
+          if (tokenIds.length > BARDS_AI_CONFIG.tokenBudget) {
             throw bardsAiInferenceFailed();
           }
 
-          return (await decoder.predict(text)).map(({ start, end, label }) => ({
-            start,
-            end,
-            label,
-          }));
+          return await decoder.predict(text, tokenIds);
         } catch {
           // Dependency errors may include source text and raw diagnostics.
           throw bardsAiInferenceFailed();

@@ -4,31 +4,20 @@ import {
 } from "@huggingface/transformers";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { Socket } from "node:net";
 import { join } from "node:path";
 import { inspect } from "node:util";
 import { expect, it, vi } from "vitest";
 
-import { BARDS_AI_CONFIG } from "../../src/config/bardsAiConfig.js";
+import manifest from "../../src/config/bardsAi-model-manifest.json" with { type: "json" };
 import { bardsAiAdapterBuilder } from "../../src/services/bardsAi/model.js";
 
 it("runs the pinned real model offline on one reused adapter, with no diagnostics", async () => {
   const modelRoot = process.env.BARDSAI_MODEL_ROOT;
   if (!modelRoot)
     throw new Error("BARDSAI_MODEL_ROOT is required for this opt-in smoke");
-  const manifest = JSON.parse(
-    await readFile(
-      new URL("../../src/config/bardsAi-model-manifest.json", import.meta.url),
-      "utf8"
-    )
-  ) as {
-    model: string;
-    revision: string;
-    files: { path: string; size: number; sha256?: string }[];
-  };
-  expect(manifest.model).toBe(BARDS_AI_CONFIG.modelId);
-  expect(manifest.revision).toBe(BARDS_AI_CONFIG.revision);
+
   // Verify precisely the manifest's claims: four sizes, but only two digests.
   for (const file of manifest.files) {
     const path = join(modelRoot, manifest.model, file.path);
@@ -63,9 +52,7 @@ it("runs the pinned real model offline on one reused adapter, with no diagnostic
     const named = await adapter.analyzeText(
       "Contattare Ada Verdi per informazioni."
     );
-    expect(named.filter((entity) => entity.label === "PERSON_NAME")).toEqual([
-      { start: 11, end: 20, label: "PERSON_NAME" },
-    ]);
+    expect(named).toEqual([{ start: 11, end: 20, label: "PERSON_NAME" }]);
     expect(
       await adapter.analyzeText(
         "Servizio digitale per la consultazione dei dati pubblici."

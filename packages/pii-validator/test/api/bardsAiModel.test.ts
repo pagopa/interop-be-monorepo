@@ -1,6 +1,7 @@
 import {
   AutoModelForTokenClassification,
   AutoTokenizer,
+  type Tensor,
   env,
 } from "@huggingface/transformers";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +21,7 @@ vi.mock("@huggingface/transformers", async (importOriginal) => {
 const loadTokenizer = vi.mocked(AutoTokenizer.from_pretrained);
 const loadModel = vi.mocked(AutoModelForTokenClassification.from_pretrained);
 
-function dependencies() {
+function dependencies(onLoad?: () => void) {
   const tokenizer = {
     encode: vi.fn(() => [10]),
     get_vocab: () =>
@@ -31,7 +32,11 @@ function dependencies() {
       ]),
   };
   const model = Object.assign(
-    vi.fn(async () => ({
+    vi.fn<
+      (inputs: {
+        input_ids: Tensor;
+      }) => Promise<{ logits: { data: Float32Array } }>
+    >(async () => ({
       logits: {
         data: new Float32Array([-20, -20, 20, -20, 20, -20, -20, -20, 20]),
       },
@@ -41,16 +46,18 @@ function dependencies() {
     }
   );
   // Only the third-party loading boundary is mocked, not the decoder or adapter.
-  loadTokenizer.mockResolvedValue(
-    tokenizer as unknown as Awaited<
+  loadTokenizer.mockImplementation(async () => {
+    onLoad?.();
+    return tokenizer as unknown as Awaited<
       ReturnType<typeof AutoTokenizer.from_pretrained>
-    >
-  );
-  loadModel.mockResolvedValue(
-    model as unknown as Awaited<
+    >;
+  });
+  loadModel.mockImplementation(async () => {
+    onLoad?.();
+    return model as unknown as Awaited<
       ReturnType<typeof AutoModelForTokenClassification.from_pretrained>
-    >
-  );
+    >;
+  });
   return { tokenizer, model };
 }
 afterEach(() => {
@@ -59,6 +66,31 @@ afterEach(() => {
 });
 
 describe("isolated BardsAI adapter", () => {
+  const nonCanonicalLabelMap: unknown = JSON.parse(
+    '{"0":"O","__proto__":"B-PERSON_NAME"}'
+  );
+  it.each([
+    {},
+    { 0: "" },
+    { "01": "O" },
+    { 0: "O", 2: "B-PERSON_NAME" },
+    nonCanonicalLabelMap,
+  ])(
+    "rejects malformed model labels with a sanitized initialization error (%#)",
+    async (id2label) => {
+      const { model } = dependencies();
+      Object.assign(model, {
+        config: { id2label },
+      });
+      await expect(
+        bardsAiAdapterBuilder({ modelRoot: "/synthetic/models" })
+      ).rejects.toMatchObject({
+        code: "bardsAiInitializationFailed",
+        detail: "BardsAI initialization failed",
+      });
+    }
+  );
+
   it.each(["tokenizer", "model", "decoder"])(
     "sanitizes %s initialization failure",
     async (boundary) => {
@@ -117,27 +149,64 @@ describe("isolated BardsAI adapter", () => {
       code: "bardsAiInferenceFailed",
     });
     expect(model).not.toHaveBeenCalled();
-    tokenizer.encode.mockReturnValueOnce(Array.from({ length: 512 }, () => 10));
+    model.mockImplementation(async ({ input_ids }) => ({
+      logits: { data: new Float32Array(input_ids.dims[1] * 3) },
+    }));
+    tokenizer.encode.mockClear();
+    tokenizer.encode.mockReturnValue(Array.from({ length: 512 }, () => 10));
     await expect(adapter.analyzeText("Ada")).resolves.toBeDefined();
-    expect(model).toHaveBeenCalled();
+    expect(tokenizer.encode).toHaveBeenCalledTimes(1);
+    expect(model.mock.calls.map(([{ input_ids }]) => input_ids.dims)).toEqual([
+      [1, 512],
+      [1, 132],
+    ]);
   });
-  it("passes pinned local-only CPU/q8 options without a writable cache", async () => {
-    dependencies();
-    await bardsAiAdapterBuilder({ modelRoot: "/synthetic/models" });
-    const path = "/synthetic/models/bardsai/eu-pii-anonimization-multilang-v2";
-    const common = {
-      local_files_only: true,
-      revision: "07a9a69b0d75c551f5f9450b290f864bfc7dfb51",
+  it("applies the offline policy before both local loaders, without mutating it on import", async () => {
+    const conflictingPolicy = {
+      allowRemoteModels: true,
+      allowLocalModels: false,
+      useFSCache: true,
+      useBrowserCache: true,
+      useCustomCache: true,
     };
+    const offlinePolicy = {
+      allowRemoteModels: false,
+      allowLocalModels: true,
+      useFSCache: false,
+      useBrowserCache: false,
+      useCustomCache: false,
+    };
+    const readPolicy = () => ({
+      allowRemoteModels: env.allowRemoteModels,
+      allowLocalModels: env.allowLocalModels,
+      useFSCache: env.useFSCache,
+      useBrowserCache: env.useBrowserCache,
+      useCustomCache: env.useCustomCache,
+    });
+    const originalPolicy = readPolicy();
+    const observePolicy = vi.fn(readPolicy);
+    dependencies(observePolicy);
+    try {
+      Object.assign(env, conflictingPolicy);
+      vi.resetModules();
+      const { bardsAiAdapterBuilder: build } =
+        await import("../../src/services/bardsAi/model.js");
+      expect(env).toMatchObject(conflictingPolicy);
+      await build({ modelRoot: "/synthetic/models" });
+      expect(observePolicy.mock.results.map(({ value }) => value)).toEqual([
+        offlinePolicy,
+        offlinePolicy,
+      ]);
+    } finally {
+      Object.assign(env, originalPolicy);
+    }
+    const path = "/synthetic/models/bardsai/eu-pii-anonimization-multilang-v2";
+    const common = { local_files_only: true };
     expect(loadTokenizer).toHaveBeenCalledWith(path, common);
     expect(loadModel).toHaveBeenCalledWith(
       path,
       expect.objectContaining({ ...common, dtype: "q8", device: "cpu" })
     );
-    expect(env.allowRemoteModels).toBe(false);
-    expect(env.allowLocalModels).toBe(true);
-    expect(env.useFSCache).toBe(false);
-    expect(env.useBrowserCache).toBe(false);
   });
   it("loads explicitly once and reuses the loaded decoder for native spans", async () => {
     const { model } = dependencies();
