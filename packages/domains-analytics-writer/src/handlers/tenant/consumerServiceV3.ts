@@ -25,14 +25,17 @@ export async function handleTenantMessageV3(
 
   for (const message of messages) {
     match(message)
-      .with({ type: "MaintenanceTenantDeleted" }, (msg) => {
-        deleteTenantBatch.push(
-          TenantDeletingSchema.parse({
-            id: msg.data.tenantId,
-            deleted: true,
-          } satisfies z.input<typeof TenantDeletingSchema>)
-        );
-      })
+      .with(
+        { type: P.union("MaintenanceTenantDeleted", "LegacyTenantDeleted") },
+        (msg) => {
+          deleteTenantBatch.push(
+            TenantDeletingSchema.parse({
+              id: msg.data.tenantId,
+              deleted: true,
+            } satisfies z.input<typeof TenantDeletingSchema>)
+          );
+        }
+      )
       .with(
         {
           type: P.union(
@@ -60,7 +63,14 @@ export async function handleTenantMessageV3(
             "TenantVerifiedAttributeAssigned",
             "TenantVerifiedAttributeExpirationUpdated",
             "TenantVerifiedAttributeExtensionUpdated",
-            "TenantVerifiedAttributeRevoked"
+            "TenantVerifiedAttributeRevoked",
+            // The V1/V2 history migrated by the tenant-events-v3-converter.
+            "LegacyTenantCreated",
+            "LegacyTenantUpdated",
+            "LegacyTenantSelfcareMappingCreated",
+            "LegacyTenantSelfcareMappingDeleted",
+            "LegacyTenantMailAdded",
+            "LegacyTenantMailDeleted"
           ),
         },
         (msg) => {

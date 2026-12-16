@@ -18,6 +18,8 @@ import {
   TenantId,
   TenantKindV3,
   TenantMail,
+  TenantMigrationSourceMailKindV3,
+  TenantMigrationSourceV3,
   TenantV3,
   fromTenantV1,
   fromTenantV2,
@@ -105,6 +107,16 @@ const tenantV3 = toTenantV3(tenant);
 const tenantWithoutContact: Tenant = { ...tenant, contactId: undefined };
 const tenantV3WithoutContact = toTenantV3(tenantWithoutContact);
 const attributeId = generateId<AttributeId>();
+const migrationSource: TenantMigrationSourceV3 = {
+  eventType: "TenantUpdated",
+  eventVersion: 1,
+  mails: [
+    {
+      kind: TenantMigrationSourceMailKindV3.CONTACT_EMAIL,
+      createdAt: BigInt(Date.now()),
+    },
+  ],
+};
 
 const tenantEventsV3: TenantEventV3[] = [
   {
@@ -236,6 +248,45 @@ const tenantEventsV3: TenantEventV3[] = [
     event_version: 3,
     type: "TenantParentUpdated",
     data: { tenant: tenantV3 },
+  },
+  // The V1/V2 history migrated by the tenant-events-v3-converter.
+  {
+    event_version: 3,
+    type: "LegacyTenantCreated",
+    data: { tenant: tenantV3, migrationSource },
+  },
+  {
+    event_version: 3,
+    type: "LegacyTenantUpdated",
+    data: { tenant: tenantV3, migrationSource },
+  },
+  {
+    event_version: 3,
+    type: "LegacyTenantDeleted",
+    data: { tenantId: tenant.id, tenant: tenantV3, migrationSource },
+  },
+  {
+    event_version: 3,
+    type: "LegacyTenantSelfcareMappingCreated",
+    data: { selfcareId: generateId(), tenant: tenantV3, migrationSource },
+  },
+  {
+    event_version: 3,
+    type: "LegacyTenantSelfcareMappingDeleted",
+    data: {
+      tenant: tenantV3,
+      migrationSource: { ...migrationSource, removedSelfcareId: generateId() },
+    },
+  },
+  {
+    event_version: 3,
+    type: "LegacyTenantMailAdded",
+    data: { tenant: tenantV3, migrationSource },
+  },
+  {
+    event_version: 3,
+    type: "LegacyTenantMailDeleted",
+    data: { tenant: tenantV3, migrationSource },
   },
 ];
 

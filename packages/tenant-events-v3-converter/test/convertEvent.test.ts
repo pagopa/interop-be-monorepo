@@ -6,7 +6,6 @@ import {
   TenantCreatedV1,
   TenantDeletedV1,
   TenantEventV3,
-  TenantLegacyEventV3,
   TenantMail,
   TenantMailAddedV2,
   TenantMailDeletedV2,
@@ -113,8 +112,7 @@ const v2Mail = (
 
 const decode = (event: TargetEvent): { tenant?: TenantV3 } & object => {
   const raw = { type: event.type, event_version: 3, data: event.data };
-  const legacy = TenantLegacyEventV3.safeParse(raw);
-  return legacy.success ? legacy.data.data : TenantEventV3.parse(raw).data;
+  return TenantEventV3.parse(raw).data;
 };
 
 const containsAddress = (event: TargetEvent): boolean =>

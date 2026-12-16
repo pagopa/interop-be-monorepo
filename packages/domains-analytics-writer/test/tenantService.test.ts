@@ -975,8 +975,9 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
     log_date: new Date(),
   });
 
-  // Every V3 event that upserts the tenant, except TenantContactDeleted and
-  // MaintenanceTenantDeleted, which have their own tests.
+  // Every V3 event that upserts the tenant, except TenantContactDeleted,
+  // MaintenanceTenantDeleted and LegacyTenantDeleted, which have their own
+  // tests.
   const baseTenant = getMockTenant();
   const upsertContactId = generateId<ContactId>();
   const upsertTenant: Tenant = {
@@ -1119,6 +1120,37 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
       type: "TenantParentUpdated",
       data: { tenant: upsertTenantV3 },
     },
+    // The V1/V2 history migrated by the tenant-events-v3-converter.
+    {
+      ...base,
+      type: "LegacyTenantCreated",
+      data: { tenant: upsertTenantV3 },
+    },
+    {
+      ...base,
+      type: "LegacyTenantUpdated",
+      data: { tenant: upsertTenantV3 },
+    },
+    {
+      ...base,
+      type: "LegacyTenantSelfcareMappingCreated",
+      data: { selfcareId: generateId(), tenant: upsertTenantV3 },
+    },
+    {
+      ...base,
+      type: "LegacyTenantSelfcareMappingDeleted",
+      data: { tenant: upsertTenantV3 },
+    },
+    {
+      ...base,
+      type: "LegacyTenantMailAdded",
+      data: { tenant: upsertTenantV3 },
+    },
+    {
+      ...base,
+      type: "LegacyTenantMailDeleted",
+      data: { tenant: upsertTenantV3 },
+    },
   ];
 
   it("covers every V3 tenant event type", () => {
@@ -1126,6 +1158,7 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
       ...eventsUpsertingTheTenant.map((event) => event.type),
       "TenantContactDeleted",
       "MaintenanceTenantDeleted",
+      "LegacyTenantDeleted",
     ];
     const v3EventTypes = TenantEventV3.options.map(
       (option) => option.shape.type.value
@@ -1343,6 +1376,56 @@ describe("Tenant messages consumers - handleTenantMessageV3", () => {
           stream_id: mockTenant.id,
           version: 2,
           type: "MaintenanceTenantDeleted",
+          event_version: 3,
+          data: {
+            tenantId: mockTenant.id,
+            tenant: toTenantV3(mockTenant),
+          },
+          log_date: new Date(),
+        },
+      ],
+      dbContext
+    );
+
+    const storedTenant = await getOneFromDb(dbContext, TenantDbTable.tenant, {
+      id: mockTenant.id,
+    });
+    expect(storedTenant?.deleted).toBe(true);
+
+    const storedDeclaredTenantAttributes = await getManyFromDb(
+      dbContext,
+      TenantDbTable.tenant_declared_attribute,
+      { tenantId: mockTenant.id }
+    );
+    expect(storedDeclaredTenantAttributes).toHaveLength(1);
+    expect(storedDeclaredTenantAttributes[0].deleted).toBe(true);
+
+    const storedTenantRemoteIds = await getManyFromDb(
+      dbContext,
+      TenantDbTable.tenant_remote_id,
+      { tenantId: mockTenant.id }
+    );
+    expect(storedTenantRemoteIds).toHaveLength(1);
+    expect(storedTenantRemoteIds[0].deleted).toBe(true);
+  });
+
+  it("LegacyTenantDeleted: cascades logical deletion to all related tables", async () => {
+    const mockDeclaredTenantAttribute = getMockDeclaredTenantAttribute();
+    const mockTenant: Tenant = {
+      ...getMockTenant(),
+      contactId: generateId<ContactId>(),
+      attributes: [mockDeclaredTenantAttribute],
+      remoteIds: [getMockTenantRemoteId()],
+    };
+
+    await handleTenantMessageV3(
+      [
+        getTenantOnboardedMessageV3(mockTenant),
+        {
+          sequence_num: 2,
+          stream_id: mockTenant.id,
+          version: 2,
+          type: "LegacyTenantDeleted",
           event_version: 3,
           data: {
             tenantId: mockTenant.id,

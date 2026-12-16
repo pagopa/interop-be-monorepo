@@ -10,7 +10,7 @@ import {
   toTenantKindV2,
   toTenantUnitTypeV2,
 } from "pagopa-interop-models";
-import { match } from "ts-pattern";
+import { P, match } from "ts-pattern";
 
 // The outbound contract stays V2: the contact reference is not published,
 // as the plain-text mails never were. Kind and unit type go through the
@@ -125,6 +125,22 @@ export function toOutboundEventV3(
     .with(
       { type: "TenantContactAdded" },
       { type: "TenantContactDeleted" },
+      () => undefined
+    )
+    .with(
+      {
+        type: P.union(
+          "LegacyTenantCreated",
+          "LegacyTenantUpdated",
+          "LegacyTenantDeleted",
+          "LegacyTenantSelfcareMappingCreated",
+          "LegacyTenantSelfcareMappingDeleted",
+          "LegacyTenantMailAdded",
+          "LegacyTenantMailDeleted"
+        ),
+      },
+      // The migrated V1/V2 history: already published when it happened, and
+      // not part of the outbound contract.
       () => undefined
     )
     .exhaustive();

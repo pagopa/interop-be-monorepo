@@ -7,6 +7,7 @@ import {
 } from "pagopa-interop-commons-test";
 import {
   ContactId,
+  TenantEventEnvelopeV3,
   TenantId,
   UserId,
   generateId,
@@ -106,6 +107,30 @@ describe("Tenant event versions", () => {
           event_version: 3,
           data: { tenant: tenantV3, contactId },
         },
+      });
+      expect(notifications).toEqual([]);
+    }
+  );
+
+  it.each([
+    "LegacyTenantCreated",
+    "LegacyTenantUpdated",
+    "LegacyTenantDeleted",
+    "LegacyTenantSelfcareMappingCreated",
+    "LegacyTenantSelfcareMappingDeleted",
+    "LegacyTenantMailAdded",
+    "LegacyTenantMailDeleted",
+  ] as const)(
+    "consumes the migrated %s without producing notifications",
+    async (type) => {
+      const notifications = await handleTenantEvent({
+        ...params,
+        decodedMessage: {
+          ...envelope,
+          type,
+          event_version: 3,
+          data: { tenant: tenantV3 },
+        } as TenantEventEnvelopeV3,
       });
       expect(notifications).toEqual([]);
     }

@@ -16,7 +16,8 @@ import { assertOpaqueContactId } from "./tenantContact.js";
 /**
  * Events that represent the V1/V2 history of a tenant in the V3 format.
  * Only the tenant-events-v3-converter emits them, while it migrates the
- * event store: tenant-process never produces them.
+ * event store: tenant-process never produces them. They are part of
+ * TenantEventV3, so every consumer of the tenant topic receives them.
  */
 export const TenantLegacyEventV3 = z.discriminatedUnion("type", [
   z.object({

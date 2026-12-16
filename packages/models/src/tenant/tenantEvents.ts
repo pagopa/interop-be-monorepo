@@ -1,4 +1,4 @@
-import { match } from "ts-pattern";
+import { P, match } from "ts-pattern";
 import { z } from "zod";
 
 import { EventEnvelope } from "../events/events.js";
@@ -69,6 +69,10 @@ import {
 } from "../gen/v3/tenant/events.js";
 import { protobufDecoder } from "../protobuf/protobuf.js";
 import { assertOpaqueContactId } from "./tenantContact.js";
+import {
+  TenantLegacyEventV3,
+  tenantLegacyEventToBinaryDataV3,
+} from "./tenantLegacyEventsV3.js";
 
 export function tenantEventToBinaryData(event: TenantEvent): Uint8Array {
   return match(event)
@@ -272,6 +276,20 @@ export function tenantEventToBinaryDataV3(event: TenantEventV3): Uint8Array {
     )
     .with({ type: "TenantParentUpdated" }, ({ data }) =>
       TenantParentUpdatedV3.toBinary(data)
+    )
+    .with(
+      {
+        type: P.union(
+          "LegacyTenantCreated",
+          "LegacyTenantUpdated",
+          "LegacyTenantDeleted",
+          "LegacyTenantSelfcareMappingCreated",
+          "LegacyTenantSelfcareMappingDeleted",
+          "LegacyTenantMailAdded",
+          "LegacyTenantMailDeleted"
+        ),
+      },
+      (legacyEvent) => tenantLegacyEventToBinaryDataV3(legacyEvent)
     )
     .exhaustive();
 }
@@ -582,6 +600,8 @@ export const TenantEventV3 = z.discriminatedUnion("type", [
     type: z.literal("TenantParentUpdated"),
     data: protobufDecoder(TenantParentUpdatedV3),
   }),
+  // The V1/V2 history migrated by the tenant-events-v3-converter.
+  ...TenantLegacyEventV3.options,
 ]);
 
 export type TenantEventV3 = z.infer<typeof TenantEventV3>;
