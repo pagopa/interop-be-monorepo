@@ -31,7 +31,58 @@ Email candidates are blocks of the characters an address can contain: Unicode le
 
 Alphanumeric candidates are whole Moo tokens of Unicode letters, marks, numbers and underscores, with at least nine UTF-16 code units and no linguistic segmentation. Dots and apostrophes end a token, so `C.F.RSSMRA80A01H501U`, `n.CA12345AA` and `dell'IT60 X054 2811 1010 0000 0123 456` yield the document. Mobile numbers are validated on the numeric candidate alone, so a number after a list marker, an address or a time (`1. 3494096457`, `Via Roma 10, 3494096457`) is recognized.
 
-No NLP model, process integration or accuracy evaluation is included.
+## Isolated BardsAI core (not used by `/detect`)
+
+`src/services/bardsAi/model.ts` exposes an explicit async `bardsAiAdapterBuilder({ modelRoot })`.
+Build once and reuse its `analyzeText(text)` method. It returns only native
+`PERSON_NAME` spans with UTF-16 `[start, end)` offsets, without copying candidate
+text. All native labels compete during scoring. Email matches only suppress
+overlapping name spans. Future iterations can add categories and their own
+validation rules to complement the deterministic checks.
+There is no public category mapping, HTTP wiring, new persistence or accuracy claim.
+Initialization and inference errors are fixed typed internal errors, without raw causes.
+The inherited 512-token guard is internal; product handling of long texts is deferred.
+
+Provide a local root containing `bardsai/eu-pii-anonimization-multilang-v2/` with
+`config.json`, `tokenizer_config.json`, `tokenizer.json` and `onnx/model_quantized.onnx`.
+Prepare the assets from the revision pinned in `src/config/bardsAi-model-manifest.json`.
+Transformers.js loads the supplied local files as-is, on CPU with q8 weights.
+The adapter applies the process-wide Transformers.js runtime policy before loading:
+remote loading and browser, filesystem, and custom caches are disabled. Each
+loader also requires local files. The opt-in smoke validates the manifest's
+four file sizes and two SHA-256 digests before loading; the other two files have no
+manifest digest, so this is not complete cryptographic asset verification.
+
+The isolated adapter reads these optional environment variables when its configuration
+module is loaded:
+
+| Variable | Default | Accepted values |
+| --- | --- | --- |
+| `BARDSAI_INTRA_OP_NUM_THREADS` | `1` | Positive integer; threads within an ONNX operation |
+| `BARDSAI_INTER_OP_NUM_THREADS` | `1` | Positive integer; threads between ONNX operations in parallel execution mode |
+
+Invalid values fail configuration validation. The adapter uses ONNX Runtime's
+default sequential execution mode, so only the intra-op setting affects inference
+today. The inter-op setting takes effect only in parallel execution mode.
+Transformers.js diagnostics are disabled (`LogLevel.NONE`), including inference
+failure diagnostics. Native ONNX Runtime exposes no `off` level in its Node API;
+the session stays at its quietest level, `4` (fatal only). HTTP request concurrency
+is managed separately.
+
+From this package directory (missing assets fail, never silently skip):
+
+```sh
+BARDSAI_MODEL_ROOT=/absolute/path/to/models pnpm test:smoke
+```
+
+This runs real inference on a synthetic person name and neutral text through one
+adapter, checks one initialization and sanitized failures, including a session-run
+failure with no JavaScript diagnostics, and blocks JS fetch/socket
+network attempts. It is not an OS-level network sandbox. The ordinary API/auth test
+runners exclude this asset-dependent smoke. Test typechecking includes it via `check`.
+The decoder is the PoC's Apache-2.0 TypeScript port of BardsAI's official `word_re`
+decoder, with span post-processing scoped to person names.
+Attribution is retained in `decoder.ts`; the license is in `src/services/bardsAi/LICENSE`.
 
 ## S3 storage configuration
 
@@ -48,7 +99,7 @@ environment-specific activation prerequisites.
 
 ## Local development
 
-From the repository root, with Node `20.19.4` (the Docker runtime) and pnpm `10.29.3`:
+From the repository root, with pnpm `10.29.3` (root engines require Node `>=24 <25`; the service Dockerfile still pins `20.19.4`):
 
 ```sh
 pnpm --filter pagopa-interop-pii-validator build
