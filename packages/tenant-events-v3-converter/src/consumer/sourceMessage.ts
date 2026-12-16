@@ -22,6 +22,14 @@ const DebeziumEventRow = z.object({
   }),
 });
 
+function parseJson(value: Buffer): unknown {
+  try {
+    return JSON.parse(value.toString());
+  } catch {
+    throw invalidSourceMessage("value is not JSON");
+  }
+}
+
 /**
  * Reads a source event from a Debezium message of the tenant event store.
  * Errors report only the failing paths, never the values: the payload holds
@@ -31,14 +39,7 @@ export function decodeSourceMessage(message: KafkaMessage): SourceEvent {
   if (message.value === null) {
     throw invalidSourceMessage("missing value");
   }
-  // eslint-disable-next-line functional/no-let
-  let json: unknown;
-  try {
-    json = JSON.parse(message.value.toString());
-  } catch {
-    throw invalidSourceMessage("value is not JSON");
-  }
-  const parsed = DebeziumEventRow.safeParse(json);
+  const parsed = DebeziumEventRow.safeParse(parseJson(message.value));
   if (!parsed.success) {
     const paths = parsed.error.issues.map((issue) => issue.path.join("."));
     throw invalidSourceMessage(`invalid fields [${paths.join(", ")}]`);
