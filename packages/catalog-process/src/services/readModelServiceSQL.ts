@@ -1490,12 +1490,12 @@ export function readModelServiceBuilderSQL(
         );
 
         const orderBy =
-          sortBy === "RELEVANCE" && keyword !== undefined
-            ? [
+          keyword === undefined
+            ? getEServicesOrderBy(sortBy)
+            : [
                 desc(eserviceKeywordRelevance(keyword)),
                 ...getEServicesOrderBy(sortBy),
-              ]
-            : getEServicesOrderBy(sortBy);
+              ];
 
         const [pageIds, totalCount] = await Promise.all([
           tx

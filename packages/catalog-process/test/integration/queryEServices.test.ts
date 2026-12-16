@@ -635,6 +635,27 @@ describe("query eservices", () => {
       ]);
     });
 
+    it("should prioritize a name match over a description match regardless of name sort", async () => {
+      const descriptionMatch = {
+        ...buildEService(
+          "A Description Match",
+          new Date("2024-01-01T00:00:00Z")
+        ),
+        description: "Vaccinazione del fascicolo sanitario regionale",
+      };
+      const nameMatch = {
+        ...buildEService("Vaccinazione", new Date("2024-02-01T00:00:00Z")),
+        description: "Servizio sanitario regionale",
+      };
+      await addOneEService(descriptionMatch);
+      await addOneEService(nameMatch);
+
+      const result = await search("vaccinazione", "NAME_ASC");
+
+      expect(result.totalCount).toBe(2);
+      expect(idsOf(result)).toEqual([nameMatch.id, descriptionMatch.id]);
+    });
+
     it("should match all the words of a multi-word keyword", async () => {
       const result = await search("dati anagrafici");
 
@@ -689,9 +710,9 @@ describe("query eservices", () => {
 
       expect(result.totalCount).toBe(3);
       expect(idsOf(result)).toEqual([
-        eserviceMilanoServizi.id,
         eserviceTributi.id,
         eserviceAnagrafe.id,
+        eserviceMilanoServizi.id,
       ]);
     });
 
@@ -702,9 +723,9 @@ describe("query eservices", () => {
       {
         sortBy: "CREATED_AT_DESC",
         expected: () => [
-          eserviceMilanoServizi.id,
           eserviceTributi.id,
           eserviceAnagrafe.id,
+          eserviceMilanoServizi.id,
         ],
       },
       {
@@ -719,20 +740,20 @@ describe("query eservices", () => {
         sortBy: "NAME_ASC",
         expected: () => [
           eserviceAnagrafe.id,
-          eserviceMilanoServizi.id,
           eserviceTributi.id,
+          eserviceMilanoServizi.id,
         ],
       },
       {
         sortBy: "NAME_DESC",
         expected: () => [
           eserviceTributi.id,
-          eserviceMilanoServizi.id,
           eserviceAnagrafe.id,
+          eserviceMilanoServizi.id,
         ],
       },
     ])(
-      "should apply sortBy before relevance (sortBy: $sortBy)",
+      "should order by relevance before sortBy (sortBy: $sortBy)",
       async ({ sortBy, expected }) => {
         const result = await search("milano", sortBy);
 
@@ -740,18 +761,37 @@ describe("query eservices", () => {
       }
     );
 
-    it("should keep the relevance order across pages", async () => {
-      const pages = await Promise.all(
-        [0, 1, 2].map((offset) => search("milano", "RELEVANCE", offset, 1))
-      );
+    it.each<{
+      sortBy: catalogApi.EServiceSortBy;
+      expected: () => EServiceId[];
+    }>([
+      {
+        sortBy: "RELEVANCE",
+        expected: () => [
+          eserviceTributi.id,
+          eserviceAnagrafe.id,
+          eserviceMilanoServizi.id,
+        ],
+      },
+      {
+        sortBy: "NAME_ASC",
+        expected: () => [
+          eserviceAnagrafe.id,
+          eserviceTributi.id,
+          eserviceMilanoServizi.id,
+        ],
+      },
+    ])(
+      "should keep relevance-first order across pages (sortBy: $sortBy)",
+      async ({ sortBy, expected }) => {
+        const pages = await Promise.all(
+          [0, 1, 2].map((offset) => search("milano", sortBy, offset, 1))
+        );
 
-      expect(pages.map((page) => page.totalCount)).toEqual([3, 3, 3]);
-      expect(pages.flatMap(idsOf)).toEqual([
-        eserviceTributi.id,
-        eserviceAnagrafe.id,
-        eserviceMilanoServizi.id,
-      ]);
-    });
+        expect(pages.map((page) => page.totalCount)).toEqual([3, 3, 3]);
+        expect(pages.flatMap(idsOf)).toEqual(expected());
+      }
+    );
 
     it("should return an empty page with the total count when the offset exceeds the fuzzy results", async () => {
       const result = await search("anagrfe", undefined, 5, 1);
