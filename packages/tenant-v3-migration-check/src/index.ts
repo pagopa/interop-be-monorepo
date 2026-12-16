@@ -3,112 +3,85 @@ import { CorrelationId, generateId } from "pagopa-interop-models";
 import pg from "pg";
 
 import { config } from "./config/config.js";
-import {
-  compareRows,
-  readContactIds,
-  readTable,
-  tenantMailTableExists,
-  tenantTables,
-} from "./services/readModelCheckService.js";
+import { describeError, logDifferences } from "./report.js";
+import { runMigrationCheck } from "./services/migrationCheck.js";
 
 const loggerInstance = logger({
   serviceName: "tenant-v3-migration-check",
   correlationId: generateId<CorrelationId>(),
 });
 
-const readModelPool = new pg.Pool({
-  host: config.readModelSQLDbHost,
-  port: config.readModelSQLDbPort,
-  database: config.readModelSQLDbName,
-  user: config.readModelSQLDbUsername,
-  password: config.readModelSQLDbPassword,
-  ssl: config.readModelSQLDbUseSSL ? { rejectUnauthorized: false } : undefined,
-});
+function makePool(
+  host: string,
+  port: number,
+  database: string,
+  user: string,
+  password: string,
+  useSSL: boolean
+): pg.Pool {
+  return new pg.Pool({
+    host,
+    port,
+    database,
+    user,
+    password,
+    ssl: useSSL ? { rejectUnauthorized: false } : undefined,
+  });
+}
 
-const contactPool = new pg.Pool({
-  host: config.contactDataDBHost,
-  port: config.contactDataDBPort,
-  database: config.contactDataDBName,
-  user: config.contactDataDBUsername,
-  password: config.contactDataDBPassword,
-  ssl: config.contactDataDBUseSSL ? { rejectUnauthorized: false } : undefined,
-});
+const readModelPool = makePool(
+  config.readModelSQLDbHost,
+  config.readModelSQLDbPort,
+  config.readModelSQLDbName,
+  config.readModelSQLDbUsername,
+  config.readModelSQLDbPassword,
+  config.readModelSQLDbUseSSL
+);
+
+const contactPool = makePool(
+  config.contactDataDBHost,
+  config.contactDataDBPort,
+  config.contactDataDBName,
+  config.contactDataDBUsername,
+  config.contactDataDBPassword,
+  config.contactDataDBUseSSL
+);
+
+const eventStorePool = makePool(
+  config.eventStoreDbHost,
+  config.eventStoreDbPort,
+  config.eventStoreDbName,
+  config.eventStoreDbUsername,
+  // EventStoreConfig URI-encodes the password for connection strings
+  decodeURIComponent(config.eventStoreDbPassword),
+  config.eventStoreDbUseSSL
+);
 
 async function main(): Promise<void> {
-  let differencesCount = 0;
-
+  let readModelClient: pg.PoolClient | undefined;
+  let contactClient: pg.PoolClient | undefined;
+  let eventStoreClient: pg.PoolClient | undefined;
   try {
-    if (
-      await tenantMailTableExists(
-        readModelPool,
-        config.TENANT_V3_READMODEL_SQL_DB_SCHEMA
-      )
-    ) {
-      differencesCount++;
-      loggerInstance.warn(
-        "Differences in tenant readmodel: tenant_mail exists in V3 schema"
-      );
-    }
-
-    for (const table of tenantTables) {
-      if (table === "tenant") {
-        const legacyRows = await readTable(
-          readModelPool,
-          config.readModelSQLDbSchemaTenant,
-          table
-        );
-        const v3Rows = await readTable(
-          readModelPool,
-          config.TENANT_V3_READMODEL_SQL_DB_SCHEMA,
-          table
-        );
-        const tableDifferences = compareRows(legacyRows, v3Rows, [
-          "contact_id",
-        ]);
-        differencesCount += tableDifferences;
-        if (tableDifferences > 0) {
-          loggerInstance.warn(
-            `Differences in tenant readmodel table ${table}: ${tableDifferences}`
-          );
-        }
-
-        const contactIds = v3Rows
-          .map((row) => row.contact_id)
-          .filter((value): value is string => typeof value === "string");
-        const resolvedIds = await readContactIds(
-          contactPool,
-          config.contactDataDBSchema,
-          [...new Set(contactIds)]
-        );
-        for (const contactId of new Set(contactIds)) {
-          if (!resolvedIds.has(contactId)) {
-            loggerInstance.warn("Tenant contactId not resolved");
-          }
-        }
-      } else {
-        const legacyRows = await readTable(
-          readModelPool,
-          config.readModelSQLDbSchemaTenant,
-          table
-        );
-        const v3Rows = await readTable(
-          readModelPool,
-          config.TENANT_V3_READMODEL_SQL_DB_SCHEMA,
-          table
-        );
-        const tableDifferences = compareRows(legacyRows, v3Rows);
-        differencesCount += tableDifferences;
-        if (tableDifferences > 0) {
-          loggerInstance.warn(
-            `Differences in tenant readmodel table ${table}: ${tableDifferences}`
-          );
-        }
+    readModelClient = await readModelPool.connect();
+    contactClient = await contactPool.connect();
+    eventStoreClient = await eventStorePool.connect();
+    const differences = await runMigrationCheck(
+      readModelClient,
+      contactClient,
+      eventStoreClient,
+      {
+        legacySchema: config.readModelSQLDbSchemaTenant,
+        v3Schema: config.readModelSQLDbSchemaTenantV3,
+        contactSchema: config.contactDataDBSchema,
+        eventStoreSchema: config.eventStoreDbSchema,
+        eventStoreV3Schema: config.targetEventStoreDbSchema,
       }
-    }
+    );
 
-    if (differencesCount > 0) {
+    if (differences.length > 0) {
+      logDifferences(loggerInstance, differences);
       loggerInstance.error(
-        `Tenant V3 migration differences count: ${differencesCount}`
+        `Tenant V3 migration differences count: ${differences.length}`
       );
       process.exitCode = 1;
     } else {
@@ -116,14 +89,16 @@ async function main(): Promise<void> {
     }
   } catch (error) {
     loggerInstance.error(
-      `Tenant V3 migration check failed${
-        error instanceof Error ? `: ${error.name}` : ""
-      }`
+      `Tenant V3 migration check failed: ${describeError(error)}`
     );
     process.exitCode = 1;
   } finally {
+    readModelClient?.release();
+    contactClient?.release();
+    eventStoreClient?.release();
     await readModelPool.end();
     await contactPool.end();
+    await eventStorePool.end();
   }
 }
 
