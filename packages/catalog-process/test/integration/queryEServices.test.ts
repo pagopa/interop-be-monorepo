@@ -635,22 +635,19 @@ describe("query eservices", () => {
       ]);
     });
 
-    it("should prioritize a name match over a description match regardless of name sort", async () => {
+    it("should prioritize a name match over a description match when sorting by name", async () => {
       const descriptionMatch = {
-        ...buildEService(
-          "A Description Match",
-          new Date("2024-01-01T00:00:00Z")
-        ),
-        description: "Vaccinazione del fascicolo sanitario regionale",
+        ...buildEService("Alfa Pratiche", new Date("2024-01-01T00:00:00Z")),
+        description: "Gestione delle pratiche Quarzo.",
       };
       const nameMatch = {
-        ...buildEService("Vaccinazione", new Date("2024-02-01T00:00:00Z")),
-        description: "Servizio sanitario regionale",
+        ...buildEService("Zeta Quarzo", new Date("2024-02-01T00:00:00Z")),
+        description: "Consultazione dei dati del servizio.",
       };
       await addOneEService(descriptionMatch);
       await addOneEService(nameMatch);
 
-      const result = await search("vaccinazione", "NAME_ASC");
+      const result = await search("Quarzo", "NAME_ASC");
 
       expect(result.totalCount).toBe(2);
       expect(idsOf(result)).toEqual([nameMatch.id, descriptionMatch.id]);
