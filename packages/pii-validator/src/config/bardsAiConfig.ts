@@ -1,5 +1,4 @@
-import type { env } from "@huggingface/transformers";
-
+import { type env, LogLevel } from "@huggingface/transformers";
 import { z } from "zod";
 
 import modelManifest from "./bardsAi-model-manifest.json" with { type: "json" };
@@ -15,12 +14,13 @@ const sessionThreads = z
   }))
   .parse(process.env);
 
-export const BARDS_AI_OFFLINE_ENV = {
+export const BARDS_AI_RUNTIME_ENV = {
   allowRemoteModels: false,
   allowLocalModels: true,
   useBrowserCache: false,
   useFSCache: false,
   useCustomCache: false,
+  logLevel: LogLevel.NONE,
 } as const satisfies Partial<typeof env>;
 
 const localAssetOptions = { local_files_only: true } as const;

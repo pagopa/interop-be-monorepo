@@ -47,7 +47,7 @@ Provide a local root containing `bardsai/eu-pii-anonimization-multilang-v2/` wit
 `config.json`, `tokenizer_config.json`, `tokenizer.json` and `onnx/model_quantized.onnx`.
 Prepare the assets from the revision pinned in `src/config/bardsAi-model-manifest.json`.
 Transformers.js loads the supplied local files as-is, on CPU with q8 weights.
-The adapter applies the process-wide Transformers.js offline policy before loading:
+The adapter applies the process-wide Transformers.js runtime policy before loading:
 remote loading and browser, filesystem, and custom caches are disabled. Each
 loader also requires local files. The opt-in smoke validates the manifest's
 four file sizes and two SHA-256 digests before loading; the other two files have no
@@ -64,7 +64,10 @@ module is loaded:
 Invalid values fail configuration validation. The adapter uses ONNX Runtime's
 default sequential execution mode, so only the intra-op setting affects inference
 today. The inter-op setting takes effect only in parallel execution mode.
-ONNX log severity remains fixed at `4` (fatal). HTTP request concurrency is managed separately.
+Transformers.js diagnostics are disabled (`LogLevel.NONE`), including inference
+failure diagnostics. Native ONNX Runtime exposes no `off` level in its Node API;
+the session stays at its quietest level, `4` (fatal only). HTTP request concurrency
+is managed separately.
 
 From this package directory (missing assets fail, never silently skip):
 
@@ -73,7 +76,8 @@ BARDSAI_MODEL_ROOT=/absolute/path/to/models pnpm test:smoke
 ```
 
 This runs real inference on a synthetic person name and neutral text through one
-adapter, checks one initialization, sanitized failures, and blocks JS fetch/socket
+adapter, checks one initialization and sanitized failures, including a session-run
+failure with no JavaScript diagnostics, and blocks JS fetch/socket
 network attempts. It is not an OS-level network sandbox. The ordinary API/auth test
 runners exclude this asset-dependent smoke. Test typechecking includes it via `check`.
 The decoder is the PoC's Apache-2.0 TypeScript port of BardsAI's official `word_re`

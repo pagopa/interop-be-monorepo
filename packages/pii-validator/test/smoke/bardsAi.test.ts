@@ -45,7 +45,9 @@ it("runs the pinned real model offline on one reused adapter, with no diagnostic
   const output = [
     vi.spyOn(console, "log"),
     vi.spyOn(console, "warn"),
-    vi.spyOn(console, "error"),
+    vi.spyOn(console, "error").mockImplementation(() => {
+      // Capture unexpected diagnostics without printing their arguments.
+    }),
   ];
   try {
     const adapter = await bardsAiAdapterBuilder({ modelRoot });
@@ -67,6 +69,19 @@ it("runs the pinned real model offline on one reused adapter, with no diagnostic
       code: "bardsAiInferenceFailed",
       detail: "BardsAI inference failed",
     });
+    const model = await modelLoads.mock.results[0]?.value;
+    // Fail at session.run, so the real Transformers.js wrapper handles the error.
+    const session = model.sessions.model as { run(): Promise<unknown> };
+    const run = vi.spyOn(session, "run");
+    run.mockRejectedValueOnce(new Error("SYNTHETIC_SECRET runtime failure"));
+    const runtimeError = await adapter
+      .analyzeText("SYNTHETIC_SECRET")
+      .catch((error: unknown) => error);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(runtimeError).toMatchObject({
+      code: "bardsAiInferenceFailed",
+      detail: "BardsAI inference failed",
+    });
     const initError = await bardsAiAdapterBuilder({
       modelRoot: join(modelRoot, "missing-synthetic-root"),
     }).catch((error: unknown) => error);
@@ -74,14 +89,14 @@ it("runs the pinned real model offline on one reused adapter, with no diagnostic
       code: "bardsAiInitializationFailed",
       detail: "BardsAI initialization failed",
     });
-    for (const error of [inferenceError, initError]) {
+    for (const error of [inferenceError, runtimeError, initError]) {
       expect(error).not.toHaveProperty("cause");
       expect(inspect(error)).not.toContain("SYNTHETIC_SECRET");
       expect(inspect(error)).not.toContain(modelRoot);
     }
     expect(fetchGuard).not.toHaveBeenCalled();
     expect(socketGuard).not.toHaveBeenCalled();
-    for (const spy of output) expect(spy).not.toHaveBeenCalled();
+    for (const spy of output) expect(spy.mock.calls.length).toBe(0);
   } finally {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

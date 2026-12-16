@@ -3,6 +3,7 @@ import {
   AutoTokenizer,
   type Tensor,
   env,
+  LogLevel,
 } from "@huggingface/transformers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -161,20 +162,22 @@ describe("isolated BardsAI adapter", () => {
       [1, 132],
     ]);
   });
-  it("applies the offline policy before both local loaders, without mutating it on import", async () => {
+  it("applies the runtime policy before both local loaders, without mutating it on import", async () => {
     const conflictingPolicy = {
       allowRemoteModels: true,
       allowLocalModels: false,
       useFSCache: true,
       useBrowserCache: true,
       useCustomCache: true,
+      logLevel: LogLevel.WARNING,
     };
-    const offlinePolicy = {
+    const runtimePolicy = {
       allowRemoteModels: false,
       allowLocalModels: true,
       useFSCache: false,
       useBrowserCache: false,
       useCustomCache: false,
+      logLevel: LogLevel.NONE,
     };
     const readPolicy = () => ({
       allowRemoteModels: env.allowRemoteModels,
@@ -182,6 +185,7 @@ describe("isolated BardsAI adapter", () => {
       useFSCache: env.useFSCache,
       useBrowserCache: env.useBrowserCache,
       useCustomCache: env.useCustomCache,
+      logLevel: env.logLevel,
     });
     const originalPolicy = readPolicy();
     const observePolicy = vi.fn(readPolicy);
@@ -194,8 +198,8 @@ describe("isolated BardsAI adapter", () => {
       expect(env).toMatchObject(conflictingPolicy);
       await build({ modelRoot: "/synthetic/models" });
       expect(observePolicy.mock.results.map(({ value }) => value)).toEqual([
-        offlinePolicy,
-        offlinePolicy,
+        runtimePolicy,
+        runtimePolicy,
       ]);
     } finally {
       Object.assign(env, originalPolicy);

@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import {
   BARDS_AI_CONFIG,
-  BARDS_AI_OFFLINE_ENV,
+  BARDS_AI_RUNTIME_ENV,
 } from "../../config/bardsAiConfig.js";
 import {
   bardsAiInferenceFailed,
@@ -44,7 +44,7 @@ export async function bardsAiAdapterBuilder({
 }: Readonly<{ modelRoot: string }>): Promise<BardsAiModel> {
   try {
     // Transformers.js shares this runtime policy across the process.
-    Object.assign(env, BARDS_AI_OFFLINE_ENV);
+    Object.assign(env, BARDS_AI_RUNTIME_ENV);
     // Absolute per-instance path avoids changing Transformers' global localModelPath.
     const modelPath = resolve(modelRoot, BARDS_AI_CONFIG.modelId);
     const [tokenizer, model] = await Promise.all([
