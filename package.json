@@ -17,6 +17,7 @@
     "start:attribute-readmodel-writer-sql": "turbo start --filter pagopa-interop-attribute-registry-readmodel-writer-sql",
     "start:tenant": "turbo start --filter pagopa-interop-tenant-process",
     "start:tenant-readmodel-writer-sql": "turbo start --filter pagopa-interop-tenant-readmodel-writer-sql",
+    "start:tenant-v3-migration-check": "turbo start --filter pagopa-interop-tenant-v3-migration-check",
     "start:auth-updater": "turbo start --filter pagopa-interop-authorization-updater",
     "start:notifier-seeder": "turbo start --filter pagopa-interop-notifier-seeder",
     "start:purpose": "turbo start --filter pagopa-interop-purpose-process",
