@@ -19,6 +19,7 @@ import {
   or,
   SQL,
   sql,
+  SQLWrapper,
 } from "drizzle-orm";
 import { alias, PgSelect } from "drizzle-orm/pg-core";
 import {
@@ -227,10 +228,15 @@ export const existsAvailableTemplateInstance = (
       )
   );
 
-// The id tie-break keeps pagination deterministic on equal names or dates.
-// The query grouped by template sorts on the columns of its UNION ALL result.
+/**
+ * Without a keyword, apply the requested sort, then id.
+ * With a keyword, relevance leads unless sorting by date; then relevance
+ * ranks results with the same date. RELEVANCE uses createdAt DESC as its
+ * secondary sort. id is always the final tie-breaker.
+ */
 const getEServicesOrderBy = (
   sortBy: EServiceSortBy,
+  resultRelevance: SQLWrapper | undefined,
   {
     name,
     createdAt,
@@ -240,24 +246,26 @@ const getEServicesOrderBy = (
     createdAt: Column;
     id: Column;
   } = eserviceInReadmodelCatalog
-): [SQL, SQL] => [
-  match(sortBy)
+): SQL[] => {
+  const sortByOrder = match(sortBy)
     .with("NAME_ASC", () => ascLower(name))
     .with("NAME_DESC", () => descLower(name))
     .with("CREATED_AT_ASC", () => asc(createdAt))
     .with("CREATED_AT_DESC", "RELEVANCE", () => desc(createdAt))
-    .exhaustive(),
-  asc(id),
-];
+    .exhaustive();
 
-const getEServicesOrderByWithRelevance = (
-  sortBy: EServiceSortBy,
-  relevanceOrder: SQL,
-  [primarySort, idSort]: [SQL, SQL]
-): [SQL, SQL, SQL] =>
-  sortBy === "CREATED_AT_ASC" || sortBy === "CREATED_AT_DESC"
-    ? [primarySort, relevanceOrder, idSort]
-    : [relevanceOrder, primarySort, idSort];
+  const idOrder = asc(id);
+
+  if (resultRelevance === undefined) {
+    return [sortByOrder, idOrder];
+  }
+
+  const relevanceOrder = desc(resultRelevance);
+
+  return sortBy === "CREATED_AT_ASC" || sortBy === "CREATED_AT_DESC"
+    ? [sortByOrder, relevanceOrder, idOrder]
+    : [relevanceOrder, sortByOrder, idOrder];
+};
 
 /**
  * Instance-specific filters disable grouping; templateId opens a collection
@@ -394,15 +402,11 @@ const getGroupedCatalogPage = async (
     .unionAll(templateGroups)
     .as("catalog_query_results");
 
-  const sortOrder = getEServicesOrderBy(sortBy, queryResults);
-  const groupedOrderBy =
-    keyword === undefined
-      ? sortOrder
-      : getEServicesOrderByWithRelevance(
-          sortBy,
-          desc(queryResults.relevance),
-          sortOrder
-        );
+  const sortOrder = getEServicesOrderBy(
+    sortBy,
+    keyword === undefined ? undefined : queryResults.relevance,
+    queryResults
+  );
 
   const [pageResults, groupedTotalCount] = await Promise.all([
     tx
@@ -412,7 +416,7 @@ const getGroupedCatalogPage = async (
         numInstances: sql<number>`${queryResults.numInstances}`.mapWith(Number),
       })
       .from(queryResults)
-      .orderBy(...groupedOrderBy)
+      .orderBy(...sortOrder)
       .limit(limit)
       .offset(offset),
     tx.select({ count: count() }).from(queryResults),
@@ -1500,15 +1504,10 @@ export function readModelServiceBuilderSQL(
           await eserviceKeywordFilter(tx, keyword, baseCondition)
         );
 
-        const sortOrder = getEServicesOrderBy(sortBy);
-        const orderBy =
-          keyword === undefined
-            ? sortOrder
-            : getEServicesOrderByWithRelevance(
-                sortBy,
-                desc(eserviceKeywordRelevance(keyword)),
-                sortOrder
-              );
+        const orderBy = getEServicesOrderBy(
+          sortBy,
+          keyword === undefined ? undefined : eserviceKeywordRelevance(keyword)
+        );
 
         const [pageIds, totalCount] = await Promise.all([
           tx
