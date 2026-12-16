@@ -61,14 +61,15 @@ module is loaded:
 | `BARDSAI_INTRA_OP_NUM_THREADS` | `1` | Positive integer; threads within an ONNX operation |
 | `BARDSAI_INTER_OP_NUM_THREADS` | `1` | Positive integer; threads between ONNX operations in parallel execution mode |
 
-Invalid values fail configuration validation. ONNX log severity remains fixed at
-`4` (fatal). Thread settings govern inference parallelism; HTTP request concurrency
-is managed separately.
+Invalid values fail configuration validation. The adapter uses ONNX Runtime's
+default sequential execution mode, so only the intra-op setting affects inference
+today. The inter-op setting takes effect only in parallel execution mode.
+ONNX log severity remains fixed at `4` (fatal). HTTP request concurrency is managed separately.
 
 From this package directory (missing assets fail, never silently skip):
 
 ```sh
-BARDSAI_MODEL_ROOT=/absolute/path/to/models pnpm exec vitest run --config vitest.bardsai.config.ts
+BARDSAI_MODEL_ROOT=/absolute/path/to/models pnpm test:smoke
 ```
 
 This runs real inference on a synthetic person name and neutral text through one

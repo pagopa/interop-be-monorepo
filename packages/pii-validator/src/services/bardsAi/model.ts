@@ -35,7 +35,7 @@ function readModelLabels(config: unknown): readonly string[] {
   return labels;
 }
 
-export type BardsAiModel = Readonly<{
+type BardsAiModel = Readonly<{
   analyzeText(text: string): Promise<readonly NativeEntity[]>;
 }>;
 
