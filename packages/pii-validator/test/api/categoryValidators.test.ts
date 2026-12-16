@@ -177,7 +177,7 @@ describe("category validators", () => {
   });
   it.each([
     [isEmailCandidate, "qa@example.com", "qa@"],
-    [isVatCandidate, "IT123 456 78901", "IT123"],
+    [isVatCandidate, "IT123 456 78903", "IT123"],
     [isCardCandidate, "4111 1111 1111 1111", "4111 1111 1111 1112"],
     [
       isIbanCandidate,
@@ -208,13 +208,61 @@ describe("category validators", () => {
     expect(isPhoneCandidate(candidate("0612345678"))).toBe(false);
   });
 
+  it.each([
+    "12345678903",
+    "00000000000",
+    "00000000109",
+    "00000001008",
+    "00000005009",
+    "00000009001",
+    "23000410003",
+    "00000000018",
+  ])("accepts only the matching Italian VAT check digit for %s", (valid) => {
+    for (const digit of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+      const value = Object.freeze(candidate(`${valid.slice(0, 10)}${digit}`));
+      expect(isVatCandidate(value)).toBe(digit === Number(valid[10]));
+    }
+  });
+
+  it.each([
+    ["IT12345678903", true],
+    ["123 456 78903", true],
+    ["IT123 456 78903", true],
+    ["IT  123 456 78903", true],
+    ["IT00000000000", true],
+    ["23000410006", false],
+    ["00000000019", false],
+    ["12345678901", false],
+    ["IT123 456 78901", false],
+    ["IT123", false],
+    ["123456789032", false],
+    ["it12345678903", false],
+    ["DE12345678903", false],
+    ["123\t45678903", false],
+    ["123-456-78903", false],
+  ] as const)("validates Italian VAT candidate %j: %s", (text, expected) => {
+    const value = Object.freeze(candidate(text));
+    expect(isVatCandidate(value)).toBe(expected);
+    expect(value).toEqual({ text, start: 0, end: text.length });
+  });
+
+  it("preserves a library rejection even when the VAT checksum matches", () => {
+    const check = vi.spyOn(validator, "isVAT").mockReturnValue(false);
+    try {
+      expect(isVatCandidate(candidate("IT123 456 78903"))).toBe(false);
+      expect(check).toHaveBeenCalledExactlyOnceWith("IT12345678903", "IT");
+    } finally {
+      check.mockRestore();
+    }
+  });
+
   it("calls the public checker lazily after import without mutating the candidate", () => {
-    const value = candidate("IT123 456 78901");
+    const value = Object.freeze(candidate("IT123 456 78903"));
     const check = vi.spyOn(validator, "isVAT").mockReturnValue(true);
     try {
       expect(isVatCandidate(value)).toBe(true);
-      expect(check).toHaveBeenCalledWith("IT12345678901", "IT");
-      expect(value.text).toBe("IT123 456 78901");
+      expect(check).toHaveBeenCalledWith("IT12345678903", "IT");
+      expect(value.text).toBe("IT123 456 78903");
     } finally {
       check.mockRestore();
     }
