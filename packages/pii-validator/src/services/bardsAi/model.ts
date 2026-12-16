@@ -51,18 +51,20 @@ export async function bardsAiAdapterBuilder({
     return {
       async analyzeText(text: string): Promise<readonly NativeEntity[]> {
         try {
-          if (
-            tokenizer.encode(text, { add_special_tokens: false }).length >
-            BARDS_AI_CONFIG.tokenBudget
-          ) {
+          const tokenCount = tokenizer.encode(text, {
+            add_special_tokens: false,
+          }).length;
+          if (tokenCount > BARDS_AI_CONFIG.tokenBudget) {
             throw bardsAiInferenceFailed();
           }
+
           return (await decoder.predict(text)).map(({ start, end, label }) => ({
             start,
             end,
             label,
           }));
         } catch {
+          // Dependency errors may include source text and raw diagnostics.
           throw bardsAiInferenceFailed();
         }
       },

@@ -48,6 +48,18 @@ and browser/filesystem caches are disabled. The opt-in smoke validates the manif
 four file sizes and two SHA-256 digests before loading; the other two files have no
 manifest digest, so this is not complete cryptographic asset verification.
 
+The isolated adapter reads these optional environment variables when its configuration
+module is loaded:
+
+| Variable | Default | Accepted values |
+| --- | --- | --- |
+| `BARDSAI_INTRA_OP_NUM_THREADS` | `1` | Positive integer; threads within an ONNX operation |
+| `BARDSAI_INTER_OP_NUM_THREADS` | `1` | Positive integer; threads between ONNX operations in parallel execution mode |
+
+Invalid values fail configuration validation. ONNX log severity remains fixed at
+`4` (fatal). Thread settings govern inference parallelism; HTTP request concurrency
+is managed separately.
+
 From this package directory (missing assets fail, never silently skip):
 
 ```sh
