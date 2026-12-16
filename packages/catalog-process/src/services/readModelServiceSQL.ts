@@ -240,7 +240,7 @@ const getEServicesOrderBy = (
     createdAt: Column;
     id: Column;
   } = eserviceInReadmodelCatalog
-): SQL[] => [
+): [SQL, SQL] => [
   match(sortBy)
     .with("NAME_ASC", () => ascLower(name))
     .with("NAME_DESC", () => descLower(name))
@@ -249,6 +249,15 @@ const getEServicesOrderBy = (
     .exhaustive(),
   asc(id),
 ];
+
+const getEServicesOrderByWithRelevance = (
+  sortBy: EServiceSortBy,
+  relevanceOrder: SQL,
+  [primarySort, idSort]: [SQL, SQL]
+): [SQL, SQL, SQL] =>
+  sortBy === "CREATED_AT_ASC" || sortBy === "CREATED_AT_DESC"
+    ? [primarySort, relevanceOrder, idSort]
+    : [relevanceOrder, primarySort, idSort];
 
 /**
  * Instance-specific filters disable grouping; templateId opens a collection
@@ -385,13 +394,15 @@ const getGroupedCatalogPage = async (
     .unionAll(templateGroups)
     .as("catalog_query_results");
 
+  const sortOrder = getEServicesOrderBy(sortBy, queryResults);
   const groupedOrderBy =
     keyword === undefined
-      ? getEServicesOrderBy(sortBy, queryResults)
-      : [
+      ? sortOrder
+      : getEServicesOrderByWithRelevance(
+          sortBy,
           desc(queryResults.relevance),
-          ...getEServicesOrderBy(sortBy, queryResults),
-        ];
+          sortOrder
+        );
 
   const [pageResults, groupedTotalCount] = await Promise.all([
     tx
@@ -1489,13 +1500,15 @@ export function readModelServiceBuilderSQL(
           await eserviceKeywordFilter(tx, keyword, baseCondition)
         );
 
+        const sortOrder = getEServicesOrderBy(sortBy);
         const orderBy =
           keyword === undefined
-            ? getEServicesOrderBy(sortBy)
-            : [
+            ? sortOrder
+            : getEServicesOrderByWithRelevance(
+                sortBy,
                 desc(eserviceKeywordRelevance(keyword)),
-                ...getEServicesOrderBy(sortBy),
-              ];
+                sortOrder
+              );
 
         const [pageIds, totalCount] = await Promise.all([
           tx

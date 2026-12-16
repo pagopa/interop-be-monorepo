@@ -653,6 +653,62 @@ describe("query eservices", () => {
       expect(idsOf(result)).toEqual([nameMatch.id, descriptionMatch.id]);
     });
 
+    it.each<{
+      sortBy: "CREATED_AT_ASC" | "CREATED_AT_DESC";
+      descriptionMatchCreatedAt: string;
+      nameMatchCreatedAt: string;
+    }>([
+      {
+        sortBy: "CREATED_AT_ASC",
+        descriptionMatchCreatedAt: "2024-01-01T00:00:00Z",
+        nameMatchCreatedAt: "2024-02-01T00:00:00Z",
+      },
+      {
+        sortBy: "CREATED_AT_DESC",
+        descriptionMatchCreatedAt: "2024-02-01T00:00:00Z",
+        nameMatchCreatedAt: "2024-01-01T00:00:00Z",
+      },
+    ])(
+      "should prioritize creation date before keyword relevance (sortBy: $sortBy)",
+      async ({ sortBy, descriptionMatchCreatedAt, nameMatchCreatedAt }) => {
+        const descriptionMatch = {
+          ...buildEService(
+            "Alfa Pratiche",
+            new Date(descriptionMatchCreatedAt)
+          ),
+          description: "Gestione delle pratiche Quarzo.",
+        };
+        const nameMatch = {
+          ...buildEService("Zeta Quarzo", new Date(nameMatchCreatedAt)),
+          description: "Consultazione dei dati del servizio.",
+        };
+        await addOneEService(descriptionMatch);
+        await addOneEService(nameMatch);
+
+        const result = await search("Quarzo", sortBy);
+
+        expect(idsOf(result)).toEqual([descriptionMatch.id, nameMatch.id]);
+      }
+    );
+
+    it("should prioritize keyword relevance when creation dates tie", async () => {
+      const createdAt = new Date("2024-01-01T00:00:00Z");
+      const descriptionMatch = {
+        ...buildEService("Alfa Pratiche", createdAt),
+        description: "Gestione delle pratiche Quarzo.",
+      };
+      const nameMatch = {
+        ...buildEService("Zeta Quarzo", createdAt),
+        description: "Consultazione dei dati del servizio.",
+      };
+      await addOneEService(descriptionMatch);
+      await addOneEService(nameMatch);
+
+      const result = await search("Quarzo", "CREATED_AT_DESC");
+
+      expect(idsOf(result)).toEqual([nameMatch.id, descriptionMatch.id]);
+    });
+
     it("should match all the words of a multi-word keyword", async () => {
       const result = await search("dati anagrafici");
 
@@ -702,14 +758,14 @@ describe("query eservices", () => {
       ]);
     });
 
-    it("should use the default order when sortBy is omitted with a keyword", async () => {
+    it("should use the default creation-date order when sortBy is omitted with a keyword", async () => {
       const result = await search("milano");
 
       expect(result.totalCount).toBe(3);
       expect(idsOf(result)).toEqual([
+        eserviceMilanoServizi.id,
         eserviceTributi.id,
         eserviceAnagrafe.id,
-        eserviceMilanoServizi.id,
       ]);
     });
 
@@ -720,9 +776,9 @@ describe("query eservices", () => {
       {
         sortBy: "CREATED_AT_DESC",
         expected: () => [
+          eserviceMilanoServizi.id,
           eserviceTributi.id,
           eserviceAnagrafe.id,
-          eserviceMilanoServizi.id,
         ],
       },
       {
@@ -750,7 +806,7 @@ describe("query eservices", () => {
         ],
       },
     ])(
-      "should order by relevance before sortBy (sortBy: $sortBy)",
+      "should apply keyword and sortBy precedence (sortBy: $sortBy)",
       async ({ sortBy, expected }) => {
         const result = await search("milano", sortBy);
 
@@ -2073,6 +2129,38 @@ describe("query eservices", () => {
         const result = await groupedEServices({ keyword: "Anagrfe" });
 
         expect(resultsOf(result)).toEqual([anagrafeGroup()]);
+      });
+
+      it("should prioritize creation date before keyword relevance for grouped results", async () => {
+        const template = buildEServiceTemplate(
+          "Zeta Quarzo",
+          new Date("2024-01-01T00:00:00Z"),
+          "Informazioni sul servizio"
+        );
+        await addOneEServiceTemplate(template);
+        await addOneEService(
+          buildInstance("Comune A", new Date("2024-01-02T00:00:00Z"), template)
+        );
+        await addOneEService(
+          buildInstance("Comune B", new Date("2024-01-03T00:00:00Z"), template)
+        );
+
+        const descriptionMatch = {
+          ...buildEService("Alfa Pratiche", new Date("2024-02-01T00:00:00Z")),
+          description: "Gestione delle pratiche Quarzo.",
+        };
+        await addOneEService(descriptionMatch);
+
+        const result = await groupedEServices({
+          keyword: "Quarzo",
+          sortBy: "CREATED_AT_DESC",
+        });
+
+        expect(result.totalCount).toBe(2);
+        expect(resultsOf(result)).toEqual([
+          single(descriptionMatch),
+          ["template", template.id, 2],
+        ]);
       });
     });
 
