@@ -116,7 +116,7 @@ function formatFields(
     .join("; ");
 }
 
-export type PersonalDataRejectionConverter = (
+type PersonalDataRejectionConverter = (
   error: unknown,
   ctx: Parameters<typeof makeApiProblem>[2],
   operationalLogMessage?: string
