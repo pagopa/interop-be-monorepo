@@ -4,7 +4,6 @@ import {
   TenantEventV1,
   TenantEventV2,
   TenantEventV3,
-  TenantLegacyEventV3,
   TenantMail,
   TenantMigrationSourceMailKindV3,
   TenantMigrationSourceV3,
@@ -15,7 +14,6 @@ import {
   fromTenantV1,
   fromTenantV2,
   tenantEventToBinaryDataV3,
-  tenantLegacyEventToBinaryDataV3,
   tenantMailKind,
   toTenantKindV3,
   toTenantV3,
@@ -376,10 +374,6 @@ function toMigrationSource(
   };
 }
 
-function legacy(event: TenantLegacyEventV3): BuiltEvent {
-  return { type: event.type, data: tenantLegacyEventToBinaryDataV3(event) };
-}
-
 function v3(event: TenantEventV3): BuiltEvent {
   return { type: event.type, data: tenantEventToBinaryDataV3(event) };
 }
@@ -398,49 +392,49 @@ function buildTargetEvent(
   if (decoded.version === 1) {
     return match(decoded.event)
       .with({ type: "TenantCreated" }, () =>
-        legacy({
+        v3({
           event_version: 3,
           type: "LegacyTenantCreated",
           data: { tenant, migrationSource },
         })
       )
       .with({ type: "TenantUpdated" }, () =>
-        legacy({
+        v3({
           event_version: 3,
           type: "LegacyTenantUpdated",
           data: { tenant, migrationSource },
         })
       )
       .with({ type: "TenantDeleted" }, ({ data }) =>
-        legacy({
+        v3({
           event_version: 3,
           type: "LegacyTenantDeleted",
           data: { tenantId: data.tenantId, tenant, migrationSource },
         })
       )
       .with({ type: "SelfcareMappingCreated" }, ({ data }) =>
-        legacy({
+        v3({
           event_version: 3,
           type: "LegacyTenantSelfcareMappingCreated",
           data: { selfcareId: data.selfcareId, tenant, migrationSource },
         })
       )
       .with({ type: "SelfcareMappingDeleted" }, () =>
-        legacy({
+        v3({
           event_version: 3,
           type: "LegacyTenantSelfcareMappingDeleted",
           data: { tenant, migrationSource },
         })
       )
       .with({ type: "TenantMailAdded" }, () =>
-        legacy({
+        v3({
           event_version: 3,
           type: "LegacyTenantMailAdded",
           data: { tenant, migrationSource },
         })
       )
       .with({ type: "TenantMailDeleted" }, () =>
-        legacy({
+        v3({
           event_version: 3,
           type: "LegacyTenantMailDeleted",
           data: { tenant, migrationSource },
@@ -458,7 +452,7 @@ function buildTargetEvent(
             // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
             data: { contactId: tenant.contactId!, tenant },
           })
-        : legacy({
+        : v3({
             event_version: 3,
             type: "LegacyTenantMailAdded",
             data: { tenant, migrationSource },
@@ -471,7 +465,7 @@ function buildTargetEvent(
             type: "TenantContactDeleted",
             data: { contactId: removedContactId, tenant },
           })
-        : legacy({
+        : v3({
             event_version: 3,
             type: "LegacyTenantMailDeleted",
             data: { tenant, migrationSource },
@@ -580,10 +574,7 @@ function targetContactId(
   ) => TenantEventsV3ConverterError
 ): ContactId | undefined {
   const raw = { type: existing.type, event_version: 3, data: existing.data };
-  const legacyEvent = TenantLegacyEventV3.safeParse(raw);
-  const decoded = legacyEvent.success
-    ? legacyEvent
-    : TenantEventV3.safeParse(raw);
+  const decoded = TenantEventV3.safeParse(raw);
   if (!decoded.success) {
     throw fail(
       conversionErrorCode.targetConflict,

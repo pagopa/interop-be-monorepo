@@ -13,12 +13,15 @@ export async function handleMessageV3(
   tenantWriterService: TenantWriterService
 ): Promise<void> {
   await match(message)
-    .with({ type: "MaintenanceTenantDeleted" }, async (message) => {
-      await tenantWriterService.deleteTenantById(
-        unsafeBrandId(message.data.tenantId),
-        message.version
-      );
-    })
+    .with(
+      { type: P.union("MaintenanceTenantDeleted", "LegacyTenantDeleted") },
+      async (message) => {
+        await tenantWriterService.deleteTenantById(
+          unsafeBrandId(message.data.tenantId),
+          message.version
+        );
+      }
+    )
     .with(
       {
         type: P.union(
@@ -46,7 +49,14 @@ export async function handleMessageV3(
           "TenantVerifiedAttributeAssigned",
           "TenantVerifiedAttributeExpirationUpdated",
           "TenantVerifiedAttributeExtensionUpdated",
-          "TenantVerifiedAttributeRevoked"
+          "TenantVerifiedAttributeRevoked",
+          // The V1/V2 history migrated by the tenant-events-v3-converter.
+          "LegacyTenantCreated",
+          "LegacyTenantUpdated",
+          "LegacyTenantSelfcareMappingCreated",
+          "LegacyTenantSelfcareMappingDeleted",
+          "LegacyTenantMailAdded",
+          "LegacyTenantMailDeleted"
         ),
       },
       async (message) => {

@@ -124,7 +124,10 @@ export async function handleMessageV3(
           "TenantOnboarded",
           "TenantOnboardDetailsUpdated",
           "MaintenanceTenantUpdated",
-          "TenantKindUpdated"
+          "TenantKindUpdated",
+          // The migrated V1 TenantCreated / TenantUpdated.
+          "LegacyTenantCreated",
+          "LegacyTenantUpdated"
         ),
       },
       async (message) => {
@@ -164,7 +167,12 @@ export async function handleMessageV3(
           "TenantCertifiedDiscreteAttributeUpdated",
           "TenantRemoteIdAssigned",
           "MaintenanceTenantRemoteIdDeleted",
-          "TenantParentUpdated"
+          "TenantParentUpdated",
+          "LegacyTenantDeleted",
+          "LegacyTenantSelfcareMappingCreated",
+          "LegacyTenantSelfcareMappingDeleted",
+          "LegacyTenantMailAdded",
+          "LegacyTenantMailDeleted"
         ),
       },
       async (message) => {

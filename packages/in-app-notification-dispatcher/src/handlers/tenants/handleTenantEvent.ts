@@ -222,7 +222,15 @@ export async function handleTenantEvent(
           "TenantDelegatedConsumerFeatureRemoved",
           "TenantRemoteIdAssigned",
           "MaintenanceTenantRemoteIdDeleted",
-          "TenantParentUpdated"
+          "TenantParentUpdated",
+          // The migrated V1/V2 history: already handled when it happened.
+          "LegacyTenantCreated",
+          "LegacyTenantUpdated",
+          "LegacyTenantDeleted",
+          "LegacyTenantSelfcareMappingCreated",
+          "LegacyTenantSelfcareMappingDeleted",
+          "LegacyTenantMailAdded",
+          "LegacyTenantMailDeleted"
         ),
       },
       () => {
