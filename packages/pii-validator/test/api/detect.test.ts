@@ -124,7 +124,7 @@ describe("API POST /detect batch contract", () => {
     expect(detect).not.toHaveBeenCalled();
   });
 
-  it.each([0, 11])("rejects a batch of %s fields", async (count) => {
+  it.each([0, 21])("rejects a batch of %s fields", async (count) => {
     const detect = vi.fn(fakeService().detect);
     const response = await postDetect(
       await createApp({ detect }, piiSuspectsStore),
@@ -206,30 +206,28 @@ describe("API POST /detect batch contract", () => {
     expect(response.body).not.toHaveProperty("results");
   });
 
-  it("accepts ten fields and returns ten ordered results", async () => {
-    const tenFields = Array.from({ length: 10 }, (_, index) => ({
-      fieldId: `field-${index}`,
-      text: "",
-    }));
-    const service: DetectionService = {
-      detect: async ({ fields: input }) => ({
-        results: input.map(({ fieldId }) => ({
+  it.each([10, 11, 20])(
+    "accepts %s fields and returns ordered results",
+    async (count) => {
+      const batchFields = Array.from({ length: count }, (_, index) => ({
+        fieldId: `field-${index}`,
+        text: index % 2 === 0 ? "qa@example.com" : "",
+      }));
+      const response = await postDetect(
+        await createApp(detectionServiceBuilder(), piiSuspectsStore),
+        {
+          fields: batchFields,
+        }
+      );
+      expect(response.status).toBe(constants.HTTP_STATUS_OK);
+      expect(response.body.results).toEqual(
+        batchFields.map(({ fieldId, text }) => ({
           fieldId,
-          detectedCategories: [],
-        })),
-      }),
-    };
-    const response = await postDetect(
-      await createApp(service, piiSuspectsStore),
-      {
-        fields: tenFields,
-      }
-    );
-    expect(response.status).toBe(constants.HTTP_STATUS_OK);
-    expect(response.body.results).toEqual(
-      tenFields.map(({ fieldId }) => ({ fieldId, detectedCategories: [] }))
-    );
-  });
+          detectedCategories: text === "" ? [] : ["EMAIL_ADDRESS"],
+        }))
+      );
+    }
+  );
 
   it("fails the whole batch when the detector throws", async () => {
     const response = await postDetect(
