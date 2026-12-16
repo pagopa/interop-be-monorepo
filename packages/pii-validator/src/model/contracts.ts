@@ -12,7 +12,7 @@ const DetectionField = z
 
 export const DetectionRequest = z
   .object({
-    fields: z.array(DetectionField).min(1).max(10),
+    fields: z.array(DetectionField).min(1).max(20),
   })
   .strict()
   .refine(

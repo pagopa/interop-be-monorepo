@@ -109,7 +109,7 @@ components:
         fields:
           type: array
           minItems: 1
-          maxItems: 10
+          maxItems: 20
           description: Field IDs must be unique within the batch. Text may be empty.
           items:
             $ref: "#/components/schemas/DetectionField"
@@ -135,7 +135,7 @@ components:
           type: array
           description: One result per requested field, in the same order and with the same fieldId. No partial results are returned.
           minItems: 1
-          maxItems: 10
+          maxItems: 20
           items:
             $ref: "#/components/schemas/DetectionResult"
       required:

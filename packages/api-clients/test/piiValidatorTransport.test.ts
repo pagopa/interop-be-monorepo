@@ -465,6 +465,36 @@ describe("application capability over real HTTP", () => {
 });
 
 describe("validated batch contract and public-export composition", () => {
+  it.each([10, 11, 20])("round-trips %s fields through HTTP", async (count) => {
+    const input = {
+      fields: Array.from({ length: count }, (_, index) => ({
+        fieldId: `field-${index}`,
+        text: index % 2 === 0 ? "SYNTHETIC_PRIVATE_TEXT" : "",
+      })),
+    };
+    const output = {
+      results: input.fields.map(({ fieldId, text }) => ({
+        fieldId,
+        detectedCategories: text === "" ? [] : ["EMAIL_ADDRESS"],
+      })),
+    };
+    const received = vi.fn();
+    const baseUrl = await listen((req, res) =>
+      captureRequest(req, received, () => sendJson(res, output))
+    );
+
+    await expect(
+      createPiiValidatorTransport({ baseUrl })(input, context)
+    ).resolves.toEqual(output);
+    expect(received).toHaveBeenCalledExactlyOnceWith({
+      method: "POST",
+      path: "/detect",
+      authorization: `Bearer ${context.token}`,
+      correlationId: context.correlationId,
+      body: input,
+    });
+  });
+
   it.each([
     ["empty batch", { fields: [] }],
     ["missing fields", {}],
@@ -474,7 +504,7 @@ describe("validated batch contract and public-export composition", () => {
     [
       "oversized batch",
       {
-        fields: Array.from({ length: 11 }, (_, i) => ({
+        fields: Array.from({ length: 21 }, (_, i) => ({
           fieldId: `field-${i}`,
           text: "Synthetic",
         })),
