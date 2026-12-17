@@ -71,6 +71,7 @@ export const publishEServiceTemplateVersionErrorMapper = (
       "notValidEServiceTemplateVersionState",
       "riskAnalysisValidationFailed",
       "missingPersonalDataFlag",
+      "missingTemplateVersionDescription",
       "missingAsyncExchangeProperties",
       "missingAsyncExchangeCallbackInterface",
       "asyncExchangeBulkNotAllowedForSoap",

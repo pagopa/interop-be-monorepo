@@ -41,6 +41,7 @@ import {
   Agreement,
   agreementState,
   PurposeVersionState,
+  PurposeVersionStampKind,
   delegationState,
   Delegation,
   delegationKind,
@@ -55,6 +56,7 @@ import {
   riskAnalysisSigningState,
   TenantKind,
   unsafeBrandId,
+  stringToDate,
   descriptorState,
   DescriptorState,
 } from "pagopa-interop-models";
@@ -311,7 +313,7 @@ type ProducerEServiceMonitoringConsumerPurpose = {
   state: PurposeVersionState;
   suspendedByConsumer: boolean | undefined;
   suspendedByProducer: boolean | undefined;
-  updatedAt: Date;
+  purposeVersionCreatedAt: Date | undefined;
   hasPendingQuotaChange: boolean;
 };
 
@@ -1826,6 +1828,11 @@ export function readModelServiceBuilderSQL({
               )}) OVER (PARTITION BY ${purposeVersionInReadmodelPurpose.purposeId}))`.as(
                 "consumer_purposes_displayed_version_has_pending_quota_change"
               ),
+              purposeVersionCreatedAt: sql<
+                string | null
+              >`${purposeVersionStampInReadmodelPurpose.when}`.as(
+                "consumer_purposes_displayed_version_purpose_version_created_at"
+              ),
             })
             .from(purposeVersionInReadmodelPurpose)
             .innerJoin(
@@ -1833,6 +1840,19 @@ export function readModelServiceBuilderSQL({
               eq(
                 purposeInReadmodelPurpose.id,
                 purposeVersionInReadmodelPurpose.purposeId
+              )
+            )
+            .leftJoin(
+              purposeVersionStampInReadmodelPurpose,
+              and(
+                eq(
+                  purposeVersionStampInReadmodelPurpose.purposeVersionId,
+                  purposeVersionInReadmodelPurpose.id
+                ),
+                eq(
+                  purposeVersionStampInReadmodelPurpose.kind,
+                  PurposeVersionStampKind.enum.creation
+                )
               )
             )
             .where(
@@ -1866,12 +1886,18 @@ export function readModelServiceBuilderSQL({
           : ne(displayedVersion.state, purposeVersionState.archived)
       );
 
-      const updatedAt = sql`COALESCE(${purposeInReadmodelPurpose.updatedAt}, ${purposeInReadmodelPurpose.createdAt})`;
       const titleLower = sql`lower(${purposeInReadmodelPurpose.title})`;
-      // The purpose id is always the last tie-breaker, ascending
+      // The purpose id is always the last tie-breaker, ascending. Purposes
+      // without a creation date are listed last in both date directions
       const orderBy = match(sortBy)
-        .with("DATE_DESC", () => desc(updatedAt))
-        .with("DATE_ASC", () => asc(updatedAt))
+        .with(
+          "DATE_DESC",
+          () => sql`${displayedVersion.purposeVersionCreatedAt} desc nulls last`
+        )
+        .with(
+          "DATE_ASC",
+          () => sql`${displayedVersion.purposeVersionCreatedAt} asc nulls last`
+        )
         .with("NAME_ASC", () => asc(titleLower))
         .with("NAME_DESC", () => desc(titleLower))
         .exhaustive();
@@ -1883,8 +1909,7 @@ export function readModelServiceBuilderSQL({
           title: purposeInReadmodelPurpose.title,
           suspendedByConsumer: purposeInReadmodelPurpose.suspendedByConsumer,
           suspendedByProducer: purposeInReadmodelPurpose.suspendedByProducer,
-          createdAt: purposeInReadmodelPurpose.createdAt,
-          updatedAt: purposeInReadmodelPurpose.updatedAt,
+          purposeVersionCreatedAt: displayedVersion.purposeVersionCreatedAt,
           state: displayedVersion.state,
           dailyCalls: sql<number>`${displayedVersion.dailyCalls}`.mapWith(
             Number
@@ -1909,7 +1934,7 @@ export function readModelServiceBuilderSQL({
         state: row.state as PurposeVersionState,
         suspendedByConsumer: row.suspendedByConsumer ?? undefined,
         suspendedByProducer: row.suspendedByProducer ?? undefined,
-        updatedAt: new Date(row.updatedAt ?? row.createdAt),
+        purposeVersionCreatedAt: stringToDate(row.purposeVersionCreatedAt),
         hasPendingQuotaChange: row.hasPendingQuotaChange,
       }));
 

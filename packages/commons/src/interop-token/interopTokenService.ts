@@ -53,6 +53,10 @@ const JWT_HEADER_USE = "sig";
 const JWT_HEADER_TYP = "at+jwt";
 const KMS_SIGNING_ALG = "RSASSA_PKCS1_V1_5_SHA_256";
 
+export type SessionTokenExpiration =
+  | { jwtDuration: number }
+  | { expiresAt: number };
+
 export class InteropTokenGenerator {
   private kmsClient: KMSClient;
 
@@ -137,7 +141,7 @@ export class InteropTokenGenerator {
 
   public async generateSessionToken(
     claims: UIClaims,
-    jwtDuration?: number
+    expiration?: SessionTokenExpiration
   ): Promise<InteropUIToken> {
     if (
       !this.config.generatedKid ||
@@ -157,7 +161,11 @@ export class InteropTokenGenerator {
       kid: this.config.generatedKid,
     };
 
-    const duration = jwtDuration ?? this.config.generatedSecondsDuration;
+    const exp =
+      expiration && "expiresAt" in expiration
+        ? expiration.expiresAt
+        : currentTimestamp +
+          (expiration?.jwtDuration ?? this.config.generatedSecondsDuration);
 
     const payload: InteropJwtUIPayload = {
       jti: crypto.randomUUID(),
@@ -165,7 +173,7 @@ export class InteropTokenGenerator {
       aud: this.config.generatedAudience,
       iat: currentTimestamp,
       nbf: currentTimestamp,
-      exp: currentTimestamp + duration,
+      exp,
       ...claims,
     };
 

@@ -19,6 +19,7 @@ import {
   fromFilesToBodyMiddleware,
   multerMiddleware,
   healthRouter,
+  trimMiddleware,
 } from "pagopa-interop-commons";
 import { serviceName as modelsServiceName } from "pagopa-interop-models";
 
@@ -278,6 +279,7 @@ export async function createApp(
     uiAuthDataValidationMiddleware(),
     // Authenticated routes (rate limiter & authorization middlewares rely on auth data to work)
     rateLimiterMiddleware,
+    trimMiddleware(),
     agreementRouter(zodiosCtx, services.agreementService),
     attributeRouter(zodiosCtx, services.attributeService),
     catalogRouter(zodiosCtx, services.catalogService),

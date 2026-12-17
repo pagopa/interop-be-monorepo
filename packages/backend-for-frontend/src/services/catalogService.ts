@@ -411,6 +411,14 @@ const getProducerKeychainFlagsByEService = async (
     },
   });
 
+// Free-text fields may contain personal data: they are left out of the logged seeds.
+const freeTextSeedFields = new Set(["name", "description", "instanceLabel"]);
+
+const toLoggableSeed = (seed: object): string =>
+  JSON.stringify(seed, (key, value) =>
+    freeTextSeedFields.has(key) ? undefined : value
+  );
+
 export function catalogServiceBuilder(
   catalogProcessClient: catalogApi.CatalogProcessClient,
   tenantProcessClient: TenantProcessClient,
@@ -983,7 +991,7 @@ export function catalogServiceBuilder(
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.CreatedEServiceDescriptor> => {
       logger.info(
-        `Creating EService with seed ${JSON.stringify(eServiceSeed)}`
+        `Creating EService with seed ${toLoggableSeed(eServiceSeed)}`
       );
       const { id, descriptors } = await catalogProcessClient.createEService(
         toCatalogCreateEServiceSeed(eServiceSeed),
@@ -1011,7 +1019,7 @@ export function catalogServiceBuilder(
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.CreatedResource> => {
       logger.info(
-        `Updating EService ${eServiceId} with seed ${JSON.stringify(
+        `Updating EService ${eServiceId} with seed ${toLoggableSeed(
           updateEServiceSeed
         )}`
       );
@@ -1032,7 +1040,7 @@ export function catalogServiceBuilder(
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.CreatedResource> => {
       logger.info(
-        `Updating EService ${eServiceId} template instance with seed ${JSON.stringify(
+        `Updating EService ${eServiceId} template instance with seed ${toLoggableSeed(
           updateEServiceSeed
         )}`
       );

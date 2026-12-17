@@ -42,6 +42,7 @@ describe("get agreements consumers / producers", () => {
   const toCompactOrganization = (tenant: Tenant): CompactOrganization => ({
     id: tenant.id,
     name: tenant.name,
+    selfcareId: tenant.selfcareId,
   });
 
   beforeEach(async () => {
@@ -661,6 +662,7 @@ describe("get agreements consumers / producers", () => {
               },
               { id: rootTenant.id, name: rootTenant.name },
             ],
+            selfcareId: targetTenant.selfcareId,
           },
         ],
       });
@@ -701,8 +703,39 @@ describe("get agreements consumers / producers", () => {
             name: targetTenant.name,
             subUnitType: tenantUnitType.UO,
             parentTenants: undefined,
+            selfcareId: targetTenant.selfcareId,
           },
         ],
+      });
+    }
+  );
+
+  it.each(["producer", "consumer"] as const)(
+    "should not return the selfcareId when the %s has none",
+    async (kind) => {
+      const targetTenant: Tenant = {
+        ...getMockTenant(),
+        selfcareId: undefined,
+      };
+      await addOneTenant(targetTenant);
+      await addOneAgreement({
+        ...getMockAgreement(),
+        producerId: kind === "producer" ? targetTenant.id : tenant1.id,
+        consumerId: kind === "consumer" ? targetTenant.id : tenant1.id,
+      });
+      const getOrganizations =
+        kind === "producer"
+          ? agreementService.getAgreementsProducers
+          : agreementService.getAgreementsConsumers;
+      const result = await getOrganizations(
+        targetTenant.name,
+        10,
+        0,
+        getMockContext({ authData: getMockAuthData(tenant1.id) })
+      );
+      expect(result).toEqual({
+        totalCount: 1,
+        results: [{ id: targetTenant.id, name: targetTenant.name }],
       });
     }
   );

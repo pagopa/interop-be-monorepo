@@ -97,6 +97,7 @@ export function authorizationServiceBuilder(
     roles: UserRole[];
     sessionClaims: SessionClaims;
     selfcareId: SelfcareId;
+    desiredExp: number;
   }> => {
     const { decoded } = await verifyJwtToken(identityToken, config, logger);
     logIdentityTokenClaims(decoded, logger);
@@ -115,9 +116,18 @@ export function authorizationServiceBuilder(
       throw missingUserRolesInIdentityToken();
     }
 
+    const { data: desiredExpClaim, error: desiredExpError } = z
+      .object({ desired_exp: z.number() })
+      .safeParse(decoded);
+
+    if (desiredExpError) {
+      throw invalidClaim(desiredExpError);
+    }
+
     return {
       roles: userRoles,
       sessionClaims,
+      desiredExp: desiredExpClaim.desired_exp,
       selfcareId: sessionClaims.organization.id,
     };
   };
@@ -199,7 +209,7 @@ export function authorizationServiceBuilder(
     ): Promise<GetSessionTokenReturnType> => {
       logger.info("Received session token exchange request");
 
-      const { sessionClaims, roles, selfcareId } = await readJwt(
+      const { sessionClaims, roles, selfcareId, desiredExp } = await readJwt(
         identityToken,
         logger
       );
@@ -235,10 +245,13 @@ export function authorizationServiceBuilder(
       );
 
       const { serialized: sessionToken } =
-        await interopTokenGenerator.generateSessionToken({
-          ...sessionClaims,
-          ...customClaims,
-        });
+        await interopTokenGenerator.generateSessionToken(
+          {
+            ...sessionClaims,
+            ...customClaims,
+          },
+          { expiresAt: desiredExp }
+        );
 
       return {
         limitReached: false,
@@ -269,7 +282,7 @@ export function authorizationServiceBuilder(
       const { serialized: sessionToken } =
         await interopTokenGenerator.generateSessionToken(
           retrieveSupportClaims(tenant),
-          config.supportLandingJwtDuration
+          { jwtDuration: config.supportLandingJwtDuration }
         );
 
       return sessionToken;
@@ -291,7 +304,7 @@ export function authorizationServiceBuilder(
       const { serialized: session_token } =
         await interopTokenGenerator.generateSessionToken(
           retrieveSupportClaims(tenant),
-          config.supportJwtDuration
+          { jwtDuration: config.supportJwtDuration }
         );
 
       return { session_token };

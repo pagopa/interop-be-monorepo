@@ -746,6 +746,7 @@ export function readModelServiceBuilderSQL({
             id: tenantInReadmodelTenant.id,
             name: tenantInReadmodelTenant.name,
             subUnitType: tenantInReadmodelTenant.subUnitType,
+            selfcareId: tenantInReadmodelTenant.selfcareId,
             parentTenantId: parentTenantTable.id,
             parentTenantName: parentTenantTable.name,
             parentTenantSubUnitType: parentTenantTable.subUnitType,
@@ -801,6 +802,7 @@ export function readModelServiceBuilderSQL({
         name: d.name,
         subUnitType: d.subUnitType ?? undefined,
         parentTenants: toParentTenants(d),
+        selfcareId: d.selfcareId ?? undefined,
       }));
 
       const result = z

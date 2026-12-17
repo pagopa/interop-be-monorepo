@@ -16,9 +16,11 @@ describe("API GET /creators", () => {
   const { subUnitType, parentTenants } = getMockTenantHierarchy({
     populateHierarchy: true,
   });
+  const tenant = getMockTenant();
   const mockEserviceTemplate: CompactOrganization[] = [
     CompactOrganization.parse({
-      ...getMockTenant(),
+      id: tenant.id,
+      name: tenant.name,
       ...(subUnitType !== undefined ? { subUnitType } : {}),
       ...(parentTenants !== undefined ? { parentTenants } : {}),
     }),

@@ -30,7 +30,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
           state: "SUSPENDED",
           suspendedByConsumer: true,
           suspendedByProducer: false,
-          updatedAt: new Date().toISOString(),
+          purposeVersionCreatedAt: new Date().toISOString(),
           hasPendingQuotaChange: true,
         },
         {
@@ -38,7 +38,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
           title: "Nuova",
           dailyCalls: 300,
           state: "WAITING_FOR_APPROVAL",
-          updatedAt: new Date().toISOString(),
+          purposeVersionCreatedAt: new Date().toISOString(),
           hasPendingQuotaChange: false,
         },
       ],

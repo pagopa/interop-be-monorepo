@@ -73,6 +73,30 @@ describe("API POST /eservices/:eServiceId/descriptors/:descriptorId/documents", 
     expect(res.body).toEqual(mockApiCreatedResource);
   });
 
+  it("Should trim the multipart text fields and keep the uploaded file", async () => {
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const res = await makeRequest(
+      token,
+      generateId<EServiceId>(),
+      generateId<DescriptorId>(),
+      {
+        ...mockCreateDocumentBody,
+        prettyName: "  Document name  ",
+      }
+    );
+
+    expect(res.status).toBe(200);
+    expect(services.catalogService.createEServiceDocument).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      expect.objectContaining({
+        prettyName: "Document name",
+        doc: expect.any(File),
+      }),
+      expect.anything()
+    );
+  });
+
   it.each([
     {
       error: eserviceDescriptorNotFound(generateId(), generateId()),

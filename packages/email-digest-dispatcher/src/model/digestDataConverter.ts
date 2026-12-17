@@ -534,6 +534,7 @@ export async function verifiedAttributeToDigest(
       link: "",
       attributeKind: "verified" as const,
       attributeKindLabel: "(verificato)",
+      actionDate: attr.actionDate,
     })),
     totalCount: data[0].totalCount,
   };
@@ -557,6 +558,7 @@ export function certifiedAttributeToDigest(
       link: "#",
       attributeKind: "certified" as const,
       attributeKindLabel: "(certificato)",
+      actionDate: attr.actionDate,
     })),
     totalCount: data[0].totalCount,
   };
@@ -570,10 +572,12 @@ export function combineAttributeDigests(
   verifiedDigest: AttributeDigest,
   certifiedDigest: AttributeDigest
 ): AttributeDigest {
-  const combinedItems = [
-    ...verifiedDigest.items,
-    ...certifiedDigest.items,
-  ].slice(0, 5);
+  const combinedItems = [...verifiedDigest.items, ...certifiedDigest.items]
+    .toSorted(
+      (first, second) =>
+        Date.parse(second.actionDate) - Date.parse(first.actionDate)
+    )
+    .slice(0, 5);
   const totalCount = verifiedDigest.totalCount + certifiedDigest.totalCount;
 
   return {

@@ -229,5 +229,6 @@ export function getMockAgreementApiCompactOrganization({
     name: generateMock(z.string()),
     ...(subUnitType !== undefined ? { subUnitType } : {}),
     ...(parentTenants !== undefined ? { parentTenants } : {}),
+    selfcareId: generateId(),
   };
 }

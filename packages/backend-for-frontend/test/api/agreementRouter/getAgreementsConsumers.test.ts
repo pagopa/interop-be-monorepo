@@ -18,7 +18,10 @@ describe("API GET /agreements/filter/consumers", () => {
   const mockCompactOrganizations = {
     results: [
       getMockAgreementApiCompactOrganization(),
-      getMockAgreementApiCompactOrganization(),
+      {
+        ...getMockAgreementApiCompactOrganization(),
+        selfcareId: undefined,
+      },
       getMockAgreementApiCompactOrganization({ populateHierarchy: true }),
     ],
     totalCount: 3,
