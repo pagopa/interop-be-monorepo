@@ -95,6 +95,7 @@ const eserviceRouter = (
             publicFields: new Map([
               ["name", "name"],
               ["description", "description"],
+              ["descriptor.description", "descriptor.description"],
             ]),
           }
         );
@@ -611,11 +612,24 @@ const eserviceRouter = (
           .status(201)
           .send(m2mGatewayApiV3.EServiceDescriptor.parse(descriptor));
       } catch (error) {
+        const logMessage = `Error creating descriptor for eservice with id ${req.params.eserviceId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: catalogPersonalDataRejectedCode,
+            publicFields: new Map([["description", "description"]]),
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error creating descriptor for eservice with id ${req.params.eserviceId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -667,11 +681,24 @@ const eserviceRouter = (
             .status(200)
             .send(m2mGatewayApiV3.EServiceDescriptor.parse(eservice));
         } catch (error) {
+          const logMessage = `Error updating eservice descriptor with id ${req.params.descriptorId} for eservice ${req.params.eserviceId}`;
+          const projectedProblem = toM2MPersonalDataRejectionProblem(
+            error,
+            ctx,
+            logMessage,
+            {
+              rejectionCode: catalogPersonalDataRejectedCode,
+              publicFields: new Map([["description", "description"]]),
+            }
+          );
+          if (projectedProblem) {
+            return res.status(projectedProblem.status).send(projectedProblem);
+          }
           const errorRes = makeApiProblem(
             error,
             emptyErrorMapper,
             ctx,
-            `Error updating eservice descriptor with id ${req.params.descriptorId} for eservice ${req.params.eserviceId}`
+            logMessage
           );
           return res.status(errorRes.status).send(errorRes);
         }
