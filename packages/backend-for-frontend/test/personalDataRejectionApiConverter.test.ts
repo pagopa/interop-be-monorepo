@@ -81,6 +81,7 @@ describe("personal data rejection adapter", () => {
       ["IT_IBAN_CODE", "un codice IBAN", "an IBAN"],
       ["CREDIT_CARD", "un numero di carta di credito", "a credit card number"],
       ["IT_PHONE_NUMBER", "un numero di telefono", "a phone number"],
+      ["PERSON_NAME", "un nome di persona", "a person's name"],
       [
         "IT_CIE",
         "un numero di carta d’identità elettronica",
