@@ -6,15 +6,23 @@ import { serviceName } from "pagopa-interop-models";
 
 export type PersonalDataFieldLabel = Readonly<Record<"it" | "en", string>>;
 
-export type PersonalDataRejectionRegistry = {
-  // Full Problem error codes of the processes that reject personal data.
-  rejectionCodes: ReadonlySet<string>;
-  // BFF endpoint -> fieldId sent by the process -> user-facing field label.
-  // Field order is the order used when no field-specific metadata is usable.
-  fieldsByEndpoint: Readonly<
-    Record<string, Readonly<Record<string, PersonalDataFieldLabel>> | undefined>
-  >;
-};
+// fieldId sent by the process -> user-facing field label.
+// Field order is the order used when no field-specific metadata is usable.
+export type PersonalDataFieldLabels = Readonly<
+  Record<string, PersonalDataFieldLabel>
+>;
+
+// Full Problem error code of a process that rejects personal data -> BFF
+// endpoint -> field labels. Labels depend on both, so two processes can label
+// the same fieldId differently, and only the registered pairs need a message.
+export type PersonalDataRejectionRegistry = Readonly<
+  Record<string, Readonly<Record<string, PersonalDataFieldLabels | undefined>>>
+>;
+
+const catalogRejectionCode = personalDataRejectedCode(
+  serviceName.CATALOG_PROCESS,
+  catalogErrorCodes
+);
 
 const eserviceName: PersonalDataFieldLabel = {
   it: "Nome dell’e-service",
@@ -27,10 +35,7 @@ const eserviceDescription: PersonalDataFieldLabel = {
 
 // Endpoint message templates stay in the error-messages CSV.
 export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
-  rejectionCodes: new Set([
-    personalDataRejectedCode(serviceName.CATALOG_PROCESS, catalogErrorCodes),
-  ]),
-  fieldsByEndpoint: {
+  [catalogRejectionCode]: {
     "POST /eservices": { name: eserviceName, description: eserviceDescription },
     "PUT /eservices/:eServiceId": {
       name: eserviceName,

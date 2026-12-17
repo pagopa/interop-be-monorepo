@@ -10,7 +10,7 @@ import {
 import { makeApiProblem } from "../model/errors.js";
 import { UserFacingProblem } from "../model/types.js";
 import {
-  PersonalDataFieldLabel,
+  PersonalDataFieldLabels,
   PersonalDataRejectionRegistry,
   personalDataRejectionRegistry,
 } from "./personalDataRejectionRegistry.js";
@@ -79,7 +79,7 @@ const fieldCopy = {
 function formatFields(
   categoriesByField: ReadonlyMap<string, piiValidatorApi.PiiCategory[]>,
   locale: "it" | "en",
-  acceptedFields: Readonly<Record<string, PersonalDataFieldLabel>> | undefined
+  acceptedFields: PersonalDataFieldLabels | undefined
 ): string {
   const { conjunction, fallback, single, many } = fieldCopy[locale];
   if (!acceptedFields) {
@@ -125,8 +125,8 @@ type PersonalDataRejectionConverter = (
 export function makePersonalDataRejectionConverter(
   registry: PersonalDataRejectionRegistry
 ): PersonalDataRejectionConverter {
-  const isRejectionCode = (code: unknown): boolean =>
-    typeof code === "string" && registry.rejectionCodes.has(code);
+  const isRejectionCode = (code: unknown): code is string =>
+    typeof code === "string" && Object.hasOwn(registry, code);
 
   // The Problem schema is the same in every process API.
   // Strip unrelated upstream properties instead of carrying arbitrary error data.
@@ -156,9 +156,7 @@ export function makePersonalDataRejectionConverter(
 
     // Status/base Problem mapping stays with the ordinary builder. Metadata only
     // selects presentation copy; invalid metadata must not change that mapping.
-    const acceptedFields = ctx.endpoint
-      ? registry.fieldsByEndpoint[ctx.endpoint]
-      : undefined;
+    let acceptedFields: PersonalDataFieldLabels | undefined;
     let problem: UserFacingProblem;
     let categories: piiValidatorApi.PiiCategory[] = [];
     const categoriesByField = new Map<string, piiValidatorApi.PiiCategory[]>();
@@ -174,9 +172,16 @@ export function makePersonalDataRejectionConverter(
       const codes = data.errors.map((item: unknown) =>
         isRecord(item) ? item.code : undefined
       );
-      if (!codes.some(isRejectionCode)) {
+      const rejectionCode = codes.find(isRejectionCode);
+      if (rejectionCode === undefined) {
         return undefined;
       }
+      // The labels registered for the process that rejected the text on this
+      // endpoint: another process may send the same fieldId.
+      const fieldLabels = ctx.endpoint
+        ? registry[rejectionCode][ctx.endpoint]
+        : undefined;
+      acceptedFields = fieldLabels;
       // Explicit projection avoids reading/logging unrelated upstream properties.
       // The builder, not the optional DPIA schema, validates the base envelope.
       problem = makeApiProblem(
@@ -205,9 +210,11 @@ export function makePersonalDataRejectionConverter(
         if (
           response?.status === 400 &&
           parsed.success &&
-          acceptedFields &&
-          parsed.data.errors.every((item) =>
-            Object.hasOwn(acceptedFields, item.fieldId)
+          fieldLabels &&
+          parsed.data.errors.every(
+            (item) =>
+              item.code === rejectionCode &&
+              Object.hasOwn(fieldLabels, item.fieldId)
           )
         ) {
           // Validate the entire batch before composing any field-specific copy.
