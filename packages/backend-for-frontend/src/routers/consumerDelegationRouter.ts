@@ -8,6 +8,7 @@ import {
 } from "pagopa-interop-commons";
 import { emptyErrorMapper, unsafeBrandId } from "pagopa-interop-models";
 
+import { toPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { DelegationService } from "../services/delegationService.js";
 import { fromBffAppContext } from "../utilities/context.js";
@@ -75,12 +76,10 @@ const consumerDelegationRouter = (
 
         return res.status(204).send();
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error rejecting delegation with id ${req.params.delegationId}`
-        );
+        const logMessage = `Error rejecting delegation with id ${req.params.delegationId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
 
         return res.status(errorRes.status).send(errorRes);
       }
