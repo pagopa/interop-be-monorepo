@@ -12,6 +12,7 @@ import {
   getMockEServiceTemplate,
   getMockEServiceTemplateVersion,
   getMockTenant,
+  getMockValidRiskAnalysis,
 } from "pagopa-interop-commons-test";
 import {
   delegationKind,
@@ -19,8 +20,10 @@ import {
   Descriptor,
   descriptorState,
   EService,
+  eserviceMode,
   EServiceTemplate,
   eserviceTemplateVersionState,
+  RiskAnalysis,
   Tenant,
   TenantId,
   tenantKind,
@@ -42,6 +45,7 @@ import {
 import {
   buildCreateDescriptorSeed,
   buildDescriptorSeedForEserviceCreation,
+  buildRiskAnalysisSeed,
   buildUpdateDescriptorSeed,
 } from "../mockUtils.js";
 
@@ -87,6 +91,33 @@ const publishedDescriptor = (): Descriptor => ({
   ...getMockDescriptor(descriptorState.published),
   interface: getMockDocument(),
 });
+
+// Free-text answers of the PA 3.2 form returned by getMockValidRiskAnalysis:
+// answers to choice questions are not checked.
+const riskAnalysisFreeTextFields: Field[] = [
+  {
+    fieldId: "riskAnalysisForm.answers.institutionalPurpose",
+    text: "MyPurpose",
+  },
+  {
+    fieldId: "riskAnalysisForm.answers.otherPersonalDataTypes",
+    text: "MyDataTypes",
+  },
+  { fieldId: "riskAnalysisForm.answers.legalObligationReference", text: "YES" },
+  { fieldId: "riskAnalysisForm.answers.ruleOfLawText", text: "TheLaw" },
+  {
+    fieldId: "riskAnalysisForm.answers.reasonPolicyNotProvided",
+    text: "Because",
+  },
+  { fieldId: "riskAnalysisForm.answers.dataRetentionPeriod", text: "10" },
+];
+
+const receiveEService = (riskAnalysis: RiskAnalysis[] = []): EService =>
+  eserviceWith(getMockDescriptor(descriptorState.draft), {
+    mode: eserviceMode.receive,
+    personalData: true,
+    riskAnalysis,
+  });
 
 // Published template whose document is in the bucket, so that creating an
 // instance copies it.
@@ -213,6 +244,56 @@ const cases: Case[] = [
           ),
         fields: [
           { fieldId: "description", text: "Patched version description" },
+        ],
+      };
+    },
+  },
+  {
+    operation: "createRiskAnalysis",
+    prepare: async () => {
+      const eservice = receiveEService();
+      await addOneTenant(producer);
+      await addOneEService(eservice);
+      const seed: catalogApi.EServiceRiskAnalysisSeed = {
+        ...buildRiskAnalysisSeed(getMockValidRiskAnalysis(tenantKind.PA)),
+        name: "New risk analysis",
+      };
+      return {
+        invoke: () =>
+          catalogService.createRiskAnalysis(
+            eservice.id,
+            seed,
+            contextOf(producer.id)
+          ),
+        fields: [
+          { fieldId: "name", text: "New risk analysis" },
+          ...riskAnalysisFreeTextFields,
+        ],
+      };
+    },
+  },
+  {
+    operation: "updateRiskAnalysis",
+    prepare: async () => {
+      const riskAnalysis = getMockValidRiskAnalysis(tenantKind.PA);
+      const eservice = receiveEService([riskAnalysis]);
+      await addOneTenant(producer);
+      await addOneEService(eservice);
+      const seed: catalogApi.EServiceRiskAnalysisSeed = {
+        ...buildRiskAnalysisSeed(riskAnalysis),
+        name: "Updated risk analysis",
+      };
+      return {
+        invoke: () =>
+          catalogService.updateRiskAnalysis(
+            eservice.id,
+            riskAnalysis.id,
+            seed,
+            contextOf(producer.id)
+          ),
+        fields: [
+          { fieldId: "name", text: "Updated risk analysis" },
+          ...riskAnalysisFreeTextFields,
         ],
       };
     },
