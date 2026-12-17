@@ -353,6 +353,31 @@ paths:
             schema:
               $ref: "#/components/schemas/SelfcareTenantSeed"
         required: true
+  /tenants/selfcare/hierarchies:
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+    post:
+      tags:
+        - selfcare
+      operationId: getTenantsWithHierarchyBySelfcareIds
+      description: Retrieve hierarchy information for tenants matching the given Selfcare IDs. IDs without a matching tenant are omitted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelfcareTenantHierarchySeed"
+      responses:
+        "200":
+          description: Hierarchy information for the retrieved tenants
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelfcareTenantHierarchies"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /consumers:
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -2036,6 +2061,43 @@ components:
         - externalId
         - certifiedAttributes
         - name
+    SelfcareTenantHierarchySeed:
+      type: object
+      required:
+        - selfcareIds
+      properties:
+        selfcareIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+    SelfcareTenantHierarchy:
+      type: object
+      required:
+        - selfcareId
+      properties:
+        selfcareId:
+          type: string
+          format: uuid
+        subUnitType:
+          $ref: "#/components/schemas/TenantUnitType"
+        parentTenants:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/ParentTenant"
+    SelfcareTenantHierarchies:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/SelfcareTenantHierarchy"
     SelfcareTenantSeed:
       description: Tenant Seed model
       type: object

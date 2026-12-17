@@ -278,6 +278,38 @@ export function readModelServiceBuilderSQL(
       );
     },
 
+    async getTenantsWithHierarchyBySelfcareIds(
+      selfcareIds: string[]
+    ): Promise<tenantApi.SelfcareTenantHierarchy[]> {
+      const rows = await readModelDB
+        .select({
+          tenantId: tenantInReadmodelTenant.id,
+          selfcareId: tenantInReadmodelTenant.selfcareId,
+          subUnitType: tenantInReadmodelTenant.subUnitType,
+          ...tenantHierarchySelection,
+        })
+        .from(tenantInReadmodelTenant)
+        .leftJoin(
+          parentTenantTable,
+          eq(tenantInReadmodelTenant.parentTenantId, parentTenantTable.id)
+        )
+        .leftJoin(
+          rootTenantTable,
+          eq(tenantInReadmodelTenant.rootTenantId, rootTenantTable.id)
+        )
+        .where(inArray(tenantInReadmodelTenant.selfcareId, selfcareIds));
+
+      const hierarchies = getHierarchyByTenantId(rows);
+      return rows.map((row) => {
+        const parentTenants = hierarchies.get(row.tenantId);
+        return tenantApi.SelfcareTenantHierarchy.parse({
+          selfcareId: row.selfcareId,
+          ...(row.subUnitType ? { subUnitType: row.subUnitType } : {}),
+          ...(parentTenants ? { parentTenants } : {}),
+        });
+      });
+    },
+
     async getAttributeByOriginAndCode({
       origin,
       code,
