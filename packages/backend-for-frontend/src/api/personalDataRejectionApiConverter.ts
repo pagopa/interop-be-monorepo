@@ -29,6 +29,7 @@ const categoryLabels = {
     IT_PHONE_NUMBER: "un numero di telefono",
     IT_CIE: "un numero di carta d’identità elettronica",
     IT_DRIVER_LICENSE: "un numero di patente di guida",
+    PERSON_NAME: "un nome di persona",
   },
   en: {
     EMAIL_ADDRESS: "an email address",
@@ -39,6 +40,7 @@ const categoryLabels = {
     IT_PHONE_NUMBER: "a phone number",
     IT_CIE: "an electronic identity card number",
     IT_DRIVER_LICENSE: "a driving licence number",
+    PERSON_NAME: "a person's name",
   },
 } satisfies Record<"it" | "en", Record<piiValidatorApi.PiiCategory, string>>;
 
