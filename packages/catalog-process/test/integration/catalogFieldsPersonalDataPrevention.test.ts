@@ -202,21 +202,78 @@ describe("catalog fields personal data prevention", () => {
     }
   );
 
-  it("createDescriptor does not check a description already in the e-service", async () => {
+  it("createDescriptor does not check the description the BFF copies from the latest version", async () => {
     const eservice = eserviceWith({
       ...publishedDescriptor(),
-      description: "Existing version description",
+      description: "Latest version description",
     });
     await addOneEService(eservice);
     await catalogService.createDescriptor(
       eservice.id,
       {
         ...buildCreateDescriptorSeed(getMockDescriptor()),
-        description: "Existing version description",
+        description: "Latest version description",
       },
       contextOf(producer.id)
     );
     expect(prevention.assertAllowed).not.toHaveBeenCalled();
+  });
+
+  it("createDescriptor checks an M2M description equal to the latest version", async () => {
+    const eservice = eserviceWith({
+      ...publishedDescriptor(),
+      description: "Latest version description",
+    });
+    await addOneEService(eservice);
+    await catalogService.createDescriptor(
+      eservice.id,
+      {
+        ...buildCreateDescriptorSeed(getMockDescriptor()),
+        description: "Latest version description",
+      },
+      getMockContextM2MAdmin({ organizationId: producer.id })
+    );
+    expect(prevention.assertAllowed).toHaveBeenCalledExactlyOnceWith(
+      {
+        fields: [
+          { fieldId: "description", text: "Latest version description" },
+        ],
+      },
+      expect.anything()
+    );
+  });
+
+  it("createDescriptor checks a description equal to an older version", async () => {
+    const olderDescriptor: Descriptor = {
+      ...getMockDescriptor(descriptorState.deprecated),
+      interface: getMockDocument(),
+      version: "1",
+      description: "Older version description",
+    };
+    const latestDescriptor: Descriptor = {
+      ...publishedDescriptor(),
+      version: "2",
+      description: "Latest version description",
+    };
+    const eservice: EService = {
+      ...eserviceWith(latestDescriptor),
+      descriptors: [olderDescriptor, latestDescriptor],
+    };
+    await addOneEService(eservice);
+    await catalogService.createDescriptor(
+      eservice.id,
+      {
+        ...buildCreateDescriptorSeed(getMockDescriptor()),
+        description: "Older version description",
+      },
+      contextOf(producer.id)
+    );
+    expect(prevention.assertAllowed).toHaveBeenCalledExactlyOnceWith(
+      {
+        fields: [{ fieldId: "description", text: "Older version description" }],
+      },
+      expect.anything()
+    );
   });
 
   it("patchUpdateDraftDescriptor does not check an omitted description", async () => {
