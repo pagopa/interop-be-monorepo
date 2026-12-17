@@ -4,12 +4,14 @@ import { authRole } from "pagopa-interop-commons";
 import {
   generateToken,
   getMockedApiEservice,
+  getMockValidRiskAnalysis,
 } from "pagopa-interop-commons-test";
-import { generateId } from "pagopa-interop-models";
+import { generateId, tenantKind } from "pagopa-interop-models";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
 import { appBasePath } from "../../../src/config/appBasePath.js";
+import { buildRiskAnalysisSeed } from "../../mockUtils.js";
 import { api, mockEserviceService } from "../../vitest.api.setup.js";
 
 const eservice = getMockedApiEservice();
@@ -51,6 +53,13 @@ const routes = [
     path: descriptorPath,
     body: { description: "Version description" },
     fieldId: "description",
+  },
+  {
+    operation: "createEServiceRiskAnalysis",
+    method: "post",
+    path: `/eservices/${eserviceId}/riskAnalyses`,
+    body: buildRiskAnalysisSeed(getMockValidRiskAnalysis(tenantKind.PA)),
+    fieldId: "riskAnalysisForm.answers.institutionalPurpose",
   },
   {
     operation: "rejectDelegatedEServiceDescriptor",
