@@ -205,11 +205,24 @@ const eserviceRouter = (
         );
         return res.status(200).send(m2mGatewayApiV3.EService.parse(eservice));
       } catch (error) {
+        const logMessage = `Error scheduling archiving for eservice with id ${req.params.eserviceId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: catalogPersonalDataRejectedCode,
+            publicFields: new Map([["archivingReason", "archivingReason"]]),
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error scheduling archiving for eservice with id ${req.params.eserviceId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -255,11 +268,24 @@ const eserviceRouter = (
             );
           return res.status(200).send(m2mGatewayApiV3.EService.parse(eservice));
         } catch (error) {
+          const logMessage = `Error rejecting delegated archiving request for eservice with id ${req.params.eserviceId}`;
+          const projectedProblem = toM2MPersonalDataRejectionProblem(
+            error,
+            ctx,
+            logMessage,
+            {
+              rejectionCode: catalogPersonalDataRejectedCode,
+              publicFields: new Map([["rejectionReason", "rejectionReason"]]),
+            }
+          );
+          if (projectedProblem) {
+            return res.status(projectedProblem.status).send(projectedProblem);
+          }
           const errorRes = makeApiProblem(
             error,
             emptyErrorMapper,
             ctx,
-            `Error rejecting delegated archiving request for eservice with id ${req.params.eserviceId}`
+            logMessage
           );
           return res.status(errorRes.status).send(errorRes);
         }
@@ -281,11 +307,24 @@ const eserviceRouter = (
             );
           return res.status(200).send(m2mGatewayApiV3.EService.parse(eservice));
         } catch (error) {
+          const logMessage = `Error submitting delegated archiving for eservice with id ${req.params.eserviceId}`;
+          const projectedProblem = toM2MPersonalDataRejectionProblem(
+            error,
+            ctx,
+            logMessage,
+            {
+              rejectionCode: catalogPersonalDataRejectedCode,
+              publicFields: new Map([["archivingReason", "archivingReason"]]),
+            }
+          );
+          if (projectedProblem) {
+            return res.status(projectedProblem.status).send(projectedProblem);
+          }
           const errorRes = makeApiProblem(
             error,
             emptyErrorMapper,
             ctx,
-            `Error submitting delegated archiving for eservice with id ${req.params.eserviceId}`
+            logMessage
           );
           return res.status(errorRes.status).send(errorRes);
         }
@@ -418,11 +457,24 @@ const eserviceRouter = (
             .status(200)
             .send(m2mGatewayApiV3.EServiceDescriptor.parse(descriptor));
         } catch (error) {
+          const logMessage = `Error rejecting delegated archiving request for descriptor with id ${req.params.descriptorId} for eservice with id ${req.params.eserviceId}`;
+          const projectedProblem = toM2MPersonalDataRejectionProblem(
+            error,
+            ctx,
+            logMessage,
+            {
+              rejectionCode: catalogPersonalDataRejectedCode,
+              publicFields: new Map([["rejectionReason", "rejectionReason"]]),
+            }
+          );
+          if (projectedProblem) {
+            return res.status(projectedProblem.status).send(projectedProblem);
+          }
           const errorRes = makeApiProblem(
             error,
             emptyErrorMapper,
             ctx,
-            `Error rejecting delegated archiving request for descriptor with id ${req.params.descriptorId} for eservice with id ${req.params.eserviceId}`
+            logMessage
           );
           return res.status(errorRes.status).send(errorRes);
         }
@@ -1166,11 +1218,24 @@ const eserviceRouter = (
             .status(200)
             .send(m2mGatewayApiV3.EServiceDescriptor.parse(eserviceDescriptor));
         } catch (error) {
+          const logMessage = `Error rejecting descriptor ${req.params.descriptorId} for delegated eservice ${req.params.eserviceId}`;
+          const projectedProblem = toM2MPersonalDataRejectionProblem(
+            error,
+            ctx,
+            logMessage,
+            {
+              rejectionCode: catalogPersonalDataRejectedCode,
+              publicFields: new Map([["rejectionReason", "rejectionReason"]]),
+            }
+          );
+          if (projectedProblem) {
+            return res.status(projectedProblem.status).send(projectedProblem);
+          }
           const errorRes = makeApiProblem(
             error,
             emptyErrorMapper,
             ctx,
-            `Error rejecting descriptor ${req.params.descriptorId} for delegated eservice ${req.params.eserviceId}`
+            logMessage
           );
           return res.status(errorRes.status).send(errorRes);
         }
