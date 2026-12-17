@@ -615,4 +615,48 @@ describe("catalog fields personal data prevention", () => {
     ).rejects.toMatchObject({ code: "hyperlinkDetectionError" });
     expect(prevention.assertAllowed).not.toHaveBeenCalled();
   });
+
+  it("updateEServiceTemplateInstance does not check an unchanged label when it changes the settings", async () => {
+    const template = getMockEServiceTemplate();
+    const eservice = eserviceWith(
+      {
+        ...getMockDescriptor(descriptorState.draft),
+        interface: getMockDocument(),
+      },
+      {
+        name: template.name,
+        templateId: template.id,
+        instanceLabel: "Same label",
+        isSignalHubEnabled: false,
+      }
+    );
+    await addOneEServiceTemplate(template);
+    await addOneEService(eservice);
+    const before = await eventCount();
+    const updatedEService = await catalogService.updateEServiceTemplateInstance(
+      eservice.id,
+      { instanceLabel: "  Same label  ", isSignalHubEnabled: true },
+      contextOf(producer.id)
+    );
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(updatedEService.isSignalHubEnabled).toBe(true);
+    expect(await eventCount()).toBeGreaterThan(before);
+  });
+
+  it("updateEServiceInstanceLabelAfterPublication does not check an unchanged label", async () => {
+    const template = getMockEServiceTemplate();
+    const eservice = eserviceWith(publishedDescriptor(), {
+      name: template.name,
+      templateId: template.id,
+      instanceLabel: "Same label",
+    });
+    await addOneEServiceTemplate(template);
+    await addOneEService(eservice);
+    await catalogService.updateEServiceInstanceLabelAfterPublication(
+      eservice.id,
+      "Same label",
+      contextOf(producer.id)
+    );
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+  });
 });
