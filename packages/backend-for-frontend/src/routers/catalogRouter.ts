@@ -1008,12 +1008,10 @@ const catalogRouter = (
 
         return res.status(204).send();
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error inserting risk analysis ${req.body.name} to eservice ${req.params.eServiceId} from catalog`
-        );
+        const logMessage = `Error inserting risk analysis to eservice ${req.params.eServiceId} from catalog`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -1146,12 +1144,10 @@ const catalogRouter = (
           );
           return res.status(204).send();
         } catch (error) {
-          const errorRes = makeApiProblem(
-            error,
-            bffGetCatalogErrorMapper,
-            ctx,
-            `Error updating risk analysis ${req.params.riskAnalysisId} to eservice ${req.params.eServiceId} from catalog`
-          );
+          const logMessage = `Error updating risk analysis ${req.params.riskAnalysisId} to eservice ${req.params.eServiceId} from catalog`;
+          const errorRes =
+            (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+            makeApiProblem(error, bffGetCatalogErrorMapper, ctx, logMessage);
           return res.status(errorRes.status).send(errorRes);
         }
       }

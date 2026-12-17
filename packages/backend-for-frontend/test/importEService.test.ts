@@ -649,4 +649,76 @@ describe("importEService", () => {
       fs.unlinkSync(zipPath);
     });
   });
+  describe("personal data rejection", () => {
+    const storeConfiguration = async (
+      filename: string,
+      content: unknown
+    ): Promise<bffApi.FileResource> => {
+      const zip = new AdmZip();
+      zip.addFile(jsonFilename, Buffer.from(JSON.stringify(content)));
+      await fileManager.storeBytes(
+        {
+          bucket: config.importEserviceContainer,
+          path: config.importEservicePath,
+          resourceId: tenantId,
+          name: filename,
+          content: zip.toBuffer(),
+        },
+        genericLogger
+      );
+      return { filename, url: "/import/folder" };
+    };
+
+    const personalDataRejection = (fieldId: string): AxiosError =>
+      new AxiosError("Personal data rejected", "400", undefined, undefined, {
+        status: 400,
+        data: {
+          type: "about:blank",
+          title: "Personal data rejected",
+          status: 400,
+          detail: "The field contains personal data",
+          correlationId: "test-correlation-id",
+          errors: [
+            {
+              code: "001-0079",
+              detail: "The field contains personal data",
+              fieldId,
+              detectedCategories: ["EMAIL_ADDRESS"],
+            },
+          ],
+        },
+        statusText: "Bad Request",
+        config: {} as InternalAxiosRequestConfig,
+        headers: {},
+      });
+
+    it("prefixes the fieldIds rejected while creating a risk analysis", async () => {
+      const resource = await storeConfiguration("pii_risk_analysis.zip", {
+        ...configuration,
+        riskAnalysis: [
+          {
+            name: "Risk analysis",
+            riskAnalysisForm: {
+              version: "3.0",
+              singleAnswers: [],
+              multiAnswers: [],
+            },
+          },
+        ],
+      });
+      mockCatalogProcessClient.createRiskAnalysis = vi
+        .fn()
+        .mockRejectedValue(personalDataRejection("name"));
+      mockCatalogProcessClient.deleteEService = vi
+        .fn()
+        .mockResolvedValue(undefined);
+
+      await expect(
+        catalogService.importEService(resource, bffMockContext)
+      ).rejects.toMatchObject({
+        response: { data: { errors: [{ fieldId: "riskAnalysis.name" }] } },
+      });
+      expect(mockCatalogProcessClient.deleteEService).toHaveBeenCalledOnce();
+    });
+  });
 });
