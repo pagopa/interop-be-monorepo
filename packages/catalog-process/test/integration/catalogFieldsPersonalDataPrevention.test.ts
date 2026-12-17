@@ -288,4 +288,95 @@ describe("catalog fields personal data prevention", () => {
     );
     expect(prevention.assertAllowed).not.toHaveBeenCalled();
   });
+
+  // The e-service import sets the async exchange properties of the new draft
+  // with a full update that sends its description again.
+  const asyncDraftSeed = (
+    descriptor: Descriptor,
+    description: string
+  ): catalogApi.UpdateEServiceDescriptorSeed => ({
+    ...buildUpdateDescriptorSeed(descriptor),
+    description,
+    asyncExchangeProperties: {
+      responseTime: 60,
+      resourceAvailableTime: 120,
+      confirmation: true,
+      bulk: false,
+      maxResultSet: 100,
+    },
+  });
+
+  it("updateDraftDescriptor does not check an unchanged description on an async draft", async () => {
+    const descriptor: Descriptor = {
+      ...getMockDescriptor(descriptorState.draft),
+      description: "Draft version description",
+    };
+    const eservice: EService = {
+      ...eserviceWith(descriptor),
+      asyncExchange: true,
+    };
+    await addOneEService(eservice);
+    const before = await eventCount();
+    await catalogService.updateDraftDescriptor(
+      eservice.id,
+      descriptor.id,
+      asyncDraftSeed(descriptor, "Draft version description"),
+      contextOf(producer.id)
+    );
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(await eventCount()).toBeGreaterThan(before);
+  });
+
+  it("updateDraftDescriptor checks a changed description on an async draft", async () => {
+    const descriptor: Descriptor = {
+      ...getMockDescriptor(descriptorState.draft),
+      description: "Draft version description",
+    };
+    const eservice: EService = {
+      ...eserviceWith(descriptor),
+      asyncExchange: true,
+    };
+    await addOneEService(eservice);
+    detectionTransport.mockResolvedValueOnce({
+      results: [
+        { fieldId: "description", detectedCategories: ["EMAIL_ADDRESS"] },
+      ],
+    });
+    const before = await eventCount();
+    await expect(
+      catalogService.updateDraftDescriptor(
+        eservice.id,
+        descriptor.id,
+        asyncDraftSeed(descriptor, "Updated version description"),
+        contextOf(producer.id)
+      )
+    ).rejects.toMatchObject({ code: "personalDataRejected" });
+    expect(prevention.assertAllowed).toHaveBeenCalledExactlyOnceWith(
+      {
+        fields: [
+          { fieldId: "description", text: "Updated version description" },
+        ],
+      },
+      expect.anything()
+    );
+    expect(await eventCount()).toBe(before);
+  });
+
+  it("updateDraftDescriptor still rejects an unchanged description with a hyperlink", async () => {
+    const descriptor: Descriptor = {
+      ...getMockDescriptor(descriptorState.draft),
+      description: "Read https://example.com",
+    };
+    const eservice = eserviceWith(descriptor);
+    await addOneEService(eservice);
+    await expect(
+      catalogService.updateDraftDescriptor(
+        eservice.id,
+        descriptor.id,
+        buildUpdateDescriptorSeed(descriptor),
+        contextOf(producer.id)
+      )
+    ).rejects.toMatchObject({ code: "hyperlinkDetectionError" });
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+  });
 });
