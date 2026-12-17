@@ -75,6 +75,7 @@ async function main(): Promise<void> {
         contactSchema: config.contactDataDBSchema,
         eventStoreSchema: config.eventStoreDbSchema,
         eventStoreV3Schema: config.targetEventStoreDbSchema,
+        checkTenantMailInV3Schema: config.checkTenantMailInV3Schema,
       }
     );
 

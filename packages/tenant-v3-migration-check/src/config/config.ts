@@ -20,9 +20,15 @@ const TenantV3MigrationCheckConfig = LoggerConfig.and(ReadModelSQLDbConfig)
     z
       .object({
         TARGET_EVENTSTORE_DB_SCHEMA: identifier.default("tenant_v3"),
+        // Reports a tenant_mail table in the V3 schema. Off by default.
+        CHECK_TENANT_MAIL_IN_V3_SCHEMA: z
+          .enum(["true", "false"])
+          .default("false")
+          .transform((value) => value === "true"),
       })
       .transform((c) => ({
         targetEventStoreDbSchema: c.TARGET_EVENTSTORE_DB_SCHEMA,
+        checkTenantMailInV3Schema: c.CHECK_TENANT_MAIL_IN_V3_SCHEMA,
       }))
   );
 

@@ -30,7 +30,9 @@ const defaultSchemas = {
   eventStoreV3Schema,
 };
 
-const run = async (schemas = defaultSchemas) => {
+const run = async (
+  schemas: Parameters<typeof runMigrationCheck>[3] = defaultSchemas
+) => {
   const readModelClient = await readModelPool.connect();
   const contactClient = await contactPool.connect();
   const eventStoreClient = await eventStorePool.connect();
@@ -214,14 +216,21 @@ describe("runMigrationCheck", () => {
     ]);
   });
 
-  it("reports a tenant_mail table in the V3 schema", async () => {
+  it("reports a tenant_mail table in the V3 schema only when enabled", async () => {
     await readModelPool.query(
       `CREATE TABLE ${v3Schema}.tenant_mail (id integer)`
     );
     try {
-      expect(await runReadModelChecks()).toEqual([
-        { check: otherCheck.tenantMailInV3Schema, key: v3Schema },
-      ]);
+      expect(await runReadModelChecks()).toEqual([]);
+      const differences = await run({
+        ...defaultSchemas,
+        checkTenantMailInV3Schema: true,
+      });
+      expect(
+        differences.filter(
+          ({ check }) => check === otherCheck.tenantMailInV3Schema
+        )
+      ).toEqual([{ check: otherCheck.tenantMailInV3Schema, key: v3Schema }]);
     } finally {
       await readModelPool.query(`DROP TABLE ${v3Schema}.tenant_mail`);
     }

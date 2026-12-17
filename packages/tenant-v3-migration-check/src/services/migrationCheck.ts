@@ -33,6 +33,8 @@ type MigrationCheckSchemas = {
   eventStoreSchema: string;
   /** V3 event store schema (tenant_v3.events). */
   eventStoreV3Schema: string;
+  /** Reports a tenant_mail table in the V3 schema. Default: false. */
+  checkTenantMailInV3Schema?: boolean;
 };
 
 const toProjectionTenants = (
@@ -97,6 +99,7 @@ export async function runMigrationCheck(
     contactSchema,
     eventStoreSchema,
     eventStoreV3Schema,
+    checkTenantMailInV3Schema = false,
   }: MigrationCheckSchemas
 ): Promise<Difference[]> {
   try {
@@ -124,7 +127,10 @@ export async function runMigrationCheck(
       eventStoreSchema
     );
 
-    if (await tableExists(readModelClient, v3Schema, "tenant_mail")) {
+    if (
+      checkTenantMailInV3Schema &&
+      (await tableExists(readModelClient, v3Schema, "tenant_mail"))
+    ) {
       differences.push({
         check: otherCheck.tenantMailInV3Schema,
         key: v3Schema,

@@ -8,12 +8,6 @@ import {
   TEST_POSTGRES_DB_PORT,
 } from "pagopa-interop-commons-test";
 
-declare module "vitest" {
-  export interface ProvidedContext {
-    eventStoreContainerId: string;
-  }
-}
-
 export default async function setup(
   project: TestProject
 ): Promise<() => Promise<void>> {
@@ -49,8 +43,6 @@ export default async function setup(
     eventStoreDbHost: eventStoreContainer.getHost(),
     eventStoreDbPort: eventStoreContainer.getMappedPort(TEST_POSTGRES_DB_PORT),
   });
-
-  project.provide("eventStoreContainerId", eventStoreContainer.getId());
 
   return async () => {
     await eventStoreContainer.stop();
