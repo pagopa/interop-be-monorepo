@@ -847,10 +847,10 @@ export function readModelServiceBuilderSQL(
                 .as("pending"),
             // P4 counts distinct consumers with an Active or Suspended
             // agreement, like the totalConsumers summary of P11
-            active:
+            consumersWithActiveOrSuspendedAgreements:
               sql`count(distinct ${agreement.consumerId}) filter (where ${agreement.state} in (${agreementState.active}, ${agreementState.suspended}))`
                 .mapWith(Number)
-                .as("active_agreements"),
+                .as("consumers_with_active_or_suspended_agreements"),
             aligned:
               sql`count(*) filter (where ${agreement.state} = ${agreementState.active} and ${purposesByFruition.active} > 0)`
                 .mapWith(Number)
@@ -902,7 +902,8 @@ export function readModelServiceBuilderSQL(
           },
           pendingAgreements: agreements.pending,
           waitingForApprovalPurposes: purposes.waiting,
-          consumersWithActiveOrSuspendedAgreements: agreements.active,
+          consumersWithActiveOrSuspendedAgreements:
+            agreements.consumersWithActiveOrSuspendedAgreements,
           alignment: {
             aligned: agreements.aligned,
             agreementWithoutPurposes: agreements.agreementWithoutPurposes,
