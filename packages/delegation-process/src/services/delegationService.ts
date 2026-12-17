@@ -1,11 +1,13 @@
 import { delegationApi } from "pagopa-interop-api-clients";
 import {
   AppContext,
+  assertPersonalDataAllowed,
   AuthData,
   DB,
   eventRepository,
   M2MAdminAuthData,
   M2MAuthData,
+  PersonalDataPrevention,
   UIAuthData,
   validateNoHyperlinksSafe,
   WithLogger,
@@ -31,6 +33,7 @@ import {
 } from "pagopa-interop-models";
 import { match } from "ts-pattern";
 
+import { config } from "../config/config.js";
 import {
   delegationNotFound,
   eserviceNotFound,
@@ -111,7 +114,8 @@ const retrieveEserviceById = async (
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 export function delegationServiceBuilder(
   dbInstance: DB,
-  readModelService: ReadModelServiceSQL
+  readModelService: ReadModelServiceSQL,
+  personalDataPrevention: PersonalDataPrevention
 ) {
   const repository = eventRepository(dbInstance, delegationEventToBinaryDataV2);
 
@@ -299,6 +303,12 @@ export function delegationServiceBuilder(
 
     assertIsDelegate(delegation, authData);
     assertIsState(delegationState.waitingForApproval, delegation);
+
+    await assertPersonalDataAllowed(
+      [{ fieldId: "rejectionReason", text: rejectionReason }],
+      { personalDataPrevention, config },
+      { correlationId, logger }
+    );
 
     const now = new Date();
 

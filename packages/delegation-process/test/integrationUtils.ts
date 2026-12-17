@@ -1,5 +1,10 @@
 /* eslint-disable functional/no-let */
 import {
+  createPersonalDataPrevention,
+  DetectionTransport,
+  RefreshableInteropToken,
+} from "pagopa-interop-commons";
+import {
   ReadEvent,
   readLastEventByStreamId,
   setupTestContainersVitest,
@@ -27,7 +32,7 @@ import {
   upsertEService,
   upsertTenant,
 } from "pagopa-interop-readmodel/testUtils";
-import { afterAll, afterEach, inject, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, inject, vi } from "vitest";
 
 import { delegationServiceBuilder } from "../src/services/delegationService.js";
 import { readModelServiceBuilderSQL } from "../src/services/readModelServiceSQL.js";
@@ -62,9 +67,32 @@ afterAll(() => {
   vi.useRealTimers();
 });
 
+export const tokenGet = vi.fn();
+export const detectionTransport = vi.fn<DetectionTransport>();
+const realPrevention = createPersonalDataPrevention({
+  transport: detectionTransport,
+  interopToken: { get: tokenGet } as unknown as RefreshableInteropToken,
+});
+export const prevention = {
+  assertAllowed: vi.fn(realPrevention.assertAllowed),
+};
+beforeEach(() => {
+  tokenGet.mockReset().mockResolvedValue({ serialized: "delegation-token" });
+  detectionTransport.mockReset().mockImplementation(async (request) => ({
+    results: request.fields.map(({ fieldId }) => ({
+      fieldId,
+      detectedCategories: [],
+    })),
+  }));
+  vi.mocked(prevention.assertAllowed)
+    .mockReset()
+    .mockImplementation(realPrevention.assertAllowed);
+});
+
 export const delegationService = delegationServiceBuilder(
   postgresDB,
-  readModelService
+  readModelService,
+  prevention
 );
 
 const writeSubmitDelegationInEventstore = async (
