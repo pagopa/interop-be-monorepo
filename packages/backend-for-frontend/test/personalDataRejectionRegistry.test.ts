@@ -14,18 +14,24 @@ import {
   personalDataRejectionRegistry,
 } from "../src/api/personalDataRejectionRegistry.js";
 
-// An endpoint whose CSV copy uses {personalDataFieldsIt/En}.
+// Endpoints whose CSV copy uses {personalDataFieldsIt/En}.
 const fieldsEndpoint = "PATCH /eservices/:eServiceId";
+const otherFieldsEndpoint = "PUT /eservices/:eServiceId";
 // A code no real process maps to personalDataRejected yet.
 const syntheticCode = "999-0001";
 
 const syntheticRegistry: PersonalDataRejectionRegistry = {
-  rejectionCodes: new Set(["001-0079", syntheticCode]),
-  fieldsByEndpoint: {
+  "001-0079": {
     [fieldsEndpoint]: {
       title: { it: "Titolo", en: "Title" },
       summary: { it: "Sintesi", en: "Summary" },
       body: { it: "Testo", en: "Body" },
+    },
+  },
+  // Another process that labels "description" on another endpoint.
+  [syntheticCode]: {
+    [otherFieldsEndpoint]: {
+      description: { it: "Descrizione", en: "Description" },
     },
   },
 };
@@ -64,10 +70,10 @@ const context = (locale?: "it" | "en") => ({
 
 describe("personal data rejection registry", () => {
   it("has a localized message for every registered endpoint and code", () => {
-    for (const code of personalDataRejectionRegistry.rejectionCodes) {
-      for (const endpoint of Object.keys(
-        personalDataRejectionRegistry.fieldsByEndpoint
-      )) {
+    for (const [code, fieldsByEndpoint] of Object.entries(
+      personalDataRejectionRegistry
+    )) {
+      for (const endpoint of Object.keys(fieldsByEndpoint)) {
         const message = errorMessages.find(
           (entry) => entry.errorCode === code && entry.bffEndpoint === endpoint
         );
@@ -88,6 +94,23 @@ describe("personal data rejection registry", () => {
       status: 400,
       errors: [{ code: syntheticCode }],
     });
+  });
+
+  it("does not use the labels that another code registers for the endpoint", async () => {
+    const result = await convert(
+      axiosError(
+        problem([
+          item("001-0079", {
+            fieldId: "description",
+            detectedCategories: ["EMAIL_ADDRESS"],
+          }),
+        ])
+      ),
+      { ...context("en"), endpoint: otherFieldsEndpoint }
+    );
+    expect(result?.userMessage).toBe(
+      "You can't enter personal data. Edit the text and try again."
+    );
   });
 
   it.each([
