@@ -4,12 +4,15 @@ import {
   getMockAuthData,
   getMockContext,
   getMockContextM2MAdmin,
+  getMockDelegation,
   getMockDescriptor,
   getMockDocument,
   getMockEService,
   getMockTenant,
 } from "pagopa-interop-commons-test";
 import {
+  delegationKind,
+  delegationState,
   Descriptor,
   descriptorState,
   EService,
@@ -21,7 +24,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { config } from "../../src/config/config.js";
 import {
+  addOneDelegation,
   addOneEService,
+  addOneTenant,
   catalogService,
   detectionTransport,
   postgresDB,
@@ -41,15 +46,35 @@ type Case = {
 };
 
 const producer: Tenant = { ...getMockTenant(), kind: tenantKind.PA };
+const delegate: Tenant = { ...getMockTenant(), kind: tenantKind.PA };
 
 const contextOf = (tenantId: TenantId): ReturnType<typeof getMockContext> =>
   getMockContext({ authData: getMockAuthData(tenantId) });
 
-const eserviceWith = (descriptor: Descriptor): EService => ({
+const eserviceWith = (
+  descriptor: Descriptor,
+  overrides: Partial<EService> = {}
+): EService => ({
   ...getMockEService(),
   producerId: producer.id,
   descriptors: [descriptor],
+  ...overrides,
 });
+
+const addEServiceWithDelegation = async (eservice: EService): Promise<void> => {
+  await addOneTenant(producer);
+  await addOneTenant(delegate);
+  await addOneEService(eservice);
+  await addOneDelegation(
+    getMockDelegation({
+      kind: delegationKind.delegatedProducer,
+      eserviceId: eservice.id,
+      delegatorId: producer.id,
+      delegateId: delegate.id,
+      state: delegationState.active,
+    })
+  );
+};
 
 const publishedDescriptor = (): Descriptor => ({
   ...getMockDescriptor(descriptorState.published),
@@ -148,6 +173,112 @@ const cases: Case[] = [
         fields: [
           { fieldId: "description", text: "Patched version description" },
         ],
+      };
+    },
+  },
+  {
+    operation: "scheduleEServiceArchiving",
+    prepare: async () => {
+      const eservice = eserviceWith(publishedDescriptor());
+      await addOneEService(eservice);
+      return {
+        invoke: () =>
+          catalogService.scheduleEServiceArchiving(
+            eservice.id,
+            { archivingReason: "Archiving reason", gracePeriodDays: 30 },
+            contextOf(producer.id)
+          ),
+        fields: [{ fieldId: "archivingReason", text: "Archiving reason" }],
+      };
+    },
+  },
+  {
+    operation: "submitDelegatedEServiceArchiving",
+    prepare: async () => {
+      const eservice = eserviceWith(publishedDescriptor());
+      await addEServiceWithDelegation(eservice);
+      return {
+        invoke: () =>
+          catalogService.submitDelegatedEServiceArchiving(
+            eservice.id,
+            { archivingReason: "Archiving reason", gracePeriodDays: 30 },
+            contextOf(delegate.id)
+          ),
+        fields: [{ fieldId: "archivingReason", text: "Archiving reason" }],
+      };
+    },
+  },
+  {
+    operation: "rejectDelegatedEServiceArchiving",
+    prepare: async () => {
+      const eservice = eserviceWith(publishedDescriptor(), {
+        delegatedArchivingRequest: [
+          {
+            gracePeriodDays: 60,
+            requestedAt: new Date(),
+            requesterId: delegate.id,
+            archivingReason: "Archiving reason",
+          },
+        ],
+      });
+      await addEServiceWithDelegation(eservice);
+      return {
+        invoke: () =>
+          catalogService.rejectDelegatedEServiceArchiving(
+            eservice.id,
+            { rejectionReason: "Rejection reason" },
+            contextOf(producer.id)
+          ),
+        fields: [{ fieldId: "rejectionReason", text: "Rejection reason" }],
+      };
+    },
+  },
+  {
+    operation: "rejectDelegatedDescriptorArchiving",
+    prepare: async () => {
+      const descriptor: Descriptor = {
+        ...getMockDescriptor(descriptorState.deprecated),
+        interface: getMockDocument(),
+        delegatedArchivingRequest: [
+          {
+            gracePeriodDays: 60,
+            requestedAt: new Date(),
+            requesterId: delegate.id,
+          },
+        ],
+      };
+      const eservice = eserviceWith(descriptor);
+      await addEServiceWithDelegation(eservice);
+      return {
+        invoke: () =>
+          catalogService.rejectDelegatedDescriptorArchiving(
+            eservice.id,
+            descriptor.id,
+            { rejectionReason: "Rejection reason" },
+            contextOf(producer.id)
+          ),
+        fields: [{ fieldId: "rejectionReason", text: "Rejection reason" }],
+      };
+    },
+  },
+  {
+    operation: "rejectDelegatedEServiceDescriptor",
+    prepare: async () => {
+      const descriptor: Descriptor = {
+        ...getMockDescriptor(descriptorState.waitingForApproval),
+        interface: getMockDocument(),
+      };
+      const eservice = eserviceWith(descriptor);
+      await addOneEService(eservice);
+      return {
+        invoke: () =>
+          catalogService.rejectDelegatedEServiceDescriptor(
+            eservice.id,
+            descriptor.id,
+            { rejectionReason: "Rejection reason" },
+            contextOf(producer.id)
+          ),
+        fields: [{ fieldId: "rejectionReason", text: "Rejection reason" }],
       };
     },
   },

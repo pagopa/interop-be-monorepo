@@ -856,11 +856,24 @@ const eserviceRouter = (
             .status(200)
             .send(m2mGatewayApi.EServiceDescriptor.parse(eserviceDescriptor));
         } catch (error) {
+          const logMessage = `Error rejecting descriptor ${req.params.descriptorId} for delegated eservice ${req.params.eserviceId}`;
+          const projectedProblem = toM2MPersonalDataRejectionProblem(
+            error,
+            ctx,
+            logMessage,
+            {
+              rejectionCode: catalogPersonalDataRejectedCode,
+              publicFields: new Map([["rejectionReason", "rejectionReason"]]),
+            }
+          );
+          if (projectedProblem) {
+            return res.status(projectedProblem.status).send(projectedProblem);
+          }
           const errorRes = makeApiProblem(
             error,
             emptyErrorMapper,
             ctx,
-            `Error rejecting descriptor ${req.params.descriptorId} for delegated eservice ${req.params.eserviceId}`
+            logMessage
           );
           return res.status(errorRes.status).send(errorRes);
         }

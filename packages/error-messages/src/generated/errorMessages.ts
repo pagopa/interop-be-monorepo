@@ -2271,6 +2271,56 @@ export const errorMessages = [
       "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
       "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
     }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/scheduleArchive",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/submitDelegatedArchiving",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/rejectDelegatedArchiving",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/descriptors/:descriptorId/rejectDelegatedArchiving",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/descriptors/:descriptorId/reject",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
   }
 ] as const satisfies readonly ErrorMessage[];
 

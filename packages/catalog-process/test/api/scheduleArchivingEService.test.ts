@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { catalogApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockDescriptor,
@@ -116,6 +120,10 @@ describe("API /eservices/${eServiceId}/scheduleArchive authorization test", () =
     },
     {
       error: notValidEServiceState(mockEService.id),
+      expectedStatus: 400,
+    },
+    {
+      error: personalDataRejectedApiError(),
       expectedStatus: 400,
     },
   ])(
