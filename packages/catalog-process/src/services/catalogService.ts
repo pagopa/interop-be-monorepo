@@ -1679,6 +1679,12 @@ export function catalogServiceBuilder(
           .exhaustive(),
       };
 
+      await assertPersonalDataAllowed(
+        [{ fieldId: "instanceLabel", text: parsedInstanceLabel }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
+
       const event = toCreateEventEServiceUpdated(
         eserviceId,
         eservice.metadata.version,
@@ -5304,6 +5310,12 @@ export function catalogServiceBuilder(
         ctx
       );
 
+      await assertPersonalDataAllowed(
+        [{ fieldId: "instanceLabel", text: parsedInstanceLabel }],
+        { personalDataPrevention, config },
+        ctx
+      );
+
       const docEvents = [];
       // eslint-disable-next-line functional/no-let
       let lastEService = createdEService;
@@ -5715,6 +5727,12 @@ export function catalogServiceBuilder(
         name: updatedInstanceName,
         instanceLabel: parsedInstanceLabel,
       };
+
+      await assertPersonalDataAllowed(
+        [{ fieldId: "instanceLabel", text: parsedInstanceLabel }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
 
       const event = toCreateEventEServiceInstanceLabelUpdated(
         eservice.metadata.version,
