@@ -7,7 +7,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   makePersonalDataRejectionConverter,
-  prefixPersonalDataFieldIds,
   toPersonalDataRejectionProblem,
 } from "../src/api/personalDataRejectionApiConverter.js";
 import {
@@ -198,9 +197,9 @@ describe("personal data rejection registry", () => {
         ])
       );
 
-    it("labels a prefixed version description", async () => {
+    it("labels the version description of the created e-service", async () => {
       const result = await toPersonalDataRejectionProblem(
-        prefixPersonalDataFieldIds(rejected("description"), "descriptor"),
+        rejected("descriptor.description"),
         importContext
       );
       expect(result?.userMessage).toBe(
@@ -208,7 +207,7 @@ describe("personal data rejection registry", () => {
       );
     });
 
-    it("labels an unprefixed description as the e-service description", async () => {
+    it("labels the description as the e-service description", async () => {
       const result = await toPersonalDataRejectionProblem(
         rejected("description"),
         importContext
@@ -216,38 +215,6 @@ describe("personal data rejection registry", () => {
       expect(result?.userMessage).toBe(
         "Non puoi inserire un indirizzo email nel campo “Descrizione dell’e-service”. Modifica il testo e riprova."
       );
-    });
-
-    it("prefixes only the fieldIds and keeps the rest of the response", () => {
-      const error = rejected("description");
-      const prefixed = prefixPersonalDataFieldIds(error, "descriptor");
-      expect(prefixed).toBeInstanceOf(AxiosError);
-      expect((prefixed as AxiosError).response).toMatchObject({
-        status: 400,
-        data: {
-          ...problem([]),
-          errors: [
-            item("001-0079", {
-              fieldId: "descriptor.description",
-              detectedCategories: ["EMAIL_ADDRESS"],
-            }),
-          ],
-        },
-      });
-      expect(error.response?.data).toMatchObject({
-        errors: [{ fieldId: "description" }],
-      });
-      expect((prefixed as AxiosError).stack).toBe(error.stack);
-    });
-
-    it("returns other errors unchanged", () => {
-      const error = new Error("synthetic failure");
-      expect(prefixPersonalDataFieldIds(error, "descriptor")).toBe(error);
-    });
-
-    it("returns a process error with no fieldId unchanged", () => {
-      const error = axiosError(problem([item("001-0019")]));
-      expect(prefixPersonalDataFieldIds(error, "descriptor")).toBe(error);
     });
   });
 });
