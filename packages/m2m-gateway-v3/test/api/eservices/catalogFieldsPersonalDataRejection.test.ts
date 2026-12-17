@@ -53,6 +53,41 @@ const routes = [
     body: { description: "Version description" },
     fieldId: "description",
   },
+  {
+    operation: "rejectDelegatedEServiceDescriptor",
+    method: "post",
+    path: `${descriptorPath}/reject`,
+    body: { rejectionReason: "Rejection reason" },
+    fieldId: "rejectionReason",
+  },
+  {
+    operation: "scheduleArchiveEService",
+    method: "post",
+    path: `/eservices/${eserviceId}/scheduleArchive`,
+    body: { archivingReason: "Archiving reason", gracePeriodDays: 60 },
+    fieldId: "archivingReason",
+  },
+  {
+    operation: "submitDelegatedEServiceArchiving",
+    method: "post",
+    path: `/eservices/${eserviceId}/submitDelegatedArchiving`,
+    body: { archivingReason: "Archiving reason", gracePeriodDays: 60 },
+    fieldId: "archivingReason",
+  },
+  {
+    operation: "rejectDelegatedEServiceArchiving",
+    method: "post",
+    path: `/eservices/${eserviceId}/rejectDelegatedArchiving`,
+    body: { rejectionReason: "Rejection reason" },
+    fieldId: "rejectionReason",
+  },
+  {
+    operation: "rejectDelegatedDescriptorArchiving",
+    method: "post",
+    path: `${descriptorPath}/rejectDelegatedArchiving`,
+    body: { rejectionReason: "Rejection reason" },
+    fieldId: "rejectionReason",
+  },
 ] as const;
 
 const rejection = (fieldId: string): AxiosError => {
