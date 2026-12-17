@@ -14,6 +14,7 @@ const categories = [
   "IT_PHONE_NUMBER",
   "IT_CIE",
   "IT_DRIVER_LICENSE",
+  "PERSON_NAME",
 ];
 
 describe("approved category vocabulary", () => {
@@ -29,6 +30,9 @@ describe("approved category vocabulary", () => {
     expect(categories.map((category) => PiiCategory.parse(category))).toEqual(
       categories
     );
+    expect(
+      categories.map((category) => piiValidatorApi.PiiCategory.parse(category))
+    ).toEqual(categories);
   });
 
   it("returns the approved names from the real recognizers", () => {
@@ -37,8 +41,8 @@ describe("approved category vocabulary", () => {
     ).toEqual(["IT_IBAN_CODE", "IT_PHONE_NUMBER"]);
   });
 
-  it.each(["IBAN_CODE", "PHONE_NUMBER", "IT_IDENTITY_CARD"])(
-    "rejects the retired name %s in batch results",
+  it.each(["IBAN_CODE", "PHONE_NUMBER", "IT_IDENTITY_CARD", "FUTURE_CATEGORY"])(
+    "rejects the retired or unknown name %s in batch results",
     (category) => {
       const response = {
         results: [{ fieldId: "example", detectedCategories: [category] }],

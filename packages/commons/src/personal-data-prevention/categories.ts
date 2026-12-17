@@ -9,6 +9,7 @@ export const piiCategories = [
   "IT_PHONE_NUMBER",
   "IT_CIE",
   "IT_DRIVER_LICENSE",
+  "PERSON_NAME",
 ] as const;
 
 export const PiiCategory = z.enum(piiCategories);
