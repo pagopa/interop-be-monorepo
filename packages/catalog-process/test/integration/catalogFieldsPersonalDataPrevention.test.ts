@@ -279,9 +279,17 @@ const cases: Case[] = [
       const eservice = receiveEService([riskAnalysis]);
       await addOneTenant(producer);
       await addOneEService(eservice);
+      const { riskAnalysisForm } = buildRiskAnalysisSeed(riskAnalysis);
+      // Only the name and the changed answer are checked.
       const seed: catalogApi.EServiceRiskAnalysisSeed = {
-        ...buildRiskAnalysisSeed(riskAnalysis),
         name: "Updated risk analysis",
+        riskAnalysisForm: {
+          ...riskAnalysisForm,
+          answers: {
+            ...riskAnalysisForm.answers,
+            institutionalPurpose: ["UpdatedPurpose"],
+          },
+        },
       };
       return {
         invoke: () =>
@@ -293,7 +301,10 @@ const cases: Case[] = [
           ),
         fields: [
           { fieldId: "name", text: "Updated risk analysis" },
-          ...riskAnalysisFreeTextFields,
+          {
+            fieldId: "riskAnalysisForm.answers.institutionalPurpose",
+            text: "UpdatedPurpose",
+          },
         ],
       };
     },
@@ -739,5 +750,21 @@ describe("catalog fields personal data prevention", () => {
       contextOf(producer.id)
     );
     expect(prevention.assertAllowed).not.toHaveBeenCalled();
+  });
+
+  it("updateRiskAnalysis does not check an unchanged name and unchanged answers", async () => {
+    const riskAnalysis = getMockValidRiskAnalysis(tenantKind.PA);
+    const eservice = receiveEService([riskAnalysis]);
+    await addOneTenant(producer);
+    await addOneEService(eservice);
+    const before = await eventCount();
+    await catalogService.updateRiskAnalysis(
+      eservice.id,
+      riskAnalysis.id,
+      buildRiskAnalysisSeed(riskAnalysis),
+      contextOf(producer.id)
+    );
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(await eventCount()).toBeGreaterThan(before);
   });
 });
