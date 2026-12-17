@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { delegationApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockDelegation,
@@ -98,6 +102,10 @@ describe("API POST /producer/delegations/:delegationId/reject test", () => {
         "WaitingForApproval"
       ),
       expectedStatus: 409,
+    },
+    {
+      error: personalDataRejectedApiError(),
+      expectedStatus: 400,
     },
   ])(
     "Should return $expectedStatus for $error.code",

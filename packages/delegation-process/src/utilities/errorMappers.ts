@@ -99,8 +99,15 @@ export const approveDelegationErrorMapper = (
     .with("incorrectState", () => HTTP_STATUS_CONFLICT)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
-/** @alias */
-export const rejectDelegationErrorMapper = approveDelegationErrorMapper;
+export const rejectDelegationErrorMapper = (
+  error: ApiError<ErrorCodes>
+): number =>
+  match(error.code)
+    .with("delegationNotFound", () => HTTP_STATUS_NOT_FOUND)
+    .with("operationRestrictedToDelegate", () => HTTP_STATUS_FORBIDDEN)
+    .with("incorrectState", () => HTTP_STATUS_CONFLICT)
+    .with("personalDataRejected", () => HTTP_STATUS_BAD_REQUEST)
+    .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
 export const getDelegationContractErrorMapper = (
   error: ApiError<ErrorCodes>

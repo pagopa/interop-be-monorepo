@@ -15,4 +15,5 @@ export const delegationErrorCodes = {
   eserviceNotConsumerDelegable: "0014",
   delegationRelatedAgreementExists: "0015",
   eserviceAlreadyArchived: "0016",
+  personalDataRejected: "0017",
 };
