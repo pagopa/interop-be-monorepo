@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import {
   ContactId,
+  MaintenanceTenantDeletedV2,
   MaintenanceTenantUpdatedV2,
   Tenant,
   TenantCreatedV1,
@@ -393,6 +394,63 @@ describe("convertEvent", () => {
         { createContact, existing: undefined }
       )
     ).rejects.toMatchObject({ code: conversionErrorCode.versionGap });
+  });
+
+  it("stops on a V2 MaintenanceTenantDeleted of another tenant", async () => {
+    const { createContact } = contactsStore();
+    const onboarded = source(
+      0,
+      "TenantOnboarded",
+      2,
+      TenantOnboardedV2.toBinary({ tenant: toTenantV2(tenant([])) })
+    );
+    const { state } = await convertEvent(undefined, onboarded, {
+      createContact,
+      existing: undefined,
+    });
+
+    await expect(
+      convertEvent(
+        state,
+        source(
+          1,
+          "MaintenanceTenantDeleted",
+          2,
+          MaintenanceTenantDeletedV2.toBinary({
+            tenantId: generateId(),
+            tenant: toTenantV2(tenant([])),
+          })
+        ),
+        { createContact, existing: undefined }
+      )
+    ).rejects.toMatchObject({ code: conversionErrorCode.tenantIdMismatch });
+  });
+
+  it("reports a truncated source or persisted payload as an anomaly", async () => {
+    const { createContact } = contactsStore();
+    const created = TenantCreatedV1.toBinary({ tenant: tenantV1([]) });
+    const truncated = created.slice(0, created.length - 5);
+
+    await expect(
+      convertEvent(undefined, source(0, "TenantCreated", 1, truncated), {
+        createContact,
+        existing: undefined,
+      })
+    ).rejects.toMatchObject({ code: conversionErrorCode.unsupportedEvent });
+
+    const [converted] = await convertAll(
+      [source(0, "TenantCreated", 1, created)],
+      createContact
+    );
+    await expect(
+      convertEvent(undefined, source(0, "TenantCreated", 1, created), {
+        createContact,
+        existing: {
+          ...converted,
+          data: converted.data.slice(0, converted.data.length - 5),
+        },
+      })
+    ).rejects.toMatchObject({ code: conversionErrorCode.targetConflict });
   });
 
   it("reuses an identical persisted V3 without creating a contact again", async () => {
