@@ -53,6 +53,7 @@ export const createEServiceInstanceFromTemplateErrorMapper = (
       "eServiceTemplateWithoutPersonalDataFlag",
       "templateVersionMissingAsyncExchangeProperties",
       "invalidDelegationFlags",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with(
@@ -104,6 +105,7 @@ export const updateEServiceTemplateInstanceErrorMapper = (
       "eserviceNotInDraftState",
       "invalidDelegationFlags",
       "eServiceNotAnInstance",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
@@ -806,6 +808,7 @@ export const updateEServiceInstanceLabelErrorMapper = (
       "eServiceNameDuplicateForProducer",
       () => HTTP_STATUS_CONFLICT
     )
+    .with("personalDataRejected", () => HTTP_STATUS_BAD_REQUEST)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
 export const updateEserviceDescriptorArchivingStatusErrorMapper = (

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { catalogApi } from "pagopa-interop-api-clients";
+import { genericLogger } from "pagopa-interop-commons";
 import {
   getMockAuthData,
   getMockContext,
@@ -8,6 +9,8 @@ import {
   getMockDescriptor,
   getMockDocument,
   getMockEService,
+  getMockEServiceTemplate,
+  getMockEServiceTemplateVersion,
   getMockTenant,
 } from "pagopa-interop-commons-test";
 import {
@@ -16,19 +19,23 @@ import {
   Descriptor,
   descriptorState,
   EService,
+  EServiceTemplate,
+  eserviceTemplateVersionState,
   Tenant,
   TenantId,
   tenantKind,
 } from "pagopa-interop-models";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { config } from "../../src/config/config.js";
 import {
   addOneDelegation,
   addOneEService,
+  addOneEServiceTemplate,
   addOneTenant,
   catalogService,
   detectionTransport,
+  fileManager,
   postgresDB,
   prevention,
 } from "../integrationUtils.js";
@@ -80,6 +87,40 @@ const publishedDescriptor = (): Descriptor => ({
   ...getMockDescriptor(descriptorState.published),
   interface: getMockDocument(),
 });
+
+// Published template whose document is in the bucket, so that creating an
+// instance copies it.
+const addTemplateWithDocument = async (): Promise<EServiceTemplate> => {
+  const document = getMockDocument();
+  await fileManager.storeBytes(
+    {
+      bucket: config.s3Bucket,
+      path: config.eserviceDocumentsPath,
+      resourceId: document.id,
+      name: document.name,
+      content: Buffer.from("content"),
+    },
+    genericLogger
+  );
+  const template: EServiceTemplate = {
+    ...getMockEServiceTemplate(),
+    versions: [
+      {
+        ...getMockEServiceTemplateVersion(),
+        state: eserviceTemplateVersionState.published,
+        docs: [
+          {
+            ...document,
+            path: `${config.eserviceDocumentsPath}/${document.id}/${document.name}`,
+          },
+        ],
+      },
+    ],
+    personalData: false,
+  };
+  await addOneEServiceTemplate(template);
+  return template;
+};
 
 const cases: Case[] = [
   {
@@ -282,6 +323,67 @@ const cases: Case[] = [
       };
     },
   },
+  {
+    operation: "updateEServiceTemplateInstance",
+    prepare: async () => {
+      const template = getMockEServiceTemplate();
+      const eservice = eserviceWith(
+        {
+          ...getMockDescriptor(descriptorState.draft),
+          interface: getMockDocument(),
+        },
+        { name: template.name, templateId: template.id }
+      );
+      await addOneEServiceTemplate(template);
+      await addOneEService(eservice);
+      return {
+        invoke: () =>
+          catalogService.updateEServiceTemplateInstance(
+            eservice.id,
+            { instanceLabel: "  New label  " },
+            contextOf(producer.id)
+          ),
+        fields: [{ fieldId: "instanceLabel", text: "New label" }],
+      };
+    },
+  },
+  {
+    operation: "createEServiceInstanceFromTemplate",
+    prepare: async () => {
+      await addOneTenant(producer);
+      const template = await addTemplateWithDocument();
+      return {
+        invoke: () =>
+          catalogService.createEServiceInstanceFromTemplate(
+            template.id,
+            { instanceLabel: "New label" },
+            contextOf(producer.id)
+          ),
+        fields: [{ fieldId: "instanceLabel", text: "New label" }],
+      };
+    },
+  },
+  {
+    operation: "updateEServiceInstanceLabelAfterPublication",
+    prepare: async () => {
+      const template = getMockEServiceTemplate();
+      const eservice = eserviceWith(publishedDescriptor(), {
+        name: template.name,
+        templateId: template.id,
+      });
+      await addOneEServiceTemplate(template);
+      await addOneEService(eservice);
+      return {
+        invoke: () =>
+          catalogService.updateEServiceInstanceLabelAfterPublication(
+            eservice.id,
+            "New label",
+            contextOf(producer.id)
+          ),
+        fields: [{ fieldId: "instanceLabel", text: "New label" }],
+      };
+    },
+  },
 ];
 
 const eventCount = async (): Promise<number> => {
@@ -295,9 +397,11 @@ describe("catalog fields personal data prevention", () => {
   const originalFlag = config.featureFlagPersonalDataPrevention;
   beforeEach(() => {
     config.featureFlagPersonalDataPrevention = true;
+    vi.spyOn(fileManager, "copy");
   });
   afterEach(() => {
     config.featureFlagPersonalDataPrevention = originalFlag;
+    vi.mocked(fileManager.copy).mockRestore();
   });
 
   it.each(cases)(
@@ -330,6 +434,7 @@ describe("catalog fields personal data prevention", () => {
         code: "personalDataRejected",
       });
       expect(await eventCount()).toBe(before);
+      expect(fileManager.copy).not.toHaveBeenCalled();
     }
   );
 
