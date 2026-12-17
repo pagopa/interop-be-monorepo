@@ -265,16 +265,14 @@ const catalogRouter = (
           .status(200)
           .send(bffApi.CreatedEServiceDescriptor.parse(response));
       } catch (error) {
-        const errorRes = await applyPlaceholderToError(
-          makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            `Error creating EService instance from template ${req.params.templateId}`
-          ),
-          ["{identifyingWord}"],
-          () => commonCatalogIdentifyingWordPlaceholderMapper(ctx, req.body)
-        );
+        const logMessage = `Error creating EService instance from template ${req.params.templateId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          (await applyPlaceholderToError(
+            makeApiProblem(error, emptyErrorMapper, ctx, logMessage),
+            ["{identifyingWord}"],
+            () => commonCatalogIdentifyingWordPlaceholderMapper(ctx, req.body)
+          ));
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -971,16 +969,14 @@ const catalogRouter = (
           .status(200)
           .send(bffApi.CreatedResource.parse(createdResource));
       } catch (error) {
-        const errorRes = await applyPlaceholderToError(
-          makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            `Error updating EService ${req.params.eServiceId} template instance`
-          ),
-          ["{identifyingWord}"],
-          () => commonCatalogIdentifyingWordPlaceholderMapper(ctx, req.body)
-        );
+        const logMessage = `Error updating EService ${req.params.eServiceId} template instance`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          (await applyPlaceholderToError(
+            makeApiProblem(error, emptyErrorMapper, ctx, logMessage),
+            ["{identifyingWord}"],
+            () => commonCatalogIdentifyingWordPlaceholderMapper(ctx, req.body)
+          ));
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -1488,16 +1484,14 @@ const catalogRouter = (
           );
           return res.status(200).send(bffApi.CreatedResource.parse(result));
         } catch (error) {
-          const errorRes = await applyPlaceholderToError(
-            makeApiProblem(
-              error,
-              emptyErrorMapper,
-              ctx,
-              `Error updating instance label for eservice with Id: ${req.params.eServiceId}`
-            ),
-            ["{identifyingWord}"],
-            () => commonCatalogIdentifyingWordPlaceholderMapper(ctx, req.body)
-          );
+          const logMessage = `Error updating instance label for eservice with Id: ${req.params.eServiceId}`;
+          const errorRes =
+            (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+            (await applyPlaceholderToError(
+              makeApiProblem(error, emptyErrorMapper, ctx, logMessage),
+              ["{identifyingWord}"],
+              () => commonCatalogIdentifyingWordPlaceholderMapper(ctx, req.body)
+            ));
           return res.status(errorRes.status).send(errorRes);
         }
       }

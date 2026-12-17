@@ -261,9 +261,25 @@ describe("create eService from template", () => {
       );
 
       expect(eService).toBeDefined();
-      expect(prevention.assertAllowed).not.toHaveBeenCalled();
-      expect(tokenGet).not.toHaveBeenCalled();
-      expect(detectionTransport).not.toHaveBeenCalled();
+      // Only the label is checked: name and description come from the template.
+      const expectedRequests =
+        expectedParsedInstanceLabel === undefined
+          ? []
+          : [
+              {
+                fields: [
+                  {
+                    fieldId: "instanceLabel",
+                    text: expectedParsedInstanceLabel,
+                  },
+                ],
+              },
+            ];
+      expect(
+        prevention.assertAllowed.mock.calls.map(([request]) => request)
+      ).toEqual(expectedRequests);
+      expect(tokenGet).toHaveBeenCalledTimes(expectedRequests.length);
+      expect(detectionTransport).toHaveBeenCalledTimes(expectedRequests.length);
 
       const eServiceCreationEvent = await readEventByStreamIdAndVersion(
         eService.id,

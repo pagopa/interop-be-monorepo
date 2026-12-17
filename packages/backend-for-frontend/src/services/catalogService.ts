@@ -2664,7 +2664,7 @@ export function catalogServiceBuilder(
       { headers, logger, authData }: WithLogger<BffAppContext>
     ): Promise<boolean> {
       logger.info(
-        `Checking e-service name availability ${name} for producer ${authData.organizationId}`
+        `Checking e-service name availability for producer ${authData.organizationId}`
       );
 
       const eservices = await getAllFromPaginated((offset, limit) =>
@@ -2717,7 +2717,7 @@ export function catalogServiceBuilder(
       seed: bffApi.EServiceInstanceLabelUpdateSeed
     ): Promise<bffApi.CreatedResource> => {
       logger.info(
-        `Update instance label for E-Service with id = ${eServiceId} to ${seed.instanceLabel}`
+        `Update instance label for E-Service with id = ${eServiceId}`
       );
       const eservice =
         await catalogProcessClient.updateEServiceInstanceLabelAfterPublication(
