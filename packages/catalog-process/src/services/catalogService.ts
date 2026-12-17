@@ -22,6 +22,7 @@ import {
   M2MAdminAuthData,
   interpolateTemplateApiSpec,
   authRole,
+  isUiAuthData,
   retrieveOriginFromAuthData,
   isFeatureFlagEnabled,
   RiskAnalysisFormToValidate,
@@ -2346,18 +2347,20 @@ export function catalogServiceBuilder(
           }
         );
 
-      // The BFF copies the description of the previous descriptor: a description
-      // already present in the e-service is not checked again, so data saved
-      // before the check does not block the creation of a new version.
-      const isExistingDescription = eservice.data.descriptors.some(
-        (descriptor) =>
-          descriptor.description === eserviceDescriptorSeed.description
-      );
+      // The BFF creates a new version by copying the description of the
+      // latest one: that copy is not checked again, so data saved before the
+      // check does not block the creation of a new version. A description sent
+      // by an M2M client is always checked.
+      const isCopiedLatestDescription =
+        isUiAuthData(authData) &&
+        eservice.data.descriptors.length > 0 &&
+        getLatestDescriptor(eservice.data).description ===
+          eserviceDescriptorSeed.description;
       await assertPersonalDataAllowed(
         [
           {
             fieldId: "description",
-            text: isExistingDescription
+            text: isCopiedLatestDescription
               ? undefined
               : eserviceDescriptorSeed.description,
           },
