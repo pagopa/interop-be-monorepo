@@ -1,4 +1,4 @@
-import { AxiosError, isAxiosError } from "axios";
+import { isAxiosError } from "axios";
 import { catalogApi, piiValidatorApi } from "pagopa-interop-api-clients";
 import { emptyErrorMapper, genericError } from "pagopa-interop-models";
 import { z } from "zod";
@@ -116,51 +116,6 @@ function formatFields(
     .join("; ");
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
-
-const hasFieldId = (
-  item: unknown
-): item is Record<string, unknown> & { fieldId: string } =>
-  isRecord(item) && typeof item.fieldId === "string";
-
-/**
- * Returns a copy of a process error whose rejected fieldIds start with
- * "<prefix>.". An endpoint that calls several process operations (e.g. the
- * e-service import) uses it to tell apart fields with the same fieldId, such
- * as the e-service description and the version description.
- * An error with no fieldId to prefix is returned unchanged.
- */
-export function prefixPersonalDataFieldIds(
-  error: unknown,
-  prefix: string
-): unknown {
-  if (!isAxiosError<unknown>(error) || !error.response) {
-    return error;
-  }
-  const data = error.response.data;
-  if (
-    !isRecord(data) ||
-    !Array.isArray(data.errors) ||
-    !data.errors.some(hasFieldId)
-  ) {
-    return error;
-  }
-  const errors = data.errors.map((item: unknown) =>
-    hasFieldId(item) ? { ...item, fieldId: `${prefix}.${item.fieldId}` } : item
-  );
-  const prefixed = new AxiosError(
-    error.message,
-    error.code,
-    error.config,
-    error.request,
-    { ...error.response, data: { ...data, errors } }
-  );
-  // Keep the stack of the failed request, which is what the logs show.
-  prefixed.stack = error.stack;
-  return prefixed;
-}
-
 type PersonalDataRejectionConverter = (
   error: unknown,
   ctx: Parameters<typeof makeApiProblem>[2],
@@ -186,6 +141,9 @@ export function makePersonalDataRejectionConverter(
     detail: z.string(),
     errors: z.array(rejectionItem).nonempty(),
   });
+
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null;
 
   return async (error, ctx, operationalLogMessage) => {
     const invalidProblem = (): UserFacingProblem =>

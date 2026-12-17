@@ -53,8 +53,6 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
       name: eserviceName,
       description: eserviceDescription,
     },
-    // The import prefixes the fieldIds of the later steps (see
-    // prefixPersonalDataFieldIds), which reuse "description".
     "POST /import/eservices": {
       name: eserviceName,
       description: eserviceDescription,
