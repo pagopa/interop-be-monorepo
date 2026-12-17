@@ -379,11 +379,15 @@ describe("getProducerDashboardConsumer", () => {
     ]);
   });
 
-  it("should count only Active purpose versions of the consumer on the e-service", async () => {
+  it("should count the Active and WaitingForApproval purposes and sum only the Active daily calls of the consumer on the e-service", async () => {
     const eservice = await addEService("Anagrafe");
     const other = await addEService("Other");
+    const waitingOnly = await addEService("Waiting");
     await addAgreement(eservice);
     await addAgreement(other);
+    await addAgreement(waitingOnly);
+    // Counted: quota change (counted once), active, new purpose waiting for
+    // approval and quota change of a suspended purpose
     await addPurpose(eservice, [
       { state: purposeVersionState.archived, dailyCalls: 1 },
       { state: purposeVersionState.active, dailyCalls: 1000 },
@@ -393,10 +397,15 @@ describe("getProducerDashboardConsumer", () => {
       { state: purposeVersionState.active, dailyCalls: 2000 },
     ]);
     await addPurpose(eservice, [
-      { state: purposeVersionState.suspended, dailyCalls: 7000 },
+      { state: purposeVersionState.waitingForApproval, dailyCalls: 8000 },
     ]);
     await addPurpose(eservice, [
-      { state: purposeVersionState.waitingForApproval, dailyCalls: 8000 },
+      { state: purposeVersionState.suspended, dailyCalls: 6000 },
+      { state: purposeVersionState.waitingForApproval, dailyCalls: 6500 },
+    ]);
+    // Not counted: suspended and draft purposes
+    await addPurpose(eservice, [
+      { state: purposeVersionState.suspended, dailyCalls: 7000 },
     ]);
     await addPurpose(eservice, [
       { state: purposeVersionState.draft, dailyCalls: 9000 },
@@ -407,6 +416,9 @@ describe("getProducerDashboardConsumer", () => {
       [{ state: purposeVersionState.active, dailyCalls: 4000 }],
       generateId<TenantId>()
     );
+    await addPurpose(waitingOnly, [
+      { state: purposeVersionState.waitingForApproval, dailyCalls: 3000 },
+    ]);
 
     const result = await catalogService.getProducerDashboardConsumer(
       consumer.id,
@@ -424,10 +436,15 @@ describe("getProducerDashboardConsumer", () => {
     ).toEqual([
       {
         eserviceName: "Anagrafe",
-        activePurposesCount: 2,
+        activePurposesCount: 4,
         approvedDailyCalls: 3000,
       },
       { eserviceName: "Other", activePurposesCount: 0, approvedDailyCalls: 0 },
+      {
+        eserviceName: "Waiting",
+        activePurposesCount: 1,
+        approvedDailyCalls: 0,
+      },
     ]);
   });
 

@@ -845,10 +845,12 @@ export function readModelServiceBuilderSQL(
               sql`count(*) filter (where ${agreement.state} = ${agreementState.pending})`
                 .mapWith(Number)
                 .as("pending"),
-            active:
-              sql`count(*) filter (where ${agreement.state} = ${agreementState.active})`
+            // P4 counts distinct consumers with an Active or Suspended
+            // agreement, like the totalConsumers summary of P11
+            consumersWithActiveOrSuspendedAgreements:
+              sql`count(distinct ${agreement.consumerId}) filter (where ${agreement.state} in (${agreementState.active}, ${agreementState.suspended}))`
                 .mapWith(Number)
-                .as("active_agreements"),
+                .as("consumers_with_active_or_suspended_agreements"),
             aligned:
               sql`count(*) filter (where ${agreement.state} = ${agreementState.active} and ${purposesByFruition.active} > 0)`
                 .mapWith(Number)
@@ -900,7 +902,8 @@ export function readModelServiceBuilderSQL(
           },
           pendingAgreements: agreements.pending,
           waitingForApprovalPurposes: purposes.waiting,
-          activeAgreements: agreements.active,
+          consumersWithActiveOrSuspendedAgreements:
+            agreements.consumersWithActiveOrSuspendedAgreements,
           alignment: {
             aligned: agreements.aligned,
             agreementWithoutPurposes: agreements.agreementWithoutPurposes,
@@ -2001,6 +2004,10 @@ export function readModelServiceBuilderSQL(
             )
           )
       );
+      // Per the SRS the purposes count (exposed as activePurposesCount)
+      // includes the purposes with an Active or a WaitingForApproval version,
+      // each purpose counted once, not the Suspended ones. The estimated daily
+      // calls are only those of the Active versions.
       const purposes = readmodelDB.$with("pdc_purposes").as(
         readmodelDB
           .select({
@@ -2010,9 +2017,10 @@ export function readModelServiceBuilderSQL(
             activePurposesCount: sql<number>`COUNT(DISTINCT ${purpose.id})`
               .mapWith(Number)
               .as("pdc_active_purposes_count"),
-            approvedDailyCalls: sql<number>`SUM(${version.dailyCalls})`
-              .mapWith(Number)
-              .as("pdc_approved_daily_calls"),
+            approvedDailyCalls:
+              sql<number>`SUM(${version.dailyCalls}) FILTER (WHERE ${version.state} = ${purposeVersionState.active})`
+                .mapWith(Number)
+                .as("pdc_approved_daily_calls"),
           })
           .from(purpose)
           .innerJoin(version, eq(version.purposeId, purpose.id))
@@ -2023,7 +2031,10 @@ export function readModelServiceBuilderSQL(
           .where(
             and(
               eq(purpose.consumerId, consumerId),
-              eq(version.state, purposeVersionState.active)
+              inArray(version.state, [
+                purposeVersionState.active,
+                purposeVersionState.waitingForApproval,
+              ])
             )
           )
           .groupBy(purpose.eserviceId)
