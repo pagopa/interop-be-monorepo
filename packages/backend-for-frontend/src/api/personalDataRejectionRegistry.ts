@@ -32,11 +32,19 @@ const eserviceDescription: PersonalDataFieldLabel = {
   it: "Descrizione dell’e-service",
   en: "E-service description",
 };
+const descriptorDescription: PersonalDataFieldLabel = {
+  it: "Descrizione della versione",
+  en: "Version description",
+};
 
 // Endpoint message templates stay in the error-messages CSV.
 export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
   [catalogRejectionCode]: {
-    "POST /eservices": { name: eserviceName, description: eserviceDescription },
+    "POST /eservices": {
+      name: eserviceName,
+      description: eserviceDescription,
+      "descriptor.description": descriptorDescription,
+    },
     "PUT /eservices/:eServiceId": {
       name: eserviceName,
       description: eserviceDescription,
@@ -45,13 +53,22 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
       name: eserviceName,
       description: eserviceDescription,
     },
+    // The import prefixes the fieldIds of the later steps (see
+    // prefixPersonalDataFieldIds), which reuse "description".
     "POST /import/eservices": {
       name: eserviceName,
       description: eserviceDescription,
+      "descriptor.description": descriptorDescription,
     },
     "POST /eservices/:eServiceId/name/update": { name: eserviceName },
     "POST /eservices/:eServiceId/description/update": {
       description: eserviceDescription,
+    },
+    "POST /eservices/:eServiceId/descriptors": {
+      description: descriptorDescription,
+    },
+    "PUT /eservices/:eServiceId/descriptors/:descriptorId": {
+      description: descriptorDescription,
     },
   },
 };

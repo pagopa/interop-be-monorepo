@@ -57,6 +57,7 @@ import {
   enhanceEServiceToBffCatalogApiProducerDescriptorEService,
   enhanceEServiceRiskAnalysisArray,
 } from "../api/catalogApiConverter.js";
+import { prefixPersonalDataFieldIds } from "../api/personalDataRejectionApiConverter.js";
 import { toBffApiParentTenants } from "../api/tenantApiConverter.js";
 import {
   AuthorizationProcessClient,
@@ -2213,32 +2214,36 @@ export function catalogServiceBuilder(
       });
 
       if (importedEservice.descriptor.asyncExchangeProperties) {
-        await catalogProcessClient.updateDraftDescriptor(
-          {
-            description: importedEservice.descriptor.description,
-            audience: importedEservice.descriptor.audience,
-            voucherLifespan: importedEservice.descriptor.voucherLifespan,
-            dailyCallsPerConsumer:
-              importedEservice.descriptor.dailyCallsPerConsumer,
-            dailyCallsTotal: importedEservice.descriptor.dailyCallsTotal,
-            agreementApprovalPolicy:
-              importedEservice.descriptor.agreementApprovalPolicy,
-            attributes: {
-              certified: [],
-              declared: [],
-              verified: [],
+        try {
+          await catalogProcessClient.updateDraftDescriptor(
+            {
+              description: importedEservice.descriptor.description,
+              audience: importedEservice.descriptor.audience,
+              voucherLifespan: importedEservice.descriptor.voucherLifespan,
+              dailyCallsPerConsumer:
+                importedEservice.descriptor.dailyCallsPerConsumer,
+              dailyCallsTotal: importedEservice.descriptor.dailyCallsTotal,
+              agreementApprovalPolicy:
+                importedEservice.descriptor.agreementApprovalPolicy,
+              attributes: {
+                certified: [],
+                declared: [],
+                verified: [],
+              },
+              asyncExchangeProperties:
+                importedEservice.descriptor.asyncExchangeProperties,
             },
-            asyncExchangeProperties:
-              importedEservice.descriptor.asyncExchangeProperties,
-          },
-          {
-            headers,
-            params: {
-              eServiceId: eservice.id,
-              descriptorId: eservice.descriptors[0].id,
-            },
-          }
-        );
+            {
+              headers,
+              params: {
+                eServiceId: eservice.id,
+                descriptorId: eservice.descriptors[0].id,
+              },
+            }
+          );
+        } catch (error) {
+          throw prefixPersonalDataFieldIds(error, "descriptor");
+        }
         await pollEServiceById({
           condition: (result) =>
             result.descriptors.some(

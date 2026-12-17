@@ -649,4 +649,75 @@ describe("importEService", () => {
       fs.unlinkSync(zipPath);
     });
   });
+  describe("personal data rejection", () => {
+    const storeConfiguration = async (
+      filename: string,
+      content: unknown
+    ): Promise<bffApi.FileResource> => {
+      const zip = new AdmZip();
+      zip.addFile(jsonFilename, Buffer.from(JSON.stringify(content)));
+      await fileManager.storeBytes(
+        {
+          bucket: config.importEserviceContainer,
+          path: config.importEservicePath,
+          resourceId: tenantId,
+          name: filename,
+          content: zip.toBuffer(),
+        },
+        genericLogger
+      );
+      return { filename, url: "/import/folder" };
+    };
+
+    const personalDataRejection = (fieldId: string): AxiosError =>
+      new AxiosError("Personal data rejected", "400", undefined, undefined, {
+        status: 400,
+        data: {
+          type: "about:blank",
+          title: "Personal data rejected",
+          status: 400,
+          detail: "The field contains personal data",
+          correlationId: "test-correlation-id",
+          errors: [
+            {
+              code: "001-0079",
+              detail: "The field contains personal data",
+              fieldId,
+              detectedCategories: ["EMAIL_ADDRESS"],
+            },
+          ],
+        },
+        statusText: "Bad Request",
+        config: {} as InternalAxiosRequestConfig,
+        headers: {},
+      });
+
+    it("prefixes the fieldIds rejected while updating the descriptor", async () => {
+      const resource = await storeConfiguration("pii_descriptor.zip", {
+        ...configuration,
+        asyncExchange: true,
+        descriptor: {
+          ...configuration.descriptor,
+          asyncExchangeProperties: {
+            responseTime: 60,
+            resourceAvailableTime: 120,
+            confirmation: true,
+            bulk: false,
+            maxResultSet: 100,
+          },
+        },
+      });
+      vi.mocked(
+        mockCatalogProcessClient.updateDraftDescriptor
+      ).mockRejectedValueOnce(personalDataRejection("description"));
+
+      await expect(
+        catalogService.importEService(resource, bffMockContext)
+      ).rejects.toMatchObject({
+        response: {
+          data: { errors: [{ fieldId: "descriptor.description" }] },
+        },
+      });
+    });
+  });
 });
