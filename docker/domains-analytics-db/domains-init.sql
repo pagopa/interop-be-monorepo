@@ -436,7 +436,6 @@ CREATE TABLE IF NOT EXISTS domains.tenant (
   sub_unit_type VARCHAR(2048),
   parent_tenant_id VARCHAR(36),
   root_tenant_id VARCHAR(36),
-  contact_id VARCHAR(36),
   deleted BOOLEAN,
   PRIMARY KEY (id)
 );

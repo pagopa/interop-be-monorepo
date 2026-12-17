@@ -49,7 +49,9 @@ describe("API POST /detect batch contract", () => {
         fields: [
           { fieldId: "phone", text: "abc3494096457xyz" },
           { fieldId: "card", text: "漢4111111111111111𐐀" },
-          { fieldId: "vat", text: "éIT12345678901Ω" },
+          { fieldId: "vat", text: "éIT12345678903Ω" },
+          { fieldId: "cup", text: "I19I23000410006" },
+          { fieldId: "invalidVat", text: "P. IVA: IT00000000019" },
         ],
       }
     );
@@ -59,6 +61,8 @@ describe("API POST /detect batch contract", () => {
         { fieldId: "phone", detectedCategories: ["IT_PHONE_NUMBER"] },
         { fieldId: "card", detectedCategories: ["CREDIT_CARD"] },
         { fieldId: "vat", detectedCategories: ["IT_VAT_CODE"] },
+        { fieldId: "cup", detectedCategories: [] },
+        { fieldId: "invalidVat", detectedCategories: [] },
       ],
     });
   });
@@ -70,7 +74,7 @@ describe("API POST /detect batch contract", () => {
         fields: [
           {
             fieldId: "active",
-            text: "qa@example.com; IT12345678901; IT60X0542811101000000123456; 4111111111111111; +39 3494096457; CA12345AA; U1B123456C",
+            text: "qa@example.com; IT12345678903; IT60X0542811101000000123456; 4111111111111111; +39 3494096457; CA12345AA; U1B123456C",
           },
           {
             fieldId: "fiscal",

@@ -11,9 +11,9 @@ import { TenantVerifiedAttributeSchema } from "./tenantVerifiedAttribute.js";
 import { TenantVerifiedAttributeRevokerSchema } from "./tenantVerifiedAttributeRevoker.js";
 import { TenantVerifiedAttributeVerifierSchema } from "./tenantVerifiedAttributeVerifier.js";
 
-export const TenantSchema = createSelectSchema(tenantInReadmodelTenant).extend({
-  deleted: z.boolean().default(false).optional(),
-});
+export const TenantSchema = createSelectSchema(tenantInReadmodelTenant)
+  .omit({ contactId: true })
+  .extend({ deleted: z.boolean().default(false).optional() });
 export type TenantSchema = z.infer<typeof TenantSchema>;
 
 export const TenantItemsSchema = z.object({

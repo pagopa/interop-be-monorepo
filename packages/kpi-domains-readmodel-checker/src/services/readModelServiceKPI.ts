@@ -226,7 +226,10 @@ export function readModelServiceBuilderKPI(dbContext: DBContext) {
         TenantDbTable.tenant_remote_id
       );
       return aggregateTenantArray({
-        tenantsSQL,
+        tenantsSQL: tenantsSQL.map((tenant) => ({
+          ...tenant,
+          contactId: null,
+        })),
         mailsSQL: [],
         certifiedAttributesSQL,
         certifiedDiscreteAttributesSQL,
