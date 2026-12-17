@@ -1456,6 +1456,10 @@ export function catalogServiceBuilder(
         [
           { fieldId: "name", text: seed.name },
           { fieldId: "description", text: seed.description },
+          {
+            fieldId: "descriptor.description",
+            text: seed.descriptor.description,
+          },
         ],
         { personalDataPrevention, config },
         ctx
@@ -2342,6 +2346,26 @@ export function catalogServiceBuilder(
           }
         );
 
+      // The BFF copies the description of the previous descriptor: a description
+      // already present in the e-service is not checked again, so data saved
+      // before the check does not block the creation of a new version.
+      const isExistingDescription = eservice.data.descriptors.some(
+        (descriptor) =>
+          descriptor.description === eserviceDescriptorSeed.description
+      );
+      await assertPersonalDataAllowed(
+        [
+          {
+            fieldId: "description",
+            text: isExistingDescription
+              ? undefined
+              : eserviceDescriptorSeed.description,
+          },
+        ],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
+
       const createdEvents = await repository.createEvents(events);
 
       return {
@@ -2445,6 +2469,7 @@ export function catalogServiceBuilder(
         eserviceId,
         descriptorId,
         seed,
+        personalDataPrevention,
         readModelService,
         repository,
         ctx
@@ -2465,6 +2490,7 @@ export function catalogServiceBuilder(
         eserviceId,
         descriptorId,
         seed,
+        personalDataPrevention,
         readModelService,
         repository,
         ctx
@@ -6634,11 +6660,13 @@ async function updateDraftDescriptor(
   seed:
     | catalogApi.UpdateEServiceDescriptorSeed
     | catalogApi.PatchUpdateEServiceDescriptorSeed,
+  personalDataPrevention: PersonalDataPrevention,
   readModelService: ReadModelServiceSQL,
   repository: ReturnType<typeof eventRepository<EServiceEvent>>,
   {
     authData,
     correlationId,
+    logger,
   }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
 ): Promise<WithMetadata<EService>> {
   const eservice = await retrieveEService(eserviceId, readModelService);
@@ -6727,6 +6755,12 @@ async function updateDraftDescriptor(
     updatedDescriptor.asyncExchangeProperties,
     eservice.data.id,
     descriptor.id
+  );
+
+  await assertPersonalDataAllowed(
+    [{ fieldId: "description", text: description }],
+    { personalDataPrevention, config },
+    { correlationId, logger }
   );
 
   const updatedEService = replaceDescriptor(eservice.data, updatedDescriptor);
