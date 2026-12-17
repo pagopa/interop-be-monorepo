@@ -7,14 +7,22 @@ import {
   zodiosValidationErrorToApiProblem,
   validateAuthorization,
   authRole,
+  delegationErrorCodes,
+  personalDataRejectedCode,
 } from "pagopa-interop-commons";
-import { emptyErrorMapper } from "pagopa-interop-models";
+import { emptyErrorMapper, serviceName } from "pagopa-interop-models";
 
+import { toM2MPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { DelegationService } from "../services/delegationService.js";
 import { fromM2MGatewayAppContext } from "../utils/context.js";
 
 const { M2M_ADMIN_ROLE, M2M_ROLE } = authRole;
+
+const delegationPersonalDataRejectedCode = personalDataRejectedCode(
+  serviceName.DELEGATION_PROCESS,
+  delegationErrorCodes
+);
 
 const delegationRouter = (
   ctx: ZodiosContext,
@@ -135,11 +143,24 @@ const delegationRouter = (
           .status(200)
           .send(m2mGatewayApi.ConsumerDelegation.parse(rejectedDelegation));
       } catch (error) {
+        const logMessage = `Error rejecting consumer delegation with id ${req.params.delegationId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: delegationPersonalDataRejectedCode,
+            publicFields: new Map([["rejectionReason", "rejectionReason"]]),
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error rejecting consumer delegation with id ${req.params.delegationId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -232,11 +253,24 @@ const delegationRouter = (
           .status(200)
           .send(m2mGatewayApi.ProducerDelegation.parse(rejectedDelegation));
       } catch (error) {
+        const logMessage = `Error rejecting producer delegation with id ${req.params.delegationId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: delegationPersonalDataRejectedCode,
+            publicFields: new Map([["rejectionReason", "rejectionReason"]]),
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error rejecting producer delegation with id ${req.params.delegationId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
