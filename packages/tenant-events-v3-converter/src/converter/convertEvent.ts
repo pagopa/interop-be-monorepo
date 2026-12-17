@@ -186,17 +186,23 @@ function decodeSource(
     event_version: source.eventVersion,
     data: source.data,
   };
-  if (source.eventVersion === 1) {
-    const parsed = TenantEventV1.safeParse(raw);
-    if (parsed.success) {
-      return { version: 1, event: parsed.data };
+  // A truncated protobuf payload makes the decoding throw instead of failing
+  // the parse: both become a conversion anomaly.
+  try {
+    if (source.eventVersion === 1) {
+      const parsed = TenantEventV1.safeParse(raw);
+      if (parsed.success) {
+        return { version: 1, event: parsed.data };
+      }
     }
-  }
-  if (source.eventVersion === 2) {
-    const parsed = TenantEventV2.safeParse(raw);
-    if (parsed.success) {
-      return { version: 2, event: parsed.data };
+    if (source.eventVersion === 2) {
+      const parsed = TenantEventV2.safeParse(raw);
+      if (parsed.success) {
+        return { version: 2, event: parsed.data };
+      }
     }
+  } catch {
+    // Handled below, without the error message, which could carry the payload.
   }
   throw fail(
     conversionErrorCode.unsupportedEvent,
@@ -293,6 +299,9 @@ function applySource(
   }
 
   const event = decoded.event;
+  if (event.type === "MaintenanceTenantDeleted") {
+    checkTenantId(event.data.tenantId);
+  }
   if (event.type === "TenantOnboarded") {
     if (prevTenant) {
       throw fail(
@@ -566,6 +575,17 @@ function buildTargetEvent(
     .exhaustive();
 }
 
+function safeDecodeTarget(
+  raw: unknown
+): ReturnType<typeof TenantEventV3.safeParse> | undefined {
+  // A truncated protobuf payload makes the decoding throw.
+  try {
+    return TenantEventV3.safeParse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
 function targetContactId(
   existing: TargetEvent,
   fail: (
@@ -574,8 +594,8 @@ function targetContactId(
   ) => TenantEventsV3ConverterError
 ): ContactId | undefined {
   const raw = { type: existing.type, event_version: 3, data: existing.data };
-  const decoded = TenantEventV3.safeParse(raw);
-  if (!decoded.success) {
+  const decoded = safeDecodeTarget(raw);
+  if (!decoded?.success) {
     throw fail(
       conversionErrorCode.targetConflict,
       `the persisted V3 ${existing.type} cannot be decoded`

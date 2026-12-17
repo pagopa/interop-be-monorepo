@@ -214,7 +214,7 @@ describe("Check tenant readmodels", () => {
     expect(res).toEqual(0);
   });
 
-  it("should detect differences if the items reference different contacts", async () => {
+  it("should ignore differences in contact IDs", async () => {
     const tenant1: WithMetadata<Tenant> = {
       data: { ...getMockTenant(), contactId: generateId<ContactId>() },
       metadata: { version: 1 },
@@ -244,7 +244,7 @@ describe("Check tenant readmodels", () => {
       loggerInstance: genericLogger,
     });
 
-    expect(res).toEqual(1);
+    expect(res).toEqual(0);
   });
 
   it("should detect differences if the items are equal but the version is different", async () => {

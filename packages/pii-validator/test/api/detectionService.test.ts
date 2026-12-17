@@ -124,6 +124,10 @@ describe("deterministic detection", () => {
     ]);
   });
 
+  it("keeps the reported CUP outside personal-data categories", async () => {
+    expect(await categories("I19I23000410006")).toEqual([]);
+  });
+
   it("returns no categories for neutral or empty prose", async () => {
     expect(await categories("Testo sintetico neutro.")).toEqual([]);
     expect(await categories("")).toEqual([]);
@@ -131,7 +135,7 @@ describe("deterministic detection", () => {
 
   it.each([
     ["IT_PHONE_NUMBER", "3494096457"],
-    ["IT_VAT_CODE", "12345678901"],
+    ["IT_VAT_CODE", "12345678903"],
     ["CREDIT_CARD", "4111111111111111"],
   ] as const)(
     "recognizes %s next to non-numeric characters",
@@ -239,19 +243,24 @@ describe("deterministic detection", () => {
     ["IT_PHONE_NUMBER", "+39 3494096457", true],
     ["IT_PHONE_NUMBER", "349-4096457", false],
     ["IT_PHONE_NUMBER", "34940964571", false],
-    ["IT_VAT_CODE", "IT12345678901", true],
-    ["IT_VAT_CODE", "12345678901", true],
-    ["IT_VAT_CODE", "a12345678901b", true],
-    ["IT_VAT_CODE", "123 456 78901", true],
-    ["IT_VAT_CODE", "IT123 456 78901", true],
-    ["IT_VAT_CODE", "é12345678901", true],
-    ["IT_VAT_CODE", "12345678901é", true],
-    ["IT_VAT_CODE", "IT12345678901A", true],
-    ["IT_VAT_CODE", "12345678901 2", false],
-    ["IT_VAT_CODE", "12345678901-2", false],
-    ["IT_VAT_CODE", "12345678901/2", false],
-    ["IT_VAT_CODE", "+12345678901", false],
-    ["IT_VAT_CODE", "123456789012", false],
+    ["IT_VAT_CODE", "23000410006", false],
+    ["IT_VAT_CODE", "00000000019", false],
+    ["IT_VAT_CODE", "12345678901", false],
+    ["IT_VAT_CODE", "P. IVA: IT23000410006", false],
+    ["IT_VAT_CODE", "00000000000", true],
+    ["IT_VAT_CODE", "IT12345678903", true],
+    ["IT_VAT_CODE", "12345678903", true],
+    ["IT_VAT_CODE", "a12345678903b", true],
+    ["IT_VAT_CODE", "123 456 78903", true],
+    ["IT_VAT_CODE", "IT123 456 78903", true],
+    ["IT_VAT_CODE", "é12345678903", true],
+    ["IT_VAT_CODE", "12345678903é", true],
+    ["IT_VAT_CODE", "IT12345678903A", true],
+    ["IT_VAT_CODE", "12345678903 2", false],
+    ["IT_VAT_CODE", "12345678903-2", false],
+    ["IT_VAT_CODE", "12345678903/2", false],
+    ["IT_VAT_CODE", "+12345678903", false],
+    ["IT_VAT_CODE", "123456789032", false],
   ] as const)("recognizes %s in %s: %s", async (category, text, expected) => {
     expect((await categories(text)).includes(category)).toBe(expected);
   });
