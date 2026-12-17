@@ -1,156 +1,174 @@
 # Tenant V3 migration check
 
-Job that verifies the tenant V3 migration described in ANALISI-010. It compares
-the legacy tenant readmodel (`readmodel_tenant`) with the one rebuilt from the
-V3 events (`readmodel_tenant_v3`) and verifies the V3 contact references
-against the contact DB.
+Temporary, read-only job that verifies the migration of the tenant history to
+the V3 events (see ANALISI-010). It never writes to any database.
 
-It is read-only: it never writes to any database. It is temporary and is
-dismissed at the end of the recovery window.
+The migration has three moving parts:
+
+1. `tenant-events-v3-converter` reads the source events (`tenant.events`,
+   event versions 1 and 2) and writes the V3 events (`tenant_v3.events`). The
+   address of every tenant contact is moved to the contact DB and the V3 tenant
+   references it with a `contactId`.
+2. `tenant-readmodel-writer-sql` projects the source events into the legacy
+   readmodel (`readmodel_tenant`).
+3. A second instance of the same writer projects the V3 events into a separate
+   schema (`readmodel_tenant_v3`).
+
+This job compares the two projections and the two event stores, and verifies
+the contact references against the contact DB. If the migration is correct,
+the V3 readmodel is the legacy one, plus the contacts.
 
 ## What it checks
 
-At the same progress of the two projections (all readmodel reads happen in a
-single `REPEATABLE READ` snapshot):
+### Readmodel tables
 
-- **Rows of every tenant table** (`tenant`, `tenant_certified_attribute`,
-  `tenant_certified_discrete_attribute`, `tenant_declared_attribute`,
-  `tenant_verified_attribute`, `tenant_verified_attribute_verifier`,
-  `tenant_verified_attribute_revoker`, `tenant_feature`, `tenant_remote_id`),
-  matched by primary key: rows missing in V3, rows only in V3, changed rows
-  (reporting the changed column names, never the values) and duplicated keys.
-  - `tenant.contact_id` is excluded: it exists only in V3 and is verified below.
-  - `tenant.onboarded_at`: the V3 epoch (`1970-01-01`) is treated as NULL, as
-    the converter writes the epoch where the legacy readmodel has NULL.
-- **Event stores** (`tenant.events` against `tenant_v3.events`, matched by
-  `stream_id` and `version`): events missing in V3, events only in V3 and
-  events whose `sequence_num`, `correlation_id` or `log_date` changed (the
-  converter preserves them; type, event version and payload legitimately change
-  and are not compared).
-- **Final versions**: for every stream of `tenant.events`, both readmodels
-  must hold the tenant at the version of the last event
-  (`metadata_version`), or no tenant if the last event is a deletion
-  (`TenantDeleted` or `MaintenanceTenantDeleted`; a stream recreated after a V1
-  `TenantDeleted` is alive). Reported separately for `readmodel_legacy` and
-  `readmodel_v3`: `missing_row`, `version_mismatch`, `unexpected_row`.
-- **Event stores** (`tenant.events` against `tenant_v3.events`, matched by
-  `stream_id` and `version`): events missing in V3, events only in V3 and
-  events whose `sequence_num`, `correlation_id` or `log_date` changed (the
-  converter preserves them; type, event version and payload legitimately change
-  and are not compared).
-- **Final versions**: for every stream of `tenant.events`, both readmodels
-  must hold the tenant at the version of the last event
-  (`metadata_version`), or no tenant if the last event is a deletion
-  (`TenantDeleted` or `MaintenanceTenantDeleted`; a stream recreated after a V1
-  `TenantDeleted` is alive). Reported separately for `readmodel_legacy` and
-  `readmodel_v3`: `missing_row`, `version_mismatch`, `unexpected_row`.
-- **No `tenant_mail` table in the V3 schema**: V3 tenants do not carry mails.
-- **Contact references**: for every V3 tenant, `contact_id` must point to a
-  contact whose email equals the current `CONTACT_EMAIL` of the legacy tenant
-  (the one with the latest `createdAt`). Reported: `missing_contact_id`,
-  `unexpected_contact_id`, `contact_not_found`, `email_mismatch`.
-- **`selfcareId`** shared by more than one live V3 tenant.
+Every tenant table of `readmodel_tenant` is compared with its V3 counterpart,
+row by row, using the primary key: `tenant`, `tenant_certified_attribute`,
+`tenant_certified_discrete_attribute`, `tenant_declared_attribute`,
+`tenant_verified_attribute`, `tenant_verified_attribute_verifier`,
+`tenant_verified_attribute_revoker`, `tenant_feature`, `tenant_remote_id`.
 
-Output only contains identifiers (tenant ids, attribute ids, contact ids,
-`selfcareId`s), check names and column names. Emails, names and payloads are
-never logged. At most 1000 differences per check are logged, plus a count.
+For each table it reports rows missing in V3, rows only in V3, rows whose
+columns differ (only the column names are reported) and primary keys that
+appear more than once.
 
-The readmodel reads share one snapshot and so do the event store reads, but
-the two databases cannot share one: run the check when the converter and the
-writers are caught up with the source, otherwise recent events show up as
-missing and projections as behind.
+Two intentional differences are not reported:
 
-The readmodel reads share one snapshot and so do the event store reads, but
-the two databases cannot share one: run the check when the converter and the
-writers are caught up with the source, otherwise recent events show up as
-missing and projections as behind.
+- `tenant.contact_id` exists only in V3 and is verified separately (below).
+- `tenant.onboarded_at`: for tenants without an onboarding date the converter
+  writes the Unix epoch, while the legacy readmodel has `NULL`. The epoch is
+  treated as `NULL`.
 
-The process exits with code `1` if any difference is found or if the check
-fails (for example if a V3 table is missing); `0` otherwise.
+`tenant_mail` is not compared: V3 tenants carry no mails.
 
-## Configuration
+### Event stores
 
-Same variables of the other readmodel checkers (see [.env](.env)):
+`tenant.events` and `tenant_v3.events` are matched by `(stream_id, version)`.
+The converter preserves `sequence_num`, `correlation_id` and `log_date`, so
+events missing in V3, events only in V3 and events with a different value in
+one of those columns are reported. Type, event version and payload change on
+purpose and are not compared.
 
-| Variable | Default |
-| --- | --- |
-| `READMODEL_SQL_DB_HOST` / `_PORT` / `_NAME` / `_USERNAME` / `_PASSWORD` / `_USE_SSL` | local readmodel DB |
-| `READMODEL_SQL_DB_SCHEMA_TENANT` | `readmodel_tenant` (legacy, source of truth) |
-| `READMODEL_SQL_DB_SCHEMA_TENANT_V3` | `readmodel_tenant_v3` |
-| `CONTACT_DATA_DB_HOST` / `_PORT` / `_NAME` / `_USERNAME` / `_PASSWORD` / `_USE_SSL` | local contact DB |
-| `CONTACT_DATA_DB_SCHEMA` | `contact_data` |
-| `EVENTSTORE_DB_HOST` / `_PORT` / `_NAME` / `_USERNAME` / `_PASSWORD` / `_USE_SSL` | local event store (no defaults) |
-| `EVENTSTORE_DB_SCHEMA` | source events schema (`tenant`) |
-| `TARGET_EVENTSTORE_DB_SCHEMA` | V3 events schema, `tenant_v3` (like the converter) |
-| `EVENTSTORE_DB_HOST` / `_PORT` / `_NAME` / `_USERNAME` / `_PASSWORD` / `_USE_SSL` | local event store (no defaults) |
-| `EVENTSTORE_DB_SCHEMA` | source events schema (`tenant`) |
-| `TARGET_EVENTSTORE_DB_SCHEMA` | V3 events schema, `tenant_v3` (like the converter) |
-| `LOG_LEVEL` | `info` |
+### Final versions
 
-The contact DB user only needs `SELECT (id, email)` on `contact_data.contact`
-(the `contact_reader` role of `docker/contact-data-db/local-roles.sql`). The
-readmodel user needs `SELECT` on both tenant schemas.
+For every stream of the source event store, both readmodels must hold the
+tenant at the version of the stream's last event (`metadata_version`), or no
+tenant if the last event deletes it (`TenantDeleted` or
+`MaintenanceTenantDeleted`). This is reported for each projection separately:
+a missing row, a tenant at a different version, or a tenant that should not
+exist.
 
-## Run
+### Contacts
+
+For every V3 tenant that exists in the legacy readmodel, the `contact_id` must
+point to a contact in the contact DB whose address is the tenant's current
+contact in the legacy readmodel: the `CONTACT_EMAIL` mail with the latest
+`createdAt`. If two different addresses share the latest `createdAt` either is
+accepted (the converter blocks the stream on a real tie).
+
+### `tenant_mail` in the V3 schema (optional)
+
+When `CHECK_TENANT_MAIL_IN_V3_SCHEMA=true`, it reports a `tenant_mail` table
+in the V3 schema. It is off by default.
+
+## When to run it
+
+The readmodel reads happen in one `REPEATABLE READ` snapshot, and so do the
+event store reads. The two databases cannot share a snapshot, so run the job
+when the converter and both writers are caught up with the source (consumer
+lag 0 on `event-store.tenant.events` for the converter and the legacy writer,
+and on `event-store.tenant_v3.events` for the V3 writer). Otherwise recent
+events show up as missing and the projections as behind. Most of the
+differences of a run on lagging projections are `final_version:*`,
+`tenant:changed` (versions and update dates) and child-table `changed` rows
+that only differ in `metadata_version`.
+
+## Running it
 
 ```bash
 pnpm --filter pagopa-interop-tenant-v3-migration-check start
 ```
+
+The job logs every difference and exits with code `1` if there is any, or if
+the check itself fails (for example a missing table). It exits with `0`
+otherwise.
+
+### Configuration
+
+Same variables as the other readmodel checkers; see [.env](.env) for the local
+values.
+
+| Variable                                                                             | Description                                                   | Default                                   |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ----------------------------------------- |
+| `READMODEL_SQL_DB_HOST` / `_PORT` / `_NAME` / `_USERNAME` / `_PASSWORD` / `_USE_SSL` | Readmodel DB                                                  |                                           |
+| `READMODEL_SQL_DB_SCHEMA_TENANT`                                                     | Legacy tenant schema (the reference)                          | `readmodel_tenant`                        |
+| `READMODEL_SQL_DB_SCHEMA_TENANT_V3`                                                  | V3 tenant schema                                              | `readmodel_tenant_v3`                     |
+| `CONTACT_DATA_DB_HOST` / `_PORT` / `_NAME` / `_USERNAME` / `_PASSWORD` / `_USE_SSL`  | Contact DB                                                    |                                           |
+| `CONTACT_DATA_DB_SCHEMA`                                                             | Contact schema                                                | `contact_data`                            |
+| `EVENTSTORE_DB_HOST` / `_PORT` / `_NAME` / `_USERNAME` / `_PASSWORD` / `_USE_SSL`    | Event store DB                                                |                                           |
+| `EVENTSTORE_DB_SCHEMA`                                                               | Schema of the source events                                   | `tenant`                                  |
+| `TARGET_EVENTSTORE_DB_SCHEMA`                                                        | Schema of the V3 events (same name the converter uses)        | `tenant_v3`                               |
+| `CHECK_TENANT_MAIL_IN_V3_SCHEMA`                                                     | `true` reports a `tenant_mail` table in the V3 schema         | `false`                                   |
+| `LOG_LEVEL`                                                                          | Log level                                                     | `info`                                    |
+
+Database permissions:
+
+- the readmodel user needs `SELECT` on both tenant schemas;
+- the event store user needs `SELECT` on both events tables;
+- the contact DB user only needs `SELECT (id, email)` on `contact_data.contact`
+  (the `contact_reader` role of
+  [local-roles.sql](../../docker/contact-data-db/local-roles.sql)).
+
+## Reading the output
+
+Each check logs a line `[<check>] N difference(s)` followed by one line per
+difference, with the key of the row and, for changed rows, the names of the
+differing columns. At most 1000 lines are logged per check, followed by the
+number of those not shown. Emails, names and payloads are never logged, only
+identifiers (tenant, attribute, contact ids), check names and column names.
+
+| Check                                                                                | Meaning                                                                                   |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `<table>:missing_in_v3`                                                              | Row in the legacy readmodel with no counterpart in V3                                     |
+| `<table>:unexpected_in_v3`                                                           | Row in V3 with no counterpart in the legacy readmodel                                     |
+| `<table>:changed`                                                                    | Same key, different columns (listed)                                                      |
+| `<table>:duplicated_key_legacy` / `<table>:duplicated_key_v3`                        | Primary key that appears more than once                                                   |
+| `events:missing_in_v3` / `events:unexpected_in_v3` / `events:changed`                | Difference between the two event stores                                                   |
+| `final_version:<readmodel_legacy\|readmodel_v3>:missing_row`                         | The projection has no tenant for a stream that should have one                            |
+| `final_version:<readmodel_legacy\|readmodel_v3>:version_mismatch`                    | Tenant not at the last version of its stream (`expected=` and `found=` are in the key)    |
+| `final_version:<readmodel_legacy\|readmodel_v3>:unexpected_row`                      | Tenant that exists although its stream ends with a deletion, or has no stream             |
+| `contact:missing_contact_id`                                                         | The legacy tenant has a contact, the V3 one has no `contact_id`                           |
+| `contact:unexpected_contact_id`                                                      | The V3 tenant has a `contact_id`, the legacy one has no contact                           |
+| `contact:contact_not_found`                                                          | The `contact_id` does not exist in the contact DB                                         |
+| `contact:email_mismatch`                                                             | The contact holds an address other than the current one                                   |
+| `schema:tenant_mail_exists_in_v3`                                                    | `tenant_mail` exists in the V3 schema (only with `CHECK_TENANT_MAIL_IN_V3_SCHEMA=true`)   |
+
+The same tenant usually shows up in several checks. For example, a tenant that
+the V3 projection has not caught up with has a `tenant:changed`, a
+`final_version:readmodel_v3:version_mismatch` and possibly a
+`contact:missing_contact_id`. Fix the projection lag first, then re-run.
 
 ## Tests
 
 ```bash
 # pure logic and mocked queries, no Docker needed
 pnpm --filter pagopa-interop-tenant-v3-migration-check test:unit
-# real Postgres containers (readmodel and contact DB), Docker required
+# real Postgres containers (readmodel, event store, contact DB), Docker required
 pnpm --filter pagopa-interop-tenant-v3-migration-check test:integration
 ```
 
-## Adding the new tenant tables later
+## Maintenance
 
-The V3 tables do not exist yet, so for now the check stops immediately with
-`Tables missing in schema readmodel_tenant_v3: ...`. When they are available:
-
-1. **Create the V3 schema** in the readmodel DB (`read_model.<env>_tenant_v3`
-   in the environments): the same tables as `readmodel_tenant`
-   ([docker/readmodel-db/tenant.sql](../../docker/readmodel-db/tenant.sql))
-   **except `tenant_mail`**, plus `flyway_schema_history`, with the same
-   columns, primary keys and foreign keys. The user of the replay writer
-   (`tenant_v3_rmw_user`) needs INSERT/UPDATE/DELETE/SELECT on all tables but
-   `flyway_schema_history`; the user running this check needs `SELECT`.
-2. **Locally**, add a file to `docker/readmodel-db/` (for example
-   `tenant-v3.sql`) with the DDL of point 1, and reset the local
-   infrastructure (`scripts/infra-reset.sh`), as the init scripts only run on a
-   fresh volume. Keep the same file name pattern as the other scripts there,
-   so that the testcontainers started by the integration tests pick it up too.
-3. **Integration tests**: `createV3Schema` in [test/utils.ts](test/utils.ts)
-   currently builds the V3 schema from `tenant.sql` with the schema renamed and
-   `tenant_mail` dropped. Once the real DDL exists (point 2), make it read that
-   file instead, so the tests run against the real V3 structure.
-4. **If the schema name differs** from `readmodel_tenant_v3` set
-   `READMODEL_SQL_DB_SCHEMA_TENANT_V3` in the job environment.
-5. **If a V3 table is added or renamed**, update `tenantTableChecks` in
-   [readModelCheckService.ts](src/services/readModelCheckService.ts) (name,
-   primary key columns, ignored columns): `requiredV3Tables` follows
-   automatically.
-6. The V3 event store table (`tenant_v3.events`, DDL in
-   [tenant_v3_events.sql](../tenant-events-v3-converter/sql/tenant_v3_events.sql))
-   must exist too: the check fails with `Event tables missing` otherwise.
-7. Run the replay writer (`tenant-readmodel-writer-sql` with
-   `READMODEL_SQL_DB_SCHEMA_TENANT=readmodel_tenant_v3`) and then this check.
-
-## Loading the V3 events dump locally
-
-To get the V3 events in the local event store (`tenant_v3.events`), put the
-`pg_dump` of the events in the repository root as `tenant-v3-events-dump.sql`
-(it is git-ignored) and, with the local docker compose containers running:
-
-```bash
-scripts/import-tenant-v3-events-dump.sh            # or: ... path/to/dump.sql
-```
-
-The script reads only the `COPY ... events ... FROM stdin;` block of the dump
-(the rest of the `pg_dump` is ignored), creates `tenant_v3.events` if missing,
-**truncates it** and loads the dump, all in one transaction. It checks that the
-number of rows loaded matches the dump. Set `EVENT_STORE_CONTAINER` to use
-`docker exec` on a specific container instead of `docker compose exec`.
+- **A V3 table is added or renamed:** update `tenantTableChecks` in
+  [readModelCheckService.ts](src/services/readModelCheckService.ts) (name,
+  primary key columns, ignored columns, value normalizers). The list of tables
+  that must exist in the V3 schema follows from it.
+- **The V3 readmodel schema** has the same tables as `readmodel_tenant`
+  ([tenant.sql](../../docker/readmodel-db/tenant.sql)), without `tenant_mail`.
+  Locally it is created from `docker/readmodel-db/tenant_v3.sql`, and the
+  integration tests build it from `tenant.sql` (`createV3Schema` in
+  [test/utils.ts](test/utils.ts)).
+- **The V3 events table** (`tenant_v3.events`, DDL in
+  [tenant_v3_events.sql](../tenant-events-v3-converter/sql/tenant_v3_events.sql))
+  must exist, or the job fails with `Event tables missing`.
+- **The job is temporary:** it is removed at the end of the recovery window.
