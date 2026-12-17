@@ -712,7 +712,7 @@ export function eserviceServiceBuilder(
       seed: m2mGatewayApi.EServiceSeed,
       { headers, logger }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApi.EService> {
-      logger.info(`Creating EService with name ${seed.name}`);
+      logger.info(`Creating EService`);
 
       const response = await clients.catalogProcessClient.createEService(seed, {
         headers,

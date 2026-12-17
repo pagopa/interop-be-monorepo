@@ -1679,8 +1679,18 @@ export function catalogServiceBuilder(
           .exhaustive(),
       };
 
+      // The label is sent again when only the delegation or Signal Hub
+      // settings change: only a changed label is checked.
       await assertPersonalDataAllowed(
-        [{ fieldId: "instanceLabel", text: parsedInstanceLabel }],
+        [
+          {
+            fieldId: "instanceLabel",
+            text:
+              parsedInstanceLabel !== eservice.data.instanceLabel
+                ? parsedInstanceLabel
+                : undefined,
+          },
+        ],
         { personalDataPrevention, config },
         { correlationId, logger }
       );
@@ -5684,9 +5694,7 @@ export function catalogServiceBuilder(
       instanceLabel: string | undefined,
       { authData, correlationId, logger }: WithLogger<AppContext<UIAuthData>>
     ): Promise<EService> {
-      logger.info(
-        `Updating instance label for E-Service ${eserviceId} to ${instanceLabel}`
-      );
+      logger.info(`Updating instance label for E-Service ${eserviceId}`);
 
       validateNoHyperlinksSafe(instanceLabel);
 
@@ -5729,7 +5737,15 @@ export function catalogServiceBuilder(
       };
 
       await assertPersonalDataAllowed(
-        [{ fieldId: "instanceLabel", text: parsedInstanceLabel }],
+        [
+          {
+            fieldId: "instanceLabel",
+            text:
+              parsedInstanceLabel !== eservice.data.instanceLabel
+                ? parsedInstanceLabel
+                : undefined,
+          },
+        ],
         { personalDataPrevention, config },
         { correlationId, logger }
       );
