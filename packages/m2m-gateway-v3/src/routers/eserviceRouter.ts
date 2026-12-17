@@ -17,7 +17,10 @@ import {
   unsafeBrandId,
 } from "pagopa-interop-models";
 
-import { toM2MPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
+import {
+  riskAnalysisAnswerFields,
+  toM2MPersonalDataRejectionProblem,
+} from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { EserviceService } from "../services/eserviceService.js";
 import { fromM2MGatewayAppContext } from "../utils/context.js";
@@ -1334,11 +1337,27 @@ const eserviceRouter = (
           .status(201)
           .send(m2mGatewayApiV3.EServiceRiskAnalysis.parse(riskAnalysis));
       } catch (error) {
+        const logMessage = `Error creating risk analysis for eservice with id ${req.params.eserviceId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: catalogPersonalDataRejectedCode,
+            publicFields: new Map([
+              ["name", "name"],
+              ...riskAnalysisAnswerFields(req.body.riskAnalysisForm.answers),
+            ]),
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error creating risk analysis for eservice with id ${req.params.eserviceId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }

@@ -31,6 +31,7 @@ import {
   deleteFiles,
   PersonalDataPrevention,
   assertPersonalDataAllowed,
+  riskAnalysisFreeTextFields,
 } from "pagopa-interop-commons";
 import {
   agreementApprovalPolicy,
@@ -3514,6 +3515,15 @@ export function catalogServiceBuilder(
         riskAnalysis: [...eservice.data.riskAnalysis, newRiskAnalysis],
       };
 
+      await assertPersonalDataAllowed(
+        [
+          { fieldId: "name", text: eserviceRiskAnalysisSeed.name },
+          ...riskAnalysisFreeTextFields(validatedRiskAnalysisForm),
+        ],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
+
       const event = toCreateEventEServiceRiskAnalysisAdded(
         eservice.data.id,
         eservice.metadata.version,
@@ -3607,6 +3617,33 @@ export function catalogServiceBuilder(
       const newEservice = replaceRiskAnalysis(
         eservice.data,
         updatedRiskAnalysis
+      );
+
+      // The whole form is sent on each update: only the name and the answers
+      // that changed are checked.
+      const currentAnswers = new Map(
+        riskAnalysisToUpdate.riskAnalysisForm.singleAnswers.map(
+          ({ key, value }) => [key, value]
+        )
+      );
+      await assertPersonalDataAllowed(
+        [
+          {
+            fieldId: "name",
+            text:
+              eserviceRiskAnalysisSeed.name !== riskAnalysisToUpdate.name
+                ? eserviceRiskAnalysisSeed.name
+                : undefined,
+          },
+          ...riskAnalysisFreeTextFields({
+            ...validatedRiskAnalysisForm,
+            singleAnswers: validatedRiskAnalysisForm.singleAnswers.filter(
+              ({ key, value }) => value !== currentAnswers.get(key)
+            ),
+          }),
+        ],
+        { personalDataPrevention, config },
+        { correlationId, logger }
       );
 
       const event = toCreateEventEServiceRiskAnalysisUpdated(

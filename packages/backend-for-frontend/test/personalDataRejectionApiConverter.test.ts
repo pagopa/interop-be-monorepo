@@ -666,7 +666,7 @@ describe("personal data rejection adapter", () => {
     ],
     [
       "POST /import/eservices",
-      "nei campi “Nome dell’e-service”, “Descrizione dell’e-service” e “Descrizione della versione”",
+      "nei campi “Nome dell’e-service”, “Descrizione dell’e-service”, “Descrizione della versione”, “Nome dell’analisi del rischio” e “Risposte dell’analisi del rischio”",
     ],
     [
       "POST /eservices/:eServiceId/name/update",

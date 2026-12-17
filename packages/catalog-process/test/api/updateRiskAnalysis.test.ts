@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { catalogApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockValidRiskAnalysis,
@@ -108,6 +112,10 @@ describe("API /eservices/{eServiceId}/riskAnalysis/{riskAnalysisId} authorizatio
     },
     {
       error: riskAnalysisValidationFailed([]),
+      expectedStatus: 400,
+    },
+    {
+      error: personalDataRejectedApiError(),
       expectedStatus: 400,
     },
   ])(
