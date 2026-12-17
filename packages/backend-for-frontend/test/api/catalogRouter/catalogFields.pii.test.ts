@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { appBasePath } from "../../../src/config/appBasePath.js";
 import {
   getMockBffApiEServiceInstanceLabelUpdateSeed,
+  getMockBffApiEServiceRiskAnalysisSeed,
   getMockBffApiInstanceEServiceSeed,
   getMockBffApiRejectDelegatedDescriptorArchivingSeed,
   getMockBffApiRejectDelegatedEServiceDescriptorSeed,
@@ -42,6 +43,22 @@ const routes = [
     body: getMockBffApiUpdateEServiceDescriptorSeed(),
     fieldId: "description",
     label: "Descrizione della versione",
+  },
+  {
+    method: "post",
+    path: `/eservices/${eserviceId}/riskAnalysis`,
+    service: "addRiskAnalysisToEService",
+    body: getMockBffApiEServiceRiskAnalysisSeed(),
+    fieldId: "riskAnalysisForm.answers.purpose",
+    label: "Risposte dell’analisi del rischio",
+  },
+  {
+    method: "post",
+    path: `/eservices/${eserviceId}/riskAnalysis/${generateId()}`,
+    service: "updateEServiceRiskAnalysis",
+    body: getMockBffApiEServiceRiskAnalysisSeed(),
+    fieldId: "name",
+    label: "Nome dell’analisi del rischio",
   },
   {
     method: "post",

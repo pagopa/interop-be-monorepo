@@ -7,6 +7,7 @@ import { serviceName } from "pagopa-interop-models";
 type PersonalDataFieldLabel = Readonly<Record<"it" | "en", string>>;
 
 // fieldId sent by the process -> user-facing field label.
+// A key ending in ".*" matches every fieldId with that prefix.
 // Field order is the order used when no field-specific metadata is usable.
 export type PersonalDataFieldLabels = Readonly<
   Record<string, PersonalDataFieldLabel>
@@ -36,6 +37,14 @@ const descriptorDescription: PersonalDataFieldLabel = {
   it: "Descrizione della versione",
   en: "Version description",
 };
+const riskAnalysisName: PersonalDataFieldLabel = {
+  it: "Nome dell’analisi del rischio",
+  en: "Risk analysis name",
+};
+const riskAnalysisAnswers: PersonalDataFieldLabel = {
+  it: "Risposte dell’analisi del rischio",
+  en: "Risk analysis answers",
+};
 const archivingReason: PersonalDataFieldLabel = {
   it: "Motivazione dell’archiviazione",
   en: "Archiving reason",
@@ -47,6 +56,11 @@ const rejectionReason: PersonalDataFieldLabel = {
 const instanceLabel: PersonalDataFieldLabel = {
   it: "Etichetta dell’istanza",
   en: "Instance label",
+};
+
+const riskAnalysisFields = {
+  name: riskAnalysisName,
+  "riskAnalysisForm.answers.*": riskAnalysisAnswers,
 };
 
 // Endpoint message templates stay in the error-messages CSV.
@@ -65,10 +79,14 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
       name: eserviceName,
       description: eserviceDescription,
     },
+    // The import prefixes the fieldIds of the risk analyses (see
+    // prefixPersonalDataFieldIds), which reuse "name".
     "POST /import/eservices": {
       name: eserviceName,
       description: eserviceDescription,
       "descriptor.description": descriptorDescription,
+      "riskAnalysis.name": riskAnalysisName,
+      "riskAnalysis.riskAnalysisForm.answers.*": riskAnalysisAnswers,
     },
     "POST /eservices/:eServiceId/name/update": { name: eserviceName },
     "POST /eservices/:eServiceId/description/update": {
@@ -80,6 +98,9 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
     "PUT /eservices/:eServiceId/descriptors/:descriptorId": {
       description: descriptorDescription,
     },
+    "POST /eservices/:eServiceId/riskAnalysis": riskAnalysisFields,
+    "POST /eservices/:eServiceId/riskAnalysis/:riskAnalysisId":
+      riskAnalysisFields,
     "POST /eservices/:eServiceId/scheduleArchive": { archivingReason },
     "POST /eservices/:eServiceId/submitDelegatedArchiving": { archivingReason },
     "POST /eservices/:eServiceId/rejectDelegatedArchiving": { rejectionReason },

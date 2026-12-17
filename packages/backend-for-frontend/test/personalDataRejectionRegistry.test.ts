@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   makePersonalDataRejectionConverter,
+  prefixPersonalDataFieldIds,
   toPersonalDataRejectionProblem,
 } from "../src/api/personalDataRejectionApiConverter.js";
 import {
@@ -182,6 +183,79 @@ describe("personal data rejection registry", () => {
     );
   });
 
+  describe("wildcard fields", () => {
+    const convertAnswers = makePersonalDataRejectionConverter({
+      "001-0079": {
+        [fieldsEndpoint]: {
+          name: { it: "Nome", en: "Name" },
+          "answers.*": { it: "Risposte", en: "Answers" },
+        },
+      },
+    });
+
+    it("groups the fieldIds matched by a wildcard under one label", async () => {
+      const result = await convertAnswers(
+        axiosError(
+          problem([
+            item("001-0079", {
+              fieldId: "answers.first",
+              detectedCategories: ["EMAIL_ADDRESS"],
+            }),
+            item("001-0079", {
+              fieldId: "name",
+              detectedCategories: ["IT_PHONE_NUMBER"],
+            }),
+            item("001-0079", {
+              fieldId: "answers.second",
+              detectedCategories: ["IT_FISCAL_CODE", "EMAIL_ADDRESS"],
+            }),
+          ])
+        ),
+        context("en")
+      );
+      expect(result?.userMessage).toBe(
+        "You can't enter an email address and a tax code in the “Answers” field; a phone number in the “Name” field. Edit the text and try again."
+      );
+    });
+
+    it("does not match a fieldId that only shares the text before the dot", async () => {
+      const result = await convertAnswers(
+        axiosError(
+          problem([
+            item("001-0079", {
+              fieldId: "answersExtra",
+              detectedCategories: ["EMAIL_ADDRESS"],
+            }),
+          ])
+        ),
+        context("en")
+      );
+      expect(result?.userMessage).toBe(
+        "You can't enter personal data in the “Name” and “Answers” fields. Edit the text and try again."
+      );
+    });
+
+    it("labels risk analysis answers in the catalog registry", async () => {
+      const result = await toPersonalDataRejectionProblem(
+        axiosError(
+          problem([
+            item("001-0079", {
+              fieldId: "riskAnalysisForm.answers.institutionalPurpose",
+              detectedCategories: ["EMAIL_ADDRESS"],
+            }),
+          ])
+        ),
+        {
+          ...context("it"),
+          endpoint: "POST /eservices/:eServiceId/riskAnalysis",
+        }
+      );
+      expect(result?.userMessage).toBe(
+        "Non puoi inserire un indirizzo email nel campo “Risposte dell’analisi del rischio”. Modifica il testo e riprova."
+      );
+    });
+  });
+
   describe("e-service import", () => {
     const importContext = {
       ...context("it"),
@@ -215,6 +289,58 @@ describe("personal data rejection registry", () => {
       expect(result?.userMessage).toBe(
         "Non puoi inserire un indirizzo email nel campo “Descrizione dell’e-service”. Modifica il testo e riprova."
       );
+    });
+
+    it("labels a prefixed risk analysis name", async () => {
+      const result = await toPersonalDataRejectionProblem(
+        prefixPersonalDataFieldIds(rejected("name"), "riskAnalysis"),
+        importContext
+      );
+      expect(result?.userMessage).toBe(
+        "Non puoi inserire un indirizzo email nel campo “Nome dell’analisi del rischio”. Modifica il testo e riprova."
+      );
+    });
+
+    it("labels an unprefixed name as the e-service name", async () => {
+      const result = await toPersonalDataRejectionProblem(
+        rejected("name"),
+        importContext
+      );
+      expect(result?.userMessage).toBe(
+        "Non puoi inserire un indirizzo email nel campo “Nome dell’e-service”. Modifica il testo e riprova."
+      );
+    });
+
+    it("prefixes only the fieldIds and keeps the rest of the response", () => {
+      const error = rejected("name");
+      const prefixed = prefixPersonalDataFieldIds(error, "riskAnalysis");
+      expect(prefixed).toBeInstanceOf(AxiosError);
+      expect((prefixed as AxiosError).response).toMatchObject({
+        status: 400,
+        data: {
+          ...problem([]),
+          errors: [
+            item("001-0079", {
+              fieldId: "riskAnalysis.name",
+              detectedCategories: ["EMAIL_ADDRESS"],
+            }),
+          ],
+        },
+      });
+      expect(error.response?.data).toMatchObject({
+        errors: [{ fieldId: "name" }],
+      });
+      expect((prefixed as AxiosError).stack).toBe(error.stack);
+    });
+
+    it("returns other errors unchanged", () => {
+      const error = new Error("synthetic failure");
+      expect(prefixPersonalDataFieldIds(error, "riskAnalysis")).toBe(error);
+    });
+
+    it("returns a process error with no fieldId unchanged", () => {
+      const error = axiosError(problem([item("001-0019")]));
+      expect(prefixPersonalDataFieldIds(error, "riskAnalysis")).toBe(error);
     });
   });
 });

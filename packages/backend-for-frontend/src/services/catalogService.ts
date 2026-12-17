@@ -57,6 +57,7 @@ import {
   enhanceEServiceToBffCatalogApiProducerDescriptorEService,
   enhanceEServiceRiskAnalysisArray,
 } from "../api/catalogApiConverter.js";
+import { prefixPersonalDataFieldIds } from "../api/personalDataRejectionApiConverter.js";
 import { toBffApiParentTenants } from "../api/tenantApiConverter.js";
 import {
   AuthorizationProcessClient,
@@ -2267,7 +2268,7 @@ export function catalogServiceBuilder(
               eServiceId: eservice.id,
             },
           });
-          throw error;
+          throw prefixPersonalDataFieldIds(error, "riskAnalysis");
         }
         await pollEServiceById({
           condition: (result) => result.riskAnalysis.length > 0,

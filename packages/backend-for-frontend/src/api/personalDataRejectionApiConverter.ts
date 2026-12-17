@@ -1,4 +1,4 @@
-import { isAxiosError } from "axios";
+import { AxiosError, isAxiosError } from "axios";
 import { catalogApi, piiValidatorApi } from "pagopa-interop-api-clients";
 import { emptyErrorMapper, genericError } from "pagopa-interop-models";
 import { z } from "zod";
@@ -116,6 +116,66 @@ function formatFields(
     .join("; ");
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const hasFieldId = (
+  item: unknown
+): item is Record<string, unknown> & { fieldId: string } =>
+  isRecord(item) && typeof item.fieldId === "string";
+
+/**
+ * Returns a copy of a process error whose rejected fieldIds start with
+ * "<prefix>.". An endpoint that calls several process operations (e.g. the
+ * e-service import) uses it to tell apart fields with the same fieldId, such
+ * as the e-service name and the risk analysis name.
+ * An error with no fieldId to prefix is returned unchanged.
+ */
+export function prefixPersonalDataFieldIds(
+  error: unknown,
+  prefix: string
+): unknown {
+  if (!isAxiosError<unknown>(error) || !error.response) {
+    return error;
+  }
+  const data = error.response.data;
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.errors) ||
+    !data.errors.some(hasFieldId)
+  ) {
+    return error;
+  }
+  const errors = data.errors.map((item: unknown) =>
+    hasFieldId(item) ? { ...item, fieldId: `${prefix}.${item.fieldId}` } : item
+  );
+  const prefixed = new AxiosError(
+    error.message,
+    error.code,
+    error.config,
+    error.request,
+    { ...error.response, data: { ...data, errors } }
+  );
+  // Keep the stack of the failed request, which is what the logs show.
+  prefixed.stack = error.stack;
+  return prefixed;
+}
+
+// Returns the registry key that accepts a fieldId: the fieldId itself, or a
+// key ending in ".*" whose prefix it starts with (e.g. one key for all the
+// risk analysis answers, so they are reported under a single label).
+function findRegistryField(
+  acceptedFields: PersonalDataFieldLabels,
+  fieldId: string
+): string | undefined {
+  if (Object.hasOwn(acceptedFields, fieldId)) {
+    return fieldId;
+  }
+  return Object.keys(acceptedFields).find(
+    (key) => key.endsWith(".*") && fieldId.startsWith(key.slice(0, -1))
+  );
+}
+
 type PersonalDataRejectionConverter = (
   error: unknown,
   ctx: Parameters<typeof makeApiProblem>[2],
@@ -141,9 +201,6 @@ export function makePersonalDataRejectionConverter(
     detail: z.string(),
     errors: z.array(rejectionItem).nonempty(),
   });
-
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === "object" && value !== null;
 
   return async (error, ctx, operationalLogMessage) => {
     const invalidProblem = (): UserFacingProblem =>
@@ -207,22 +264,27 @@ export function makePersonalDataRejectionConverter(
       );
       try {
         const parsed = rejectionProblem.safeParse(data);
+        const registryFields =
+          parsed.success && fieldLabels
+            ? parsed.data.errors.map((item) =>
+                item.code === rejectionCode
+                  ? findRegistryField(fieldLabels, item.fieldId)
+                  : undefined
+              )
+            : [];
         if (
           response?.status === 400 &&
           parsed.success &&
-          fieldLabels &&
-          parsed.data.errors.every(
-            (item) =>
-              item.code === rejectionCode &&
-              Object.hasOwn(fieldLabels, item.fieldId)
-          )
+          registryFields.length > 0 &&
+          registryFields.every((field): field is string => field !== undefined)
         ) {
           // Validate the entire batch before composing any field-specific copy.
           // Map insertion order and Set order preserve first upstream occurrence.
-          for (const item of parsed.data.errors) {
-            categoriesByField.set(item.fieldId, [
+          for (const [index, item] of parsed.data.errors.entries()) {
+            const field = registryFields[index];
+            categoriesByField.set(field, [
               ...new Set([
-                ...(categoriesByField.get(item.fieldId) ?? []),
+                ...(categoriesByField.get(field) ?? []),
                 ...item.detectedCategories,
               ]),
             ]);

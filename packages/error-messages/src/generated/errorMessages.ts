@@ -2276,6 +2276,26 @@ export const errorMessages = [
     "process": "Catalog Process",
     "error": "personalDataRejected",
     "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/riskAnalysis",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/riskAnalysis/:riskAnalysisId",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
     "bffEndpoint": "POST /eservices/:eServiceId/scheduleArchive",
     "copy": {
       "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
