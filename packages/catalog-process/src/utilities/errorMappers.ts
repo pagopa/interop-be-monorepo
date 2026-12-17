@@ -592,6 +592,7 @@ export const rejectDelegatedEServiceDescriptorErrorMapper = (
       () => HTTP_STATUS_NOT_FOUND
     )
     .with("operationForbidden", () => HTTP_STATUS_FORBIDDEN)
+    .with("personalDataRejected", () => HTTP_STATUS_BAD_REQUEST)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
 export const upgradeEServiceInstanceErrorMapper = (
@@ -843,6 +844,7 @@ export const updateEServiceArchivingStatusErrorMapper = (
       "eserviceWithoutValidDescriptors",
       "notValidEServiceState",
       "gracePeriodDaysLowerThanDescriptor",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
@@ -919,6 +921,7 @@ export const submitDelegatedArchivingErrorMapper = (
       "notValidDescriptor", // Descriptor only
       "eserviceWithoutValidDescriptors",
       "gracePeriodDaysLowerThanDescriptor",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with(
@@ -967,7 +970,11 @@ export const rejectDelegatedEServiceArchivingErrorMapper = (
       "delegatedArchiveRequestForIncorrectDelegateProducer",
       () => HTTP_STATUS_FORBIDDEN
     )
-    .with("noDelegatedArchivingRequestFound", () => HTTP_STATUS_BAD_REQUEST)
+    .with(
+      "noDelegatedArchivingRequestFound",
+      "personalDataRejected",
+      () => HTTP_STATUS_BAD_REQUEST
+    )
     .with("delegatedArchivingRequestNotActive", () => HTTP_STATUS_CONFLICT)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
@@ -986,7 +993,11 @@ export const rejectDelegatedDescriptorArchivingErrorMapper = (
       "delegatedArchiveRequestForIncorrectDelegateProducer",
       () => HTTP_STATUS_FORBIDDEN
     )
-    .with("noDelegatedArchivingRequestFound", () => HTTP_STATUS_BAD_REQUEST)
+    .with(
+      "noDelegatedArchivingRequestFound",
+      "personalDataRejected",
+      () => HTTP_STATUS_BAD_REQUEST
+    )
     .with("delegatedArchivingRequestNotActive", () => HTTP_STATUS_CONFLICT)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 

@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { catalogApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockDescriptorArchiving,
@@ -143,6 +147,10 @@ describe("API /eservices/${eServiceId}/descriptors/${descriptorId}/rejectDelegat
         descriptor.id
       ),
       expectedStatus: 403,
+    },
+    {
+      error: personalDataRejectedApiError(),
+      expectedStatus: 400,
     },
   ])(
     "Should return $expectedStatus for $error.code",
