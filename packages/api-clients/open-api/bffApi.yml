@@ -20751,7 +20751,6 @@ components:
         consumersWithActiveOrSuspendedAgreements:
           type: integer
           format: int32
-        # rename the alignment fields to make them clearer
         alignment:
           type: object
           additionalProperties: false
@@ -20790,7 +20789,6 @@ components:
           format: uuid
         version:
           type: string
-        # rename activePurposesCount (e.g. purposesCount): it also counts the purposes waiting for approval
         activePurposesCount:
           type: integer
           format: int32
@@ -20855,7 +20853,6 @@ components:
         eservicesCount:
           type: integer
           format: int32
-        # TODO: rename activePurposesCount to make it clearer
         activePurposesCount:
           type: integer
           format: int32
@@ -20893,7 +20890,6 @@ components:
           type: string
         agreement:
           $ref: "#/components/schemas/MonitoringAgreement"
-        # rename activePurposesCount (e.g. purposesCount): it also counts the purposes waiting for approval
         activePurposesCount:
           type: integer
           format: int32
@@ -21022,7 +21018,6 @@ components:
       properties:
         consumer:
           $ref: "#/components/schemas/CompactOrganization"
-        # rename activePurposesCount (e.g. purposesCount): it also counts the purposes waiting for approval
         activePurposesCount:
           type: integer
           format: int32
