@@ -44,6 +44,10 @@ const rejectionReason: PersonalDataFieldLabel = {
   it: "Motivazione del rifiuto",
   en: "Rejection reason",
 };
+const instanceLabel: PersonalDataFieldLabel = {
+  it: "Etichetta dell’istanza",
+  en: "Instance label",
+};
 
 // Endpoint message templates stay in the error-messages CSV.
 export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
@@ -83,6 +87,11 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
       { rejectionReason },
     "POST /eservices/:eServiceId/descriptors/:descriptorId/reject": {
       rejectionReason,
+    },
+    "POST /templates/:templateId/eservices": { instanceLabel },
+    "POST /templates/eservices/:eServiceId": { instanceLabel },
+    "POST /templates/eservices/:eServiceId/instanceLabel/update": {
+      instanceLabel,
     },
   },
 };

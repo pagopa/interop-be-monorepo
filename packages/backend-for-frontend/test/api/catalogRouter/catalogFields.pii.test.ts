@@ -8,9 +8,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { appBasePath } from "../../../src/config/appBasePath.js";
 import {
+  getMockBffApiEServiceInstanceLabelUpdateSeed,
+  getMockBffApiInstanceEServiceSeed,
   getMockBffApiRejectDelegatedDescriptorArchivingSeed,
   getMockBffApiRejectDelegatedEServiceDescriptorSeed,
   getMockBffApiUpdateEServiceDescriptorSeed,
+  getMockBffApiUpdateEServiceTemplateInstanceSeed,
 } from "../../mockUtils.js";
 import { api, services } from "../../vitest.api.setup.js";
 
@@ -79,6 +82,30 @@ const routes = [
     body: getMockBffApiRejectDelegatedEServiceDescriptorSeed(),
     fieldId: "rejectionReason",
     label: "Motivazione del rifiuto",
+  },
+  {
+    method: "post",
+    path: `/templates/${generateId()}/eservices`,
+    service: "createEServiceInstanceFromTemplate",
+    body: getMockBffApiInstanceEServiceSeed(),
+    fieldId: "instanceLabel",
+    label: "Etichetta dell’istanza",
+  },
+  {
+    method: "post",
+    path: `/templates/eservices/${eserviceId}`,
+    service: "updateEServiceTemplateInstanceById",
+    body: getMockBffApiUpdateEServiceTemplateInstanceSeed(),
+    fieldId: "instanceLabel",
+    label: "Etichetta dell’istanza",
+  },
+  {
+    method: "post",
+    path: `/templates/eservices/${eserviceId}/instanceLabel/update`,
+    service: "updateEServiceInstanceLabel",
+    body: getMockBffApiEServiceInstanceLabelUpdateSeed(),
+    fieldId: "instanceLabel",
+    label: "Etichetta dell’istanza",
   },
 ] as const;
 
