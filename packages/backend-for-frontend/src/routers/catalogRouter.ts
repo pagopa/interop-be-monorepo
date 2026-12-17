@@ -339,16 +339,10 @@ const catalogRouter = (
             .status(200)
             .send(bffApi.CreatedResource.parse(createdResource));
         } catch (error) {
-          const errorRes = makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            `Error updating draft descriptor ${
-              req.params.descriptorId
-            } on service ${req.params.eServiceId} with seed: ${JSON.stringify(
-              req.body
-            )}`
-          );
+          const logMessage = `Error updating draft descriptor ${req.params.descriptorId} on service ${req.params.eServiceId}`;
+          const errorRes =
+            (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+            makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
           return res.status(errorRes.status).send(errorRes);
         }
       }
@@ -394,12 +388,10 @@ const catalogRouter = (
           .status(200)
           .send(bffApi.CreatedResource.parse(createdResource));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error creating descriptor in EService ${req.params.eServiceId}`
-        );
+        const logMessage = `Error creating descriptor in EService ${req.params.eServiceId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })

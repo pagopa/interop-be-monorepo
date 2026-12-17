@@ -652,28 +652,46 @@ describe("personal data rejection adapter", () => {
   );
 
   it.each([
-    "PATCH /eservices/:eServiceId",
-    "POST /eservices",
-    "PUT /eservices/:eServiceId",
-    "POST /import/eservices",
-    "POST /eservices/:eServiceId/name/update",
-  ])("uses Italian fallback for legacy metadata on %s", async (endpoint) => {
-    const ctx = { ...context(), endpoint };
-    const result = await toPersonalDataRejectionProblem(
-      axiosError(legacy()),
-      ctx
-    );
-    const fields = endpoint.endsWith("/name/update")
-      ? "nel campo “Nome dell’e-service”"
-      : "nei campi “Nome dell’e-service” e “Descrizione dell’e-service”";
-    expect(result).toEqual({
-      ...legacy(),
-      userMessage: `Non puoi inserire dati personali ${fields}. Modifica il testo e riprova.`,
-    });
-    expect(
-      JSON.stringify([ctx.logger.warn.mock.calls, ctx.logger.error.mock.calls])
-    ).not.toMatch(/RAW_|FUTURE_CATEGORY|EMAIL_ADDRESS/);
-  });
+    [
+      "PATCH /eservices/:eServiceId",
+      "nei campi “Nome dell’e-service” e “Descrizione dell’e-service”",
+    ],
+    [
+      "POST /eservices",
+      "nei campi “Nome dell’e-service”, “Descrizione dell’e-service” e “Descrizione della versione”",
+    ],
+    [
+      "PUT /eservices/:eServiceId",
+      "nei campi “Nome dell’e-service” e “Descrizione dell’e-service”",
+    ],
+    [
+      "POST /import/eservices",
+      "nei campi “Nome dell’e-service”, “Descrizione dell’e-service” e “Descrizione della versione”",
+    ],
+    [
+      "POST /eservices/:eServiceId/name/update",
+      "nel campo “Nome dell’e-service”",
+    ],
+  ])(
+    "uses Italian fallback for legacy metadata on %s",
+    async (endpoint, fields) => {
+      const ctx = { ...context(), endpoint };
+      const result = await toPersonalDataRejectionProblem(
+        axiosError(legacy()),
+        ctx
+      );
+      expect(result).toEqual({
+        ...legacy(),
+        userMessage: `Non puoi inserire dati personali ${fields}. Modifica il testo e riprova.`,
+      });
+      expect(
+        JSON.stringify([
+          ctx.logger.warn.mock.calls,
+          ctx.logger.error.mock.calls,
+        ])
+      ).not.toMatch(/RAW_|FUTURE_CATEGORY|EMAIL_ADDRESS/);
+    }
+  );
 
   it("rejects the entire dedicated name batch when description metadata is present", async () => {
     const body = {

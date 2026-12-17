@@ -1,0 +1,382 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
+import { catalogApi } from "pagopa-interop-api-clients";
+import {
+  getMockAuthData,
+  getMockContext,
+  getMockContextM2MAdmin,
+  getMockDescriptor,
+  getMockDocument,
+  getMockEService,
+  getMockTenant,
+} from "pagopa-interop-commons-test";
+import {
+  Descriptor,
+  descriptorState,
+  EService,
+  Tenant,
+  TenantId,
+  tenantKind,
+} from "pagopa-interop-models";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { config } from "../../src/config/config.js";
+import {
+  addOneEService,
+  catalogService,
+  detectionTransport,
+  postgresDB,
+  prevention,
+} from "../integrationUtils.js";
+import {
+  buildCreateDescriptorSeed,
+  buildDescriptorSeedForEserviceCreation,
+  buildUpdateDescriptorSeed,
+} from "../mockUtils.js";
+
+type Field = { fieldId: string; text: string };
+type Case = {
+  operation: string;
+  // Stores the fixtures; returns the write and the fields it must check.
+  prepare: () => Promise<{ invoke: () => Promise<unknown>; fields: Field[] }>;
+};
+
+const producer: Tenant = { ...getMockTenant(), kind: tenantKind.PA };
+
+const contextOf = (tenantId: TenantId): ReturnType<typeof getMockContext> =>
+  getMockContext({ authData: getMockAuthData(tenantId) });
+
+const eserviceWith = (descriptor: Descriptor): EService => ({
+  ...getMockEService(),
+  producerId: producer.id,
+  descriptors: [descriptor],
+});
+
+const publishedDescriptor = (): Descriptor => ({
+  ...getMockDescriptor(descriptorState.published),
+  interface: getMockDocument(),
+});
+
+const cases: Case[] = [
+  {
+    operation: "createEService",
+    prepare: async () => {
+      const seed: catalogApi.EServiceSeed = {
+        name: "New e-service",
+        description: "New e-service description",
+        technology: "REST",
+        mode: "DELIVER",
+        descriptor: {
+          ...buildDescriptorSeedForEserviceCreation(getMockDescriptor()),
+          description: "New version description",
+        },
+      };
+      return {
+        invoke: () =>
+          catalogService.createEService(seed, contextOf(producer.id)),
+        fields: [
+          { fieldId: "name", text: seed.name },
+          { fieldId: "description", text: seed.description },
+          {
+            fieldId: "descriptor.description",
+            text: "New version description",
+          },
+        ],
+      };
+    },
+  },
+  {
+    operation: "createDescriptor",
+    prepare: async () => {
+      const eservice = eserviceWith({
+        ...publishedDescriptor(),
+        description: "Existing version description",
+      });
+      await addOneEService(eservice);
+      const seed: catalogApi.EServiceDescriptorSeed = {
+        ...buildCreateDescriptorSeed(getMockDescriptor()),
+        description: "New version description",
+      };
+      return {
+        invoke: () =>
+          catalogService.createDescriptor(
+            eservice.id,
+            seed,
+            contextOf(producer.id)
+          ),
+        fields: [{ fieldId: "description", text: "New version description" }],
+      };
+    },
+  },
+  {
+    operation: "updateDraftDescriptor",
+    prepare: async () => {
+      const descriptor = getMockDescriptor(descriptorState.draft);
+      const eservice = eserviceWith(descriptor);
+      await addOneEService(eservice);
+      const seed: catalogApi.UpdateEServiceDescriptorSeed = {
+        ...buildUpdateDescriptorSeed(descriptor),
+        description: "Updated version description",
+      };
+      return {
+        invoke: () =>
+          catalogService.updateDraftDescriptor(
+            eservice.id,
+            descriptor.id,
+            seed,
+            contextOf(producer.id)
+          ),
+        fields: [
+          { fieldId: "description", text: "Updated version description" },
+        ],
+      };
+    },
+  },
+  {
+    operation: "patchUpdateDraftDescriptor",
+    prepare: async () => {
+      const descriptor = getMockDescriptor(descriptorState.draft);
+      const eservice = eserviceWith(descriptor);
+      await addOneEService(eservice);
+      return {
+        invoke: () =>
+          catalogService.patchUpdateDraftDescriptor(
+            eservice.id,
+            descriptor.id,
+            { description: "Patched version description" },
+            getMockContextM2MAdmin({ organizationId: producer.id })
+          ),
+        fields: [
+          { fieldId: "description", text: "Patched version description" },
+        ],
+      };
+    },
+  },
+];
+
+const eventCount = async (): Promise<number> => {
+  const { count } = await postgresDB.one<{ count: string }>(
+    "SELECT COUNT(*) AS count FROM catalog.events"
+  );
+  return Number(count);
+};
+
+describe("catalog fields personal data prevention", () => {
+  const originalFlag = config.featureFlagPersonalDataPrevention;
+  beforeEach(() => {
+    config.featureFlagPersonalDataPrevention = true;
+  });
+  afterEach(() => {
+    config.featureFlagPersonalDataPrevention = originalFlag;
+  });
+
+  it.each(cases)(
+    "$operation checks the submitted text before persisting",
+    async ({ prepare }) => {
+      const { invoke, fields } = await prepare();
+      const before = await eventCount();
+      await invoke();
+      expect(prevention.assertAllowed).toHaveBeenCalledExactlyOnceWith(
+        { fields },
+        expect.anything()
+      );
+      expect(await eventCount()).toBeGreaterThan(before);
+    }
+  );
+
+  it.each(cases)(
+    "$operation writes no events when personal data is detected",
+    async ({ prepare }) => {
+      const { invoke, fields } = await prepare();
+      detectionTransport.mockResolvedValueOnce({
+        results: fields.map(({ fieldId }, index) => ({
+          fieldId,
+          detectedCategories:
+            index === fields.length - 1 ? ["EMAIL_ADDRESS"] : [],
+        })),
+      });
+      const before = await eventCount();
+      await expect(invoke()).rejects.toMatchObject({
+        code: "personalDataRejected",
+      });
+      expect(await eventCount()).toBe(before);
+    }
+  );
+
+  it("createDescriptor does not check the description the BFF copies from the latest version", async () => {
+    const eservice = eserviceWith({
+      ...publishedDescriptor(),
+      description: "Latest version description",
+    });
+    await addOneEService(eservice);
+    await catalogService.createDescriptor(
+      eservice.id,
+      {
+        ...buildCreateDescriptorSeed(getMockDescriptor()),
+        description: "Latest version description",
+      },
+      contextOf(producer.id)
+    );
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+  });
+
+  it("createDescriptor checks an M2M description equal to the latest version", async () => {
+    const eservice = eserviceWith({
+      ...publishedDescriptor(),
+      description: "Latest version description",
+    });
+    await addOneEService(eservice);
+    await catalogService.createDescriptor(
+      eservice.id,
+      {
+        ...buildCreateDescriptorSeed(getMockDescriptor()),
+        description: "Latest version description",
+      },
+      getMockContextM2MAdmin({ organizationId: producer.id })
+    );
+    expect(prevention.assertAllowed).toHaveBeenCalledExactlyOnceWith(
+      {
+        fields: [
+          { fieldId: "description", text: "Latest version description" },
+        ],
+      },
+      expect.anything()
+    );
+  });
+
+  it("createDescriptor checks a description equal to an older version", async () => {
+    const olderDescriptor: Descriptor = {
+      ...getMockDescriptor(descriptorState.deprecated),
+      interface: getMockDocument(),
+      version: "1",
+      description: "Older version description",
+    };
+    const latestDescriptor: Descriptor = {
+      ...publishedDescriptor(),
+      version: "2",
+      description: "Latest version description",
+    };
+    const eservice: EService = {
+      ...eserviceWith(latestDescriptor),
+      descriptors: [olderDescriptor, latestDescriptor],
+    };
+    await addOneEService(eservice);
+    await catalogService.createDescriptor(
+      eservice.id,
+      {
+        ...buildCreateDescriptorSeed(getMockDescriptor()),
+        description: "Older version description",
+      },
+      contextOf(producer.id)
+    );
+    expect(prevention.assertAllowed).toHaveBeenCalledExactlyOnceWith(
+      {
+        fields: [{ fieldId: "description", text: "Older version description" }],
+      },
+      expect.anything()
+    );
+  });
+
+  it("patchUpdateDraftDescriptor does not check an omitted description", async () => {
+    const descriptor = getMockDescriptor(descriptorState.draft);
+    const eservice = eserviceWith(descriptor);
+    await addOneEService(eservice);
+    await catalogService.patchUpdateDraftDescriptor(
+      eservice.id,
+      descriptor.id,
+      { voucherLifespan: 120 },
+      getMockContextM2MAdmin({ organizationId: producer.id })
+    );
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+  });
+
+  // The e-service import sets the async exchange properties of the new draft
+  // with a full update that sends its description again.
+  const asyncDraftSeed = (
+    descriptor: Descriptor,
+    description: string
+  ): catalogApi.UpdateEServiceDescriptorSeed => ({
+    ...buildUpdateDescriptorSeed(descriptor),
+    description,
+    asyncExchangeProperties: {
+      responseTime: 60,
+      resourceAvailableTime: 120,
+      confirmation: true,
+      bulk: false,
+      maxResultSet: 100,
+    },
+  });
+
+  it("updateDraftDescriptor does not check an unchanged description on an async draft", async () => {
+    const descriptor: Descriptor = {
+      ...getMockDescriptor(descriptorState.draft),
+      description: "Draft version description",
+    };
+    const eservice: EService = {
+      ...eserviceWith(descriptor),
+      asyncExchange: true,
+    };
+    await addOneEService(eservice);
+    const before = await eventCount();
+    await catalogService.updateDraftDescriptor(
+      eservice.id,
+      descriptor.id,
+      asyncDraftSeed(descriptor, "Draft version description"),
+      contextOf(producer.id)
+    );
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(await eventCount()).toBeGreaterThan(before);
+  });
+
+  it("updateDraftDescriptor checks a changed description on an async draft", async () => {
+    const descriptor: Descriptor = {
+      ...getMockDescriptor(descriptorState.draft),
+      description: "Draft version description",
+    };
+    const eservice: EService = {
+      ...eserviceWith(descriptor),
+      asyncExchange: true,
+    };
+    await addOneEService(eservice);
+    detectionTransport.mockResolvedValueOnce({
+      results: [
+        { fieldId: "description", detectedCategories: ["EMAIL_ADDRESS"] },
+      ],
+    });
+    const before = await eventCount();
+    await expect(
+      catalogService.updateDraftDescriptor(
+        eservice.id,
+        descriptor.id,
+        asyncDraftSeed(descriptor, "Updated version description"),
+        contextOf(producer.id)
+      )
+    ).rejects.toMatchObject({ code: "personalDataRejected" });
+    expect(prevention.assertAllowed).toHaveBeenCalledExactlyOnceWith(
+      {
+        fields: [
+          { fieldId: "description", text: "Updated version description" },
+        ],
+      },
+      expect.anything()
+    );
+    expect(await eventCount()).toBe(before);
+  });
+
+  it("updateDraftDescriptor still rejects an unchanged description with a hyperlink", async () => {
+    const descriptor: Descriptor = {
+      ...getMockDescriptor(descriptorState.draft),
+      description: "Read https://example.com",
+    };
+    const eservice = eserviceWith(descriptor);
+    await addOneEService(eservice);
+    await expect(
+      catalogService.updateDraftDescriptor(
+        eservice.id,
+        descriptor.id,
+        buildUpdateDescriptorSeed(descriptor),
+        contextOf(producer.id)
+      )
+    ).rejects.toMatchObject({ code: "hyperlinkDetectionError" });
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+  });
+});

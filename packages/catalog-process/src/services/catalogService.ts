@@ -22,6 +22,7 @@ import {
   M2MAdminAuthData,
   interpolateTemplateApiSpec,
   authRole,
+  isUiAuthData,
   retrieveOriginFromAuthData,
   isFeatureFlagEnabled,
   RiskAnalysisFormToValidate,
@@ -1456,6 +1457,10 @@ export function catalogServiceBuilder(
         [
           { fieldId: "name", text: seed.name },
           { fieldId: "description", text: seed.description },
+          {
+            fieldId: "descriptor.description",
+            text: seed.descriptor.description,
+          },
         ],
         { personalDataPrevention, config },
         ctx
@@ -2342,6 +2347,28 @@ export function catalogServiceBuilder(
           }
         );
 
+      // The BFF creates a new version by copying the description of the
+      // latest one: that copy is not checked again, so data saved before the
+      // check does not block the creation of a new version. A description sent
+      // by an M2M client is always checked.
+      const isCopiedLatestDescription =
+        isUiAuthData(authData) &&
+        eservice.data.descriptors.length > 0 &&
+        getLatestDescriptor(eservice.data).description ===
+          eserviceDescriptorSeed.description;
+      await assertPersonalDataAllowed(
+        [
+          {
+            fieldId: "description",
+            text: isCopiedLatestDescription
+              ? undefined
+              : eserviceDescriptorSeed.description,
+          },
+        ],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
+
       const createdEvents = await repository.createEvents(events);
 
       return {
@@ -2445,6 +2472,7 @@ export function catalogServiceBuilder(
         eserviceId,
         descriptorId,
         seed,
+        personalDataPrevention,
         readModelService,
         repository,
         ctx
@@ -2465,6 +2493,7 @@ export function catalogServiceBuilder(
         eserviceId,
         descriptorId,
         seed,
+        personalDataPrevention,
         readModelService,
         repository,
         ctx
@@ -6634,11 +6663,13 @@ async function updateDraftDescriptor(
   seed:
     | catalogApi.UpdateEServiceDescriptorSeed
     | catalogApi.PatchUpdateEServiceDescriptorSeed,
+  personalDataPrevention: PersonalDataPrevention,
   readModelService: ReadModelServiceSQL,
   repository: ReturnType<typeof eventRepository<EServiceEvent>>,
   {
     authData,
     correlationId,
+    logger,
   }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
 ): Promise<WithMetadata<EService>> {
   const eservice = await retrieveEService(eserviceId, readModelService);
@@ -6727,6 +6758,19 @@ async function updateDraftDescriptor(
     updatedDescriptor.asyncExchangeProperties,
     eservice.data.id,
     descriptor.id
+  );
+
+  // The e-service import sends the description again when it sets the async
+  // exchange properties: only a changed description is checked.
+  await assertPersonalDataAllowed(
+    [
+      {
+        fieldId: "description",
+        text: description !== descriptor.description ? description : undefined,
+      },
+    ],
+    { personalDataPrevention, config },
+    { correlationId, logger }
   );
 
   const updatedEService = replaceDescriptor(eservice.data, updatedDescriptor);
