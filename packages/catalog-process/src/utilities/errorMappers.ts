@@ -404,6 +404,7 @@ export const createRiskAnalysisErrorMapper = (
       "eserviceNotInReceiveMode",
       "riskAnalysisValidationFailed",
       "riskAnalysisTenantKindMismatch",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with("templateInstanceNotAllowed", () => HTTP_STATUS_BAD_REQUEST)
@@ -424,6 +425,7 @@ export const updateRiskAnalysisErrorMapper = (
       "eserviceNotInDraftState",
       "eserviceNotInReceiveMode",
       "riskAnalysisValidationFailed",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with("templateInstanceNotAllowed", () => HTTP_STATUS_BAD_REQUEST)
