@@ -7,15 +7,15 @@ CREATE TABLE IF NOT EXISTS readmodel_tenant_v3.tenant (
   selfcare_id VARCHAR,
   external_id_origin VARCHAR NOT NULL,
   external_id_value VARCHAR NOT NULL,
-  selfcare_institution_type VARCHAR,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE,
   name VARCHAR NOT NULL,
   onboarded_at TIMESTAMP WITH TIME ZONE,
   sub_unit_type VARCHAR,
+  selfcare_institution_type VARCHAR,
+  contact_id UUID,
   parent_tenant_id UUID,
   root_tenant_id UUID,
-  contact_id UUID,
   search_vector TSVECTOR GENERATED ALWAYS AS (
     setweight(to_tsvector('public.italian_unaccent', public.normalize_text(name)), 'A')
   ) STORED,
@@ -35,18 +35,6 @@ CREATE TABLE IF NOT EXISTS readmodel_tenant_v3.tenant_remote_id (
   value VARCHAR NOT NULL,
   assignment_timestamp TIMESTAMP WITH TIME ZONE NOT NULL,
   PRIMARY KEY (tenant_id, origin),
-  FOREIGN KEY (tenant_id, metadata_version) REFERENCES readmodel_tenant_v3.tenant (id, metadata_version) DEFERRABLE INITIALLY DEFERRED
-);
-
-CREATE TABLE IF NOT EXISTS readmodel_tenant_v3.tenant_mail (
-  id VARCHAR,
-  tenant_id UUID NOT NULL REFERENCES readmodel_tenant_v3.tenant (id) ON DELETE CASCADE,
-  metadata_version INTEGER NOT NULL,
-  kind VARCHAR NOT NULL,
-  address VARCHAR NOT NULL,
-  description VARCHAR NULL,
-  created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-  PRIMARY KEY (id, tenant_id, created_at),
   FOREIGN KEY (tenant_id, metadata_version) REFERENCES readmodel_tenant_v3.tenant (id, metadata_version) DEFERRABLE INITIALLY DEFERRED
 );
 
@@ -129,3 +117,10 @@ CREATE TABLE IF NOT EXISTS readmodel_tenant_v3.tenant_feature (
   PRIMARY KEY (tenant_id, kind),
   FOREIGN KEY (tenant_id, metadata_version) REFERENCES readmodel_tenant_v3.tenant (id, metadata_version) DEFERRABLE INITIALLY DEFERRED
 );
+
+CREATE INDEX IF NOT EXISTS idx_tenant_feature_tenant_id ON readmodel_tenant_v3.tenant_feature (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_tenant_certified_attribute_tenant_id ON readmodel_tenant_v3.tenant_certified_attribute (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_tenant_declared_attribute_tenant_id ON readmodel_tenant_v3.tenant_declared_attribute (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_tenant_verified_attribute_tenant_id ON readmodel_tenant_v3.tenant_verified_attribute (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_verifier_attr_id ON readmodel_tenant_v3.tenant_verified_attribute_verifier (tenant_verified_attribute_id);
+CREATE INDEX IF NOT EXISTS idx_revoker_attr_id ON readmodel_tenant_v3.tenant_verified_attribute_revoker (tenant_verified_attribute_id);
