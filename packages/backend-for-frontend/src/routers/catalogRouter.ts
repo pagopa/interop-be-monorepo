@@ -538,12 +538,10 @@ const catalogRouter = (
           );
           return res.status(204).send();
         } catch (error) {
-          const errorRes = makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            `Error rejecting delegated archiving request for eService ${req.params.eServiceId}`
-          );
+          const logMessage = `Error rejecting delegated archiving request for eService ${req.params.eServiceId}`;
+          const errorRes =
+            (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+            makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
           return res.status(errorRes.status).send(errorRes);
         }
       }
@@ -560,12 +558,10 @@ const catalogRouter = (
           );
           return res.status(204).send();
         } catch (error) {
-          const errorRes = makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            `Error requesting archival for EService ${req.params.eServiceId}`
-          );
+          const logMessage = `Error requesting archival for EService ${req.params.eServiceId}`;
+          const errorRes =
+            (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+            makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
           return res.status(errorRes.status).send(errorRes);
         }
       }
@@ -671,12 +667,10 @@ const catalogRouter = (
           );
           return res.status(204).send();
         } catch (error) {
-          const errorRes = makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            `Error rejecting delegated archiving request for descriptor ${req.params.descriptorId} of eservice ${req.params.eServiceId}`
-          );
+          const logMessage = `Error rejecting delegated archiving request for descriptor ${req.params.descriptorId} of eservice ${req.params.eServiceId}`;
+          const errorRes =
+            (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+            makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
           return res.status(errorRes.status).send(errorRes);
         }
       }
@@ -1000,12 +994,10 @@ const catalogRouter = (
         );
         return res.status(204).send();
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error scheduling archive for EService ${req.params.eServiceId}`
-        );
+        const logMessage = `Error scheduling archive for EService ${req.params.eServiceId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -1287,12 +1279,10 @@ const catalogRouter = (
           );
           return res.status(204).send();
         } catch (error) {
-          const errorRes = makeApiProblem(
-            error,
-            emptyErrorMapper,
-            ctx,
-            `Error rejecting eService ${req.params.eServiceId} version ${req.params.descriptorId}`
-          );
+          const logMessage = `Error rejecting eService ${req.params.eServiceId} version ${req.params.descriptorId}`;
+          const errorRes =
+            (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+            makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
           return res.status(errorRes.status).send(errorRes);
         }
       }
