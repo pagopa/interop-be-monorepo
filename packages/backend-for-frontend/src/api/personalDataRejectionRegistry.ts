@@ -4,7 +4,7 @@ import {
 } from "pagopa-interop-commons";
 import { serviceName } from "pagopa-interop-models";
 
-export type PersonalDataFieldLabel = Readonly<Record<"it" | "en", string>>;
+type PersonalDataFieldLabel = Readonly<Record<"it" | "en", string>>;
 
 // fieldId sent by the process -> user-facing field label.
 // Field order is the order used when no field-specific metadata is usable.
