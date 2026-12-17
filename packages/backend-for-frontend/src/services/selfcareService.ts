@@ -5,6 +5,7 @@ import {
   bffApi,
   selfcareV2ClientApi,
   SelfcareV2UsersClient,
+  tenantApi,
 } from "pagopa-interop-api-clients";
 import { WithLogger } from "pagopa-interop-commons";
 import { ApiError, CorrelationId, TenantId } from "pagopa-interop-models";
@@ -15,6 +16,7 @@ import {
   toApiSelfcareUser,
   toBffApiCompactUser,
 } from "../api/selfcareApiConverter.js";
+import { toBffApiParentTenants } from "../api/tenantApiConverter.js";
 import { PagoPAInteropBeClients } from "../clients/clientsProvider.js";
 import { config } from "../config/config.js";
 import { missingSelfcareId, userNotFound } from "../model/errors.js";
@@ -93,6 +95,36 @@ export function selfcareServiceBuilder({
             user.surname?.toLowerCase().includes(query.toLowerCase())
         );
 
+  async function getTenantsWithHierarchyBySelfcareIds(
+    selfcareIds: string[],
+    { headers, logger }: WithLogger<BffAppContext>
+  ): Promise<tenantApi.SelfcareTenantHierarchy[]> {
+    const selfcareHierarchyBatchSize = 100;
+    const tenantsWithHierarchy: tenantApi.SelfcareTenantHierarchy[] = [];
+    const selfcareIdsToProcess = [...new Set(selfcareIds)];
+
+    while (selfcareIdsToProcess.length > 0) {
+      const selfcareIdsBatch = selfcareIdsToProcess.splice(
+        0,
+        selfcareHierarchyBatchSize
+      );
+      try {
+        const { results } =
+          await tenantProcessClient.selfcare.getTenantsWithHierarchyBySelfcareIds(
+            { selfcareIds: selfcareIdsBatch },
+            { headers }
+          );
+        tenantsWithHierarchy.push(...results);
+      } catch (error: unknown) {
+        logger.warn(
+          `Failed to retrieve tenant hierarchies for ${selfcareIdsBatch.length} Selfcare institutions: ${String(error)}`
+        );
+      }
+    }
+
+    return tenantsWithHierarchy;
+  }
+
   return {
     async getSelfcareUser(
       userIdQuery: string,
@@ -144,11 +176,14 @@ export function selfcareServiceBuilder({
       return products.map(toApiSelfcareProduct);
     },
 
-    async getSelfcareInstitutions({
-      authData: { userId },
-      logger,
-      correlationId,
-    }: WithLogger<BffAppContext>): Promise<bffApi.SelfcareInstitution[]> {
+    async getSelfcareInstitutions(
+      ctx: WithLogger<BffAppContext>
+    ): Promise<bffApi.SelfcareInstitution[]> {
+      const {
+        authData: { userId },
+        logger,
+        correlationId,
+      } = ctx;
       logger.info(`Retrieving Institutions for User ${userId}`);
 
       const institutions = await selfcareV2UserClient.v2getUserInstitution({
@@ -162,7 +197,7 @@ export function selfcareServiceBuilder({
         },
       });
 
-      return institutions.flatMap((institution) => {
+      const selfcareInstitutions = institutions.flatMap((institution) => {
         const selfcareInstitution = toSafeApiSelfcareInstitution(
           institution,
           userId,
@@ -170,6 +205,23 @@ export function selfcareServiceBuilder({
         );
 
         return selfcareInstitution ? [selfcareInstitution] : [];
+      });
+
+      const tenantsWithHierarchy = await getTenantsWithHierarchyBySelfcareIds(
+        selfcareInstitutions.map(({ id }) => id),
+        ctx
+      );
+      return selfcareInstitutions.map((institution) => {
+        const tenant = tenantsWithHierarchy.find(
+          ({ selfcareId }) => selfcareId === institution.id
+        );
+        return tenant
+          ? {
+              ...institution,
+              subUnitType: tenant.subUnitType,
+              parentTenants: toBffApiParentTenants(tenant.parentTenants),
+            }
+          : institution;
       });
     },
 

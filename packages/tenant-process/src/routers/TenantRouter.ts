@@ -714,6 +714,31 @@ const tenantsRouter = (
     validationErrorHandler: tenantValidationErrorToApiProblem,
   });
   selfcareRouter
+    .post("/tenants/selfcare/hierarchies", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+
+      try {
+        validateAuthorization(ctx, [
+          ADMIN_ROLE,
+          API_ROLE,
+          SECURITY_ROLE,
+          SUPPORT_ROLE,
+          INTERNAL_ROLE,
+          VIEWER_ROLE,
+        ]);
+        const results =
+          await tenantService.getTenantsWithHierarchyBySelfcareIds(
+            req.body.selfcareIds,
+            ctx
+          );
+        return res
+          .status(200)
+          .send(tenantApi.SelfcareTenantHierarchies.parse({ results }));
+      } catch (error) {
+        const errorRes = makeApiProblem(error, emptyErrorMapper, ctx);
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
     .get("/tenants/selfcare/:selfcareId", async (req, res) => {
       const ctx = fromAppContext(req.ctx);
 
