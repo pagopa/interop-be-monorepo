@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { catalogApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockDescriptor,
@@ -26,7 +30,6 @@ import {
   eserviceNotInDraftState,
   eserviceTemplateNameConflict,
   invalidDelegationFlags,
-  personalDataRejected,
   templateInstanceNotAllowed,
 } from "../../src/model/domain/errors.js";
 import { api, catalogService } from "../vitest.api.setup.js";
@@ -174,7 +177,7 @@ describe("PATCH /eservices/{eServiceId} router test", () => {
   it("maps personal data rejection to the existing public 001-0079 response", async () => {
     catalogService.patchUpdateEService = vi
       .fn()
-      .mockRejectedValueOnce(personalDataRejected());
+      .mockRejectedValueOnce(personalDataRejectedApiError());
 
     const res = await makeRequest(
       generateToken(authRole.M2M_ADMIN_ROLE),

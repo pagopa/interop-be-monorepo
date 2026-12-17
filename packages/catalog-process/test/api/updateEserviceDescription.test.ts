@@ -4,6 +4,7 @@ import {
   AuthRole,
   authRole,
   PersonalDataRejection,
+  personalDataRejectedApiError,
 } from "pagopa-interop-commons";
 import {
   generateToken,
@@ -28,7 +29,6 @@ import {
   eServiceNotFound,
   eserviceWithoutValidDescriptors,
   templateInstanceNotAllowed,
-  personalDataRejected,
 } from "../../src/model/domain/errors.js";
 import { api, catalogService } from "../vitest.api.setup.js";
 
@@ -68,7 +68,9 @@ describe("API /eservices/{eServiceId}/description/update authorization test", ()
       .set("X-Correlation-Id", generateId())
       .send(body);
 
-  it.each([{ error: personalDataRejected(), status: 400, code: "0079" }])(
+  it.each([
+    { error: personalDataRejectedApiError(), status: 400, code: "0079" },
+  ])(
     "returns sanitized prevention Problem $status",
     async ({ error, status, code }) => {
       vi.mocked(catalogService.updateEServiceDescription).mockRejectedValueOnce(
@@ -124,7 +126,7 @@ describe("API /eservices/{eServiceId}/description/update authorization test", ()
         { fieldId: "anotherField", detectedCategories: ["IT_VAT_CODE"] },
       ],
     };
-    const error = personalDataRejected(rejection);
+    const error = personalDataRejectedApiError(rejection);
     expect(error.errors).toEqual(
       rejection.violations.map(({ fieldId, detectedCategories }) => ({
         code: "personalDataRejected",
