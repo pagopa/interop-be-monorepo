@@ -1782,6 +1782,12 @@ export function catalogServiceBuilder(
       const { eservice: updatedEService, documentPathsToDelete } =
         await processEserviceArchiving(requestDate, eservice.data, body);
 
+      await assertPersonalDataAllowed(
+        [{ fieldId: "archivingReason", text: body.archivingReason }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
+
       const event = toCreateEventEServiceArchivingScheduled(
         eservice.metadata.version,
         updatedEService,
@@ -1929,6 +1935,12 @@ export function catalogServiceBuilder(
         ...eservice.data,
         delegatedArchivingRequest: updatedRequests,
       };
+
+      await assertPersonalDataAllowed(
+        [{ fieldId: "rejectionReason", text: body.rejectionReason }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
 
       const event = await repository.createEvent(
         toCreateEventEServiceArchivingRequestRejectedByDelegator(
@@ -4091,6 +4103,12 @@ export function catalogServiceBuilder(
         updatedDescriptor
       );
 
+      await assertPersonalDataAllowed(
+        [{ fieldId: "rejectionReason", text: body.rejectionReason }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
+
       const event = await repository.createEvent(
         toCreateEventEServiceDescriptorRejectedByDelegator(
           eservice.metadata.version,
@@ -4154,6 +4172,12 @@ export function catalogServiceBuilder(
         ...eservice.data,
         delegatedArchivingRequest: updatedRequests,
       };
+
+      await assertPersonalDataAllowed(
+        [{ fieldId: "archivingReason", text: seed.archivingReason }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
 
       const event = await repository.createEvent(
         toCreateEventEServiceArchivingRequestedByDelegate(
@@ -4415,6 +4439,12 @@ export function catalogServiceBuilder(
         ...descriptor,
         delegatedArchivingRequest: updatedRequests,
       });
+
+      await assertPersonalDataAllowed(
+        [{ fieldId: "rejectionReason", text: body.rejectionReason }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
 
       const event = await repository.createEvent(
         toCreateEventEServiceDescriptorArchivingRequestRejectedByDelegator(
