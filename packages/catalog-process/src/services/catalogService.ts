@@ -6760,8 +6760,15 @@ async function updateDraftDescriptor(
     descriptor.id
   );
 
+  // The e-service import sends the description again when it sets the async
+  // exchange properties: only a changed description is checked.
   await assertPersonalDataAllowed(
-    [{ fieldId: "description", text: description }],
+    [
+      {
+        fieldId: "description",
+        text: description !== descriptor.description ? description : undefined,
+      },
+    ],
     { personalDataPrevention, config },
     { correlationId, logger }
   );
