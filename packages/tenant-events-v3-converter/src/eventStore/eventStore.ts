@@ -73,11 +73,45 @@ export type EventStore = {
   insertTargetEvents: (events: TargetEvent[]) => Promise<void>;
 };
 
+// 8 parameters per row: well below the 65535 of a statement.
+const insertChunkSize = 1000;
+
 export function eventStoreBuilder(
   pool: pg.Pool,
   sourceTable: string,
   targetTable: string
 ): EventStore {
+  const insertChunk = async (
+    client: pg.PoolClient,
+    events: TargetEvent[]
+  ): Promise<void> => {
+    const values: unknown[] = [];
+    const tuples = events.map((event, i) => {
+      values.push(
+        event.sequenceNum,
+        event.streamId,
+        event.version,
+        event.correlationId,
+        event.type,
+        event.eventVersion,
+        Buffer.from(event.data),
+        event.logDate
+      );
+      const base = i * 8;
+      return `($${base + 1}::bigint, $${base + 2}::uuid, $${base + 3}::bigint, $${
+        base + 4
+      }, $${base + 5}, $${base + 6}::int, $${base + 7}::bytea, $${
+        base + 8
+      }::timestamptz)`;
+    });
+    await client.query(
+      `INSERT INTO ${targetTable}
+       (sequence_num, stream_id, version, correlation_id, type, event_version, data, log_date)
+       VALUES ${tuples.join(", ")}`,
+      values
+    );
+  };
+
   return {
     async readStreamHistory(streamId, beforeVersion) {
       const { rows } = await pool.query<EventRow>(
@@ -109,31 +143,29 @@ export function eventStoreBuilder(
       if (events.length === 0) {
         return;
       }
-      const values: unknown[] = [];
-      const tuples = events.map((event, i) => {
-        values.push(
-          event.sequenceNum,
-          event.streamId,
-          event.version,
-          event.correlationId,
-          event.type,
-          event.eventVersion,
-          Buffer.from(event.data),
-          event.logDate
-        );
-        const base = i * 8;
-        return `($${base + 1}::bigint, $${base + 2}::uuid, $${base + 3}::bigint, $${
-          base + 4
-        }, $${base + 5}, $${base + 6}::int, $${base + 7}::bytea, $${
-          base + 8
-        }::timestamptz)`;
-      });
-      await pool.query(
-        `INSERT INTO ${targetTable}
-         (sequence_num, stream_id, version, correlation_id, type, event_version, data, log_date)
-         VALUES ${tuples.join(", ")}`,
-        values
-      );
+      // One statement per chunk, to stay below the 65535 parameters of a
+      // statement, all in one transaction, so the batch is written or not.
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        for (
+          // eslint-disable-next-line functional/no-let
+          let start = 0;
+          start < events.length;
+          start += insertChunkSize
+        ) {
+          await insertChunk(
+            client,
+            events.slice(start, start + insertChunkSize)
+          );
+        }
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
     },
   };
 }
