@@ -42,6 +42,9 @@ export const ReadModelSQLDbConfig = z
       .string()
       .default("readmodel_purpose_template"),
     READMODEL_SQL_DB_SCHEMA_TENANT: z.string().default("readmodel_tenant"),
+    READMODEL_SQL_DB_SCHEMA_TENANT_V3: z
+      .string()
+      .default("readmodel_tenant_v3"),
   })
   .transform((c) => ({
     readModelSQLDbHost: c.READMODEL_SQL_DB_HOST,
@@ -68,6 +71,7 @@ export const ReadModelSQLDbConfig = z
     readModelSQLDbSchemaPurposeTemplate:
       c.READMODEL_SQL_DB_SCHEMA_PURPOSE_TEMPLATE,
     readModelSQLDbSchemaTenant: c.READMODEL_SQL_DB_SCHEMA_TENANT,
+    readModelSQLDbSchemaTenantV3: c.READMODEL_SQL_DB_SCHEMA_TENANT_V3,
   }));
 
 export type ReadModelSQLDbConfig = z.infer<typeof ReadModelSQLDbConfig>;
