@@ -20,6 +20,7 @@ import {
   invalidContentTypeDetected,
   invalidInterfaceData,
   invalidInterfaceFileDetected,
+  invalidServerUrl,
   openapiVersionNotRecognized,
   operationForbidden,
   technology,
@@ -216,6 +217,13 @@ describe("addEServiceTemplateInstanceInterface", () => {
         },
         {
           error: invalidInterfaceData({
+            id: eservice.id,
+            isEserviceTemplate: true,
+          }),
+          expectedStatus: 400,
+        },
+        {
+          error: invalidServerUrl({
             id: eservice.id,
             isEserviceTemplate: true,
           }),

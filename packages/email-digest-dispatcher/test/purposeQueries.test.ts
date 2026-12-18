@@ -1,5 +1,6 @@
 /* eslint-disable functional/no-let */
 import {
+  getMockDelegation,
   getMockTenant,
   getMockEService,
   getMockDescriptor,
@@ -7,9 +8,12 @@ import {
 import {
   descriptorState,
   EService,
+  delegationKind,
+  delegationState,
   purposeVersionState,
   TenantId,
 } from "pagopa-interop-models";
+import { upsertDelegation } from "pagopa-interop-readmodel/testUtils";
 import { describe, it, expect } from "vitest";
 
 import {
@@ -18,6 +22,7 @@ import {
   addOneTenant,
   createPurposeWithVersion,
   daysAgo,
+  readModelDB,
   readModelService,
   TEST_TIME_WINDOWS,
 } from "./integrationUtils.js";
@@ -488,6 +493,52 @@ describe("ReadModelService - getReceivedPurposes", async () => {
       expect(results.length).toBe(1);
       expect(results[0].purposeId).toBe(purpose.id);
       expect(results[0].state).toBe(purposeVersionState.waitingForApproval);
+    });
+
+    it("should return delegated pending purposes only for the active producer delegate", async () => {
+      const producer = getMockTenant();
+      const delegate = getMockTenant();
+      const consumer = getMockTenant();
+      await addOneTenant(producer);
+      await addOneTenant(delegate);
+      await addOneTenant(consumer);
+
+      const eservice = createMockEServiceWithDescriptor(producer.id);
+      await addOneEService(eservice);
+
+      const purpose = createPurposeWithVersion(
+        consumer.id,
+        eservice.id,
+        purposeVersionState.waitingForApproval,
+        daysAgo(TEST_TIME_WINDOWS.WITHIN_RANGE)
+      );
+      await addOnePurpose(purpose);
+      await upsertDelegation(
+        readModelDB,
+        getMockDelegation({
+          kind: delegationKind.delegatedProducer,
+          eserviceId: eservice.id,
+          delegatorId: producer.id,
+          delegateId: delegate.id,
+          state: delegationState.active,
+        }),
+        0
+      );
+
+      const producerResults = await readModelService.getReceivedPurposes(
+        producer.id
+      );
+      const delegateResults = await readModelService.getReceivedPurposes(
+        delegate.id
+      );
+
+      expect(producerResults).toEqual([]);
+      expect(delegateResults).toEqual([
+        expect.objectContaining({
+          purposeId: purpose.id,
+          state: purposeVersionState.waitingForApproval,
+        }),
+      ]);
     });
   });
 

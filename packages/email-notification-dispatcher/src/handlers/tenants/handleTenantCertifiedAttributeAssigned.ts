@@ -3,7 +3,8 @@ import {
   generateId,
   missingKafkaMessageDataError,
   NotificationType,
-  fromTenantV2,
+  attributeKind,
+  PUBLIC_ADMINISTRATIONS_IDENTIFIER,
 } from "pagopa-interop-models";
 import {
   eventMailTemplateType,
@@ -25,7 +26,7 @@ export async function handleTenantCertifiedAttributeAssigned(
   data: TenantHandlerParams
 ): Promise<EmailNotificationMessagePayload[]> {
   const {
-    tenantV2Msg,
+    tenant,
     attributeId,
     readModelService,
     logger,
@@ -33,14 +34,12 @@ export async function handleTenantCertifiedAttributeAssigned(
     correlationId,
   } = data;
 
-  if (!tenantV2Msg) {
+  if (!tenant) {
     throw missingKafkaMessageDataError(
       "tenant",
       "TenantCertifiedAttributeAssigned"
     );
   }
-
-  const tenant = fromTenantV2(tenantV2Msg);
 
   const [htmlTemplate, attribute] = await Promise.all([
     retrieveHTMLTemplate(
@@ -55,6 +54,10 @@ export async function handleTenantCertifiedAttributeAssigned(
     );
     return [];
   }
+
+  const isIPACertifiedAttribute =
+    attribute.kind === attributeKind.certified &&
+    attribute.origin === PUBLIC_ADMINISTRATIONS_IDENTIFIER;
 
   const targets = await getRecipientsForTenants({
     tenants: [tenant],
@@ -87,6 +90,7 @@ export async function handleTenantCertifiedAttributeAssigned(
         ...(t.type === "Tenant" ? { recipientName: tenant.name } : {}),
         certifierName,
         attributeName: attribute.name,
+        isIPACertifiedAttribute,
         selfcareId: t.selfcareId,
         bffUrl: config.bffUrl,
       }),

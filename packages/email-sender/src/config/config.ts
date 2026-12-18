@@ -1,4 +1,5 @@
 import {
+  ContactDataDBConfig,
   AWSSesConfig,
   KafkaConsumerConfig,
   EmailDispatchTopicConfig,
@@ -21,8 +22,8 @@ const SESEmailSenderConfig = z
     senderLabel: c.SENDER_LABEL,
     retryDelayInMillis: c.RETRY_DELAY_IN_MILLIS,
     successDelayInMillis: c.SUCCESS_DELAY_IN_MILLIS,
-    selfcareApiMaxRetries: c.SELFCARE_API_MAX_RETRIES,
-    selfcareApiRetryDelayInMillis: c.SELFCARE_API_RETRY_DELAY_IN_MILLIS,
+    recipientLookupMaxAttempts: c.SELFCARE_API_MAX_RETRIES,
+    recipientLookupRetryDelayInMillis: c.SELFCARE_API_RETRY_DELAY_IN_MILLIS,
   }));
 type SESEmailSenderConfig = z.infer<typeof SESEmailSenderConfig>;
 
@@ -30,7 +31,8 @@ const EmailSenderConfig = KafkaConsumerConfig.and(SESEmailSenderConfig)
   .and(AWSSesConfig)
   .and(EmailDispatchTopicConfig)
   .and(SelfCareClientConfig)
-  .and(ReadModelSQLDbConfig);
+  .and(ReadModelSQLDbConfig)
+  .and(ContactDataDBConfig);
 
 type EmailSenderConfig = z.infer<typeof EmailSenderConfig>;
 

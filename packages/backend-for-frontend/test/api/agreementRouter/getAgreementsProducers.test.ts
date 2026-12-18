@@ -18,8 +18,11 @@ describe("API GET /agreements/filter/producers", () => {
   const mockCompactOrganizations = {
     results: [
       getMockAgreementApiCompactOrganization(),
-      getMockAgreementApiCompactOrganization(),
-      getMockAgreementApiCompactOrganization(),
+      {
+        ...getMockAgreementApiCompactOrganization(),
+        selfcareId: undefined,
+      },
+      getMockAgreementApiCompactOrganization({ populateHierarchy: true }),
     ],
     totalCount: 3,
   };

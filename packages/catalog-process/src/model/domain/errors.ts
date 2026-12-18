@@ -1,4 +1,5 @@
 import {
+  PersonalDataRejection,
   RiskAnalysisValidationIssue,
   dateAtRomeZone,
   catalogErrorCodes,
@@ -23,6 +24,24 @@ import {
 export type ErrorCodes = keyof typeof catalogErrorCodes;
 
 export const makeApiProblem = makeApiProblemBuilder(catalogErrorCodes);
+
+export function personalDataRejected(
+  rejection?: PersonalDataRejection
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    code: "personalDataRejected",
+    title: "Personal data rejected",
+    detail: "The submitted text contains personal data",
+    ...(rejection && {
+      problemErrors: rejection.violations.map((violation) => ({
+        code: "personalDataRejected" as const,
+        detail: "The submitted text contains personal data",
+        fieldId: violation.fieldId,
+        detectedCategories: [...violation.detectedCategories],
+      })),
+    }),
+  });
+}
 
 export function eServiceNotFound(eserviceId: EServiceId): ApiError<ErrorCodes> {
   return new ApiError({

@@ -1,3 +1,4 @@
+import { AxiosError, AxiosHeaders } from "axios";
 import { m2mGatewayApiV3 } from "pagopa-interop-api-clients";
 import {
   getMockedApiEservice,
@@ -48,6 +49,87 @@ describe("updatePublishedEServiceDescription", () => {
   beforeEach(() => {
     mockUpdateEServiceDescription.mockClear();
     mockGetEService.mockClear();
+  });
+
+  it.each([400, 500])(
+    "propagates a synthetic Catalog upstream failure %s without polling",
+    async (status) => {
+      const config = { headers: new AxiosHeaders() };
+      const detail =
+        status === 400
+          ? "The description contains personal data"
+          : "Synthetic upstream failure";
+      const problem = {
+        type: "about:blank",
+        status,
+        title: "Catalog upstream failure",
+        detail,
+        errors: [{ code: "001-0079", detail }],
+      };
+      const error = new AxiosError(
+        "Catalog request failed",
+        undefined,
+        config,
+        undefined,
+        { data: problem, status, statusText: "Failure", headers: {}, config }
+      );
+      mockUpdateEServiceDescription.mockRejectedValueOnce(error);
+      await expect(
+        eserviceService.updatePublishedEServiceDescription(
+          unsafeBrandId(mockEService.id),
+          mockSeed,
+          getMockM2MAdminAppContext()
+        )
+      ).rejects.toBe(error);
+      expect(mockUpdateEServiceDescription).toHaveBeenCalledOnce();
+      expect(mockGetEService).not.toHaveBeenCalled();
+    }
+  );
+
+  it("preserves structured Catalog rejection and never starts polling", async () => {
+    const detail = "The description contains personal data";
+    const problem = {
+      type: "about:blank",
+      status: 400,
+      title: "Personal data rejected",
+      detail,
+      errors: [
+        {
+          code: "001-0079",
+          detail,
+          fieldId: "description",
+          detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
+        },
+      ],
+    };
+    const original = structuredClone(problem);
+    const config = { headers: new AxiosHeaders() };
+    const error = new AxiosError(
+      "Catalog request failed",
+      undefined,
+      config,
+      undefined,
+      { data: problem, status: 400, statusText: "Failure", headers: {}, config }
+    );
+    mockUpdateEServiceDescription.mockRejectedValueOnce(error);
+    await expect(
+      eserviceService.updatePublishedEServiceDescription(
+        unsafeBrandId(mockEService.id),
+        mockSeed,
+        getMockM2MAdminAppContext()
+      )
+    ).rejects.toBe(error);
+    expect(mockUpdateEServiceDescription).toHaveBeenCalledOnce();
+    expect(mockGetEService).not.toHaveBeenCalled();
+    expect(problem).toEqual(original);
+    expect(problem.errors).toEqual([
+      {
+        code: "001-0079",
+        detail: "The description contains personal data",
+        fieldId: "description",
+        detectedCategories: ["EMAIL_ADDRESS", "IT_FISCAL_CODE"],
+      },
+    ]);
   });
 
   it("Should succeed and perform service calls", async () => {

@@ -23,6 +23,7 @@ import {
   eServiceUpdateSameNameConflict,
   eServiceNameDuplicateForProducer,
   eServiceNotFound,
+  personalDataRejected,
   eserviceTemplateNameConflict,
   eserviceWithoutValidDescriptors,
   templateInstanceNotAllowed,
@@ -89,6 +90,23 @@ describe("API /eservices/{eServiceId}/name/update authorization test", () => {
     const res = await makeRequest(token, mockEService.id);
 
     expect(res.status).toBe(403);
+  });
+
+  it("maps personal data rejection to public 400 / 001-0079", async () => {
+    catalogService.updateEServiceName = vi
+      .fn()
+      .mockRejectedValueOnce(personalDataRejected());
+    const res = await makeRequest(
+      generateToken(authRole.ADMIN_ROLE),
+      mockEService.id
+    );
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toEqual([
+      expect.objectContaining({
+        code: "001-0079",
+        detail: "The submitted text contains personal data",
+      }),
+    ]);
   });
 
   it.each([

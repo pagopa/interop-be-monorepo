@@ -26,6 +26,7 @@ import {
   eserviceNotInDraftState,
   eserviceTemplateNameConflict,
   invalidDelegationFlags,
+  personalDataRejected,
   templateInstanceNotAllowed,
 } from "../../src/model/domain/errors.js";
 import { api, catalogService } from "../vitest.api.setup.js";
@@ -168,6 +169,22 @@ describe("PATCH /eservices/{eServiceId} router test", () => {
     const res = await makeRequest(token, mockEService.id);
 
     expect(res.status).toBe(403);
+  });
+
+  it("maps personal data rejection to the existing public 001-0079 response", async () => {
+    catalogService.patchUpdateEService = vi
+      .fn()
+      .mockRejectedValueOnce(personalDataRejected());
+
+    const res = await makeRequest(
+      generateToken(authRole.M2M_ADMIN_ROLE),
+      mockEService.id
+    );
+
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toEqual([
+      expect.objectContaining({ code: "001-0079" }),
+    ]);
   });
 
   it.each([

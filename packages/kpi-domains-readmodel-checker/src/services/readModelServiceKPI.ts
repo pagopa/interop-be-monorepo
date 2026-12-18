@@ -193,10 +193,6 @@ export function readModelServiceBuilderKPI(dbContext: DBContext) {
 
     async getAllTenants(): Promise<Array<WithMetadata<Tenant>>> {
       const tenantsSQL = await getManyFromDb(dbContext, TenantDbTable.tenant);
-      const mailsSQL = await getManyFromDb(
-        dbContext,
-        TenantDbTable.tenant_mail
-      );
       const certifiedAttributesSQL = await getManyFromDb(
         dbContext,
         TenantDbTable.tenant_certified_attribute
@@ -230,8 +226,11 @@ export function readModelServiceBuilderKPI(dbContext: DBContext) {
         TenantDbTable.tenant_remote_id
       );
       return aggregateTenantArray({
-        tenantsSQL,
-        mailsSQL,
+        tenantsSQL: tenantsSQL.map((tenant) => ({
+          ...tenant,
+          contactId: null,
+        })),
+        mailsSQL: [],
         certifiedAttributesSQL,
         certifiedDiscreteAttributesSQL,
         declaredAttributesSQL,

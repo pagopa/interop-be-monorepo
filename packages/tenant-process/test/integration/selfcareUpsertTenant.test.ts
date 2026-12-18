@@ -1,3 +1,4 @@
+/* eslint-disable functional/immutable-data */
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /* eslint-disable @typescript-eslint/no-floating-promises */
 import { fail } from "assert";
@@ -16,13 +17,17 @@ import {
   unsafeBrandId,
   TenantOnboardDetailsUpdatedV2,
   TenantOnboardedV2,
+  TenantOnboardedV3,
   toTenantV2,
+  toTenantV3,
   PUBLIC_ADMINISTRATIONS_IDENTIFIER,
   SCP,
+  TenantId,
 } from "pagopa-interop-models";
 import { match } from "ts-pattern";
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 
+import { config } from "../../src/config/config.js";
 import { selfcareIdConflict } from "../../src/model/domain/errors.js";
 import {
   addOneTenant,
@@ -141,6 +146,39 @@ describe("selfcareUpsertTenant", async () => {
       });
     }
   );
+  it("Should ignore the deprecated digitalAddress when creating the tenant", async () => {
+    const tenantSeed: tenantApi.SelfcareTenantSeed = {
+      externalId: {
+        origin: "PRV",
+        value: generateId(),
+      },
+      name: "A tenant",
+      selfcareId: generateId(),
+      onboardedAt: mockTenant.onboardedAt!.toISOString(),
+      selfcareInstitutionType: "PRV",
+      digitalAddress: {
+        kind: tenantApi.MailKind.Values.DIGITAL_ADDRESS,
+        description: "Domicilio digitale",
+        address: "tenant@pec.example.com",
+      },
+    };
+
+    const id = await tenantService.selfcareUpsertTenant(
+      tenantSeed,
+      getMockContext({})
+    );
+
+    const writtenEvent = await readLastTenantEvent(unsafeBrandId(id));
+    const writtenPayload = protobufDecoder(TenantOnboardedV2).parse(
+      writtenEvent.data
+    );
+
+    expect(writtenEvent).toMatchObject({
+      type: "TenantOnboarded",
+      event_version: 2,
+    });
+    expect(writtenPayload.tenant?.mails).toEqual([]);
+  });
   it("should throw operation forbidden if role isn't internal and the requester is another tenant", async () => {
     await addOneTenant(mockTenant);
     const tenantSeed: tenantApi.SelfcareTenantSeed = {
@@ -184,5 +222,178 @@ describe("selfcareUpsertTenant", async () => {
         newSelfcareId: newTenantSeed.selfcareId,
       })
     );
+  });
+
+  const onboardingParent = getMockTenant();
+
+  it.each([
+    {
+      name: "Should assign the existing parent to an IPA AOO",
+      origin: "IPA",
+      subUnitType: "AOO" as const,
+      parentExists: true,
+      withParentExternalId: true,
+      expectedParentTenantId: onboardingParent.id,
+    },
+    {
+      name: "Should leave the hierarchy unset when the parent does not exist",
+      origin: "IPA",
+      subUnitType: "AOO" as const,
+      parentExists: false,
+      withParentExternalId: true,
+      expectedParentTenantId: undefined,
+    },
+    {
+      name: "Should leave the hierarchy unset without a parent reference",
+      origin: "IPA",
+      subUnitType: "AOO" as const,
+      parentExists: true,
+      withParentExternalId: false,
+      expectedParentTenantId: undefined,
+    },
+    {
+      name: "Should ignore the parent reference for UO tenants",
+      origin: "IPA",
+      subUnitType: "UO" as const,
+      parentExists: true,
+      withParentExternalId: true,
+      expectedParentTenantId: undefined,
+    },
+    {
+      name: "Should ignore the parent reference for root tenants",
+      origin: "IPA",
+      subUnitType: undefined,
+      parentExists: true,
+      withParentExternalId: true,
+      expectedParentTenantId: undefined,
+    },
+    {
+      name: "Should ignore the parent reference for non-IPA tenants",
+      origin: "ANAC",
+      subUnitType: "AOO" as const,
+      parentExists: true,
+      withParentExternalId: true,
+      expectedParentTenantId: undefined,
+    },
+  ])(
+    "$name",
+    async ({
+      origin,
+      subUnitType,
+      parentExists,
+      withParentExternalId,
+      expectedParentTenantId,
+    }) => {
+      if (parentExists) {
+        await addOneTenant(onboardingParent);
+      }
+      const tenantSeed: tenantApi.SelfcareTenantSeed = {
+        externalId: { origin, value: generateId() },
+        name: "A tenant",
+        selfcareId: generateId(),
+        onboardedAt: new Date().toISOString(),
+        subUnitType,
+        parentExternalId: withParentExternalId
+          ? onboardingParent.externalId
+          : undefined,
+      };
+
+      const id = await tenantService.selfcareUpsertTenant(
+        tenantSeed,
+        getMockContext({})
+      );
+      const event = await readLastTenantEvent(id);
+      expect(event?.type).toBe("TenantOnboarded");
+      const payload = protobufDecoder(TenantOnboardedV2).parse(event?.data);
+
+      expect(payload.tenant?.parentTenantId).toBe(expectedParentTenantId);
+      expect(payload.tenant?.rootTenantId).toBe(expectedParentTenantId);
+    }
+  );
+
+  it("Should preserve existing parent and root during SelfCare updates", async () => {
+    const tenant: Tenant = {
+      ...getMockTenant(),
+      subUnitType: "AOO",
+      parentTenantId: generateId<TenantId>(),
+      rootTenantId: generateId<TenantId>(),
+    };
+    const parent = getMockTenant();
+    await addOneTenant(tenant);
+    await addOneTenant(parent);
+
+    await tenantService.selfcareUpsertTenant(
+      {
+        externalId: tenant.externalId,
+        name: tenant.name,
+        selfcareId: tenant.selfcareId!,
+        onboardedAt: tenant.onboardedAt!.toISOString(),
+        subUnitType: "AOO",
+        parentExternalId: parent.externalId,
+      },
+      getMockContext({ authData: getMockAuthData(tenant.id) })
+    );
+
+    const event = await readLastTenantEvent(tenant.id);
+    expect(event?.type).toBe("TenantOnboardDetailsUpdated");
+    const payload = protobufDecoder(TenantOnboardDetailsUpdatedV2).parse(
+      event?.data
+    );
+
+    expect(payload.tenant?.parentTenantId).toBe(tenant.parentTenantId);
+    expect(payload.tenant?.rootTenantId).toBe(tenant.rootTenantId);
+  });
+
+  it("Should create the tenant with a V3 event and without mails when tenant events V3 are enabled", async () => {
+    (config as Record<string, unknown>).featureFlagTenantEventsV3 = true;
+
+    const tenantSeed: tenantApi.SelfcareTenantSeed = {
+      externalId: {
+        origin: "PRV",
+        value: generateId(),
+      },
+      name: "A tenant",
+      selfcareId: generateId(),
+      onboardedAt: mockTenant.onboardedAt!.toISOString(),
+      selfcareInstitutionType: "PRV",
+    };
+
+    const id = await tenantService.selfcareUpsertTenant(
+      tenantSeed,
+      getMockContext({})
+    );
+
+    const writtenEvent = await readLastTenantEvent(unsafeBrandId(id));
+
+    expect(writtenEvent).toMatchObject({
+      stream_id: id,
+      version: "0",
+      type: "TenantOnboarded",
+      event_version: 3,
+    });
+
+    const writtenPayload: TenantOnboardedV3 | undefined = protobufDecoder(
+      TenantOnboardedV3
+    ).parse(writtenEvent.data);
+
+    const expectedTenant: Tenant = {
+      externalId: tenantSeed.externalId,
+      id: unsafeBrandId(id),
+      kind: tenantKind.PRIVATE,
+      selfcareId: tenantSeed.selfcareId,
+      onboardedAt: mockTenant.onboardedAt!,
+      selfcareInstitutionType: tenantSeed.selfcareInstitutionType,
+      createdAt: new Date(),
+      name: tenantSeed.name,
+      attributes: [],
+      features: [],
+      mails: [],
+    };
+
+    expect(writtenPayload).toEqual({
+      tenant: toTenantV3(expectedTenant),
+    });
+
+    (config as Record<string, unknown>).featureFlagTenantEventsV3 = false;
   });
 });

@@ -1,3 +1,4 @@
+import { AxiosError, AxiosHeaders } from "axios";
 import { m2mGatewayApi } from "pagopa-interop-api-clients";
 import {
   getMockedApiEservice,
@@ -48,6 +49,59 @@ describe("updatePublishedEServiceName", () => {
   beforeEach(() => {
     mockUpdateEServiceName.mockClear();
     mockGetEService.mockClear();
+  });
+
+  it("propagates Catalog personal data rejection without retry or polling", async () => {
+    const config = { headers: new AxiosHeaders() };
+    const error = new AxiosError(
+      "Catalog request failed",
+      undefined,
+      config,
+      undefined,
+      {
+        status: 400,
+        statusText: "Bad Request",
+        headers: {},
+        config,
+        data: {
+          type: "about:blank",
+          status: 400,
+          title: "Personal data rejected",
+          errors: [
+            {
+              code: "001-0079",
+              detail: "Personal data rejected",
+              fieldId: "name",
+              detectedCategories: ["EMAIL_ADDRESS"],
+            },
+          ],
+        },
+      }
+    );
+    mockUpdateEServiceName.mockRejectedValueOnce(error);
+
+    await expect(
+      eserviceService.updatePublishedEServiceName(
+        unsafeBrandId(mockEService.id),
+        mockSeed,
+        getMockM2MAdminAppContext()
+      )
+    ).rejects.toBe(error);
+    expect(error.response?.data).toEqual({
+      type: "about:blank",
+      status: 400,
+      title: "Personal data rejected",
+      errors: [
+        {
+          code: "001-0079",
+          detail: "Personal data rejected",
+          fieldId: "name",
+          detectedCategories: ["EMAIL_ADDRESS"],
+        },
+      ],
+    });
+    expect(mockUpdateEServiceName).toHaveBeenCalledTimes(1);
+    expect(mockGetEService).not.toHaveBeenCalled();
   });
 
   it("Should succeed and perform service calls", async () => {

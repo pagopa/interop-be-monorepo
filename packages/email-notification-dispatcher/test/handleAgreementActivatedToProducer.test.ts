@@ -22,6 +22,7 @@ import {
   toAgreementV2,
   unsafeBrandId,
   UserId,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import {
   eserviceNotFound,
@@ -288,5 +289,60 @@ describe("handleAgreementActivated", async () => {
       expect(message.email.body).toContain(eservice.name);
       expect(message.email.body).toContain(`Visualizza richiesta`);
     });
+  });
+
+  it("should include the consumer hierarchy without changing recipients", async () => {
+    const rootTenant: Tenant = { ...getMockTenant(), name: "Comune di Roma" };
+    const aooTenant: Tenant = {
+      ...getMockTenant(),
+      name: "AOO Protocollo",
+      subUnitType: tenantUnitType.AOO,
+      parentTenantId: rootTenant.id,
+      rootTenantId: rootTenant.id,
+    };
+    const updatedConsumerTenant: Tenant = {
+      ...consumerTenant,
+      name: "UO Servizi",
+      subUnitType: tenantUnitType.UO,
+      parentTenantId: aooTenant.id,
+      rootTenantId: rootTenant.id,
+    };
+    await addOneTenant(rootTenant);
+    await addOneTenant(aooTenant);
+    await addOneTenant(updatedConsumerTenant);
+    const agreement: Agreement = {
+      ...getMockAgreement(),
+      stamps: { activation: { when: new Date(), who: generateId<UserId>() } },
+      producerId,
+      descriptorId: descriptor.id,
+      eserviceId,
+      consumerId,
+    };
+
+    const messages = await handleAgreementActivatedToProducer({
+      agreementV2Msg: toAgreementV2(agreement),
+      logger,
+      templateService,
+      readModelService,
+      correlationId: generateId<CorrelationId>(),
+    });
+
+    expect(messages).toHaveLength(2);
+    expect(messages).toEqual(
+      expect.arrayContaining(
+        users.slice(0, 2).map((user) =>
+          expect.objectContaining({
+            type: "User",
+            userId: user.id,
+            tenantId: producerId,
+            email: expect.objectContaining({
+              body: expect.stringContaining(
+                "UO Servizi - AOO Protocollo - Comune di Roma"
+              ),
+            }),
+          })
+        )
+      )
+    );
   });
 });

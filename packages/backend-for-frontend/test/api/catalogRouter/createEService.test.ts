@@ -46,6 +46,26 @@ describe("API POST /eservices", () => {
     expect(res.body).toEqual(mockApiCreatedEServiceDescriptor);
   });
 
+  it("Should trim leading/trailing whitespace from string inputs before calling the process", async () => {
+    const seedWithWhitespace: bffApi.EServiceSeed = {
+      ...mockEServiceSeed,
+      name: "  E-service name  ",
+      description: "\t E-service description \n",
+    };
+
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const res = await makeRequest(token, seedWithWhitespace);
+
+    expect(res.status).toBe(200);
+    expect(clients.catalogProcessClient.createEService).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "E-service name",
+        description: "E-service description",
+      }),
+      expect.anything()
+    );
+  });
+
   it.each([
     { body: {} },
     { body: { ...mockEServiceSeed, extraField: 1 } },

@@ -49,18 +49,24 @@ import {
   addOneEServiceTemplate,
   fileManager,
   addOneTenant,
+  prevention,
+  tokenGet,
+  detectionTransport,
 } from "../integrationUtils.js";
 
 describe("create eService from template", () => {
+  const originalPreventionFlag = config.featureFlagPersonalDataPrevention;
   const mockEService = getMockEService();
   const mockDescriptor = getMockDescriptor();
   const mockEServiceTemplate = getMockEServiceTemplate();
   const mockDocument = getMockDocument();
   beforeAll(() => {
+    config.featureFlagPersonalDataPrevention = true;
     vi.useFakeTimers();
     vi.setSystemTime(new Date());
   });
   afterAll(() => {
+    config.featureFlagPersonalDataPrevention = originalPreventionFlag;
     vi.useRealTimers();
   });
 
@@ -98,6 +104,9 @@ describe("create eService from template", () => {
     );
 
     expect(eService).toBeDefined();
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(tokenGet).not.toHaveBeenCalled();
+    expect(detectionTransport).not.toHaveBeenCalled();
 
     const eServiceCreationEvent = await readEventByStreamIdAndVersion(
       eService.id,
@@ -252,6 +261,9 @@ describe("create eService from template", () => {
       );
 
       expect(eService).toBeDefined();
+      expect(prevention.assertAllowed).not.toHaveBeenCalled();
+      expect(tokenGet).not.toHaveBeenCalled();
+      expect(detectionTransport).not.toHaveBeenCalled();
 
       const eServiceCreationEvent = await readEventByStreamIdAndVersion(
         eService.id,
@@ -607,6 +619,9 @@ describe("create eService from template", () => {
     );
 
     expect(eService).toBeDefined();
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(tokenGet).not.toHaveBeenCalled();
+    expect(detectionTransport).not.toHaveBeenCalled();
 
     const eServiceCreationEvent = await readEventByStreamIdAndVersion(
       eService.id,
@@ -1029,6 +1044,9 @@ describe("create eService from template", () => {
     );
 
     expect(eService).toBeDefined();
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(tokenGet).not.toHaveBeenCalled();
+    expect(detectionTransport).not.toHaveBeenCalled();
 
     const descriptorCreationEvent = await readEventByStreamIdAndVersion(
       eService.id,
@@ -1101,6 +1119,9 @@ describe("create eService from template", () => {
     );
 
     expect(eService).toBeDefined();
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(tokenGet).not.toHaveBeenCalled();
+    expect(detectionTransport).not.toHaveBeenCalled();
 
     const descriptorCreationEvent = await readEventByStreamIdAndVersion(
       eService.id,
@@ -1160,6 +1181,9 @@ describe("create eService from template", () => {
     );
 
     expect(eService).toBeDefined();
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(tokenGet).not.toHaveBeenCalled();
+    expect(detectionTransport).not.toHaveBeenCalled();
 
     const descriptorCreationEvent = await readEventByStreamIdAndVersion(
       eService.id,
@@ -1227,6 +1251,9 @@ describe("create eService from template", () => {
     );
 
     expect(eService).toBeDefined();
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(tokenGet).not.toHaveBeenCalled();
+    expect(detectionTransport).not.toHaveBeenCalled();
     expect(eService.asyncExchange).toBeUndefined();
 
     const descriptorCreationEvent = await readEventByStreamIdAndVersion(
@@ -1307,6 +1334,9 @@ describe("create eService from template", () => {
     );
 
     expect(eService).toBeDefined();
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(tokenGet).not.toHaveBeenCalled();
+    expect(detectionTransport).not.toHaveBeenCalled();
 
     // Events: 0=EServiceAdded, 1=EServiceDescriptorAdded, 2=AsyncExchangeCallbackInterfaceAdded
     const callbackInterfaceEvent = await readEventByStreamIdAndVersion(
@@ -1403,6 +1433,9 @@ describe("create eService from template", () => {
     );
 
     expect(eService).toBeDefined();
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(tokenGet).not.toHaveBeenCalled();
+    expect(detectionTransport).not.toHaveBeenCalled();
     expect(eService.asyncExchange).toBeUndefined();
 
     // Only 2 events should exist: EServiceAdded and EServiceDescriptorAdded

@@ -11,6 +11,7 @@ import {
   initRedisRateLimiter,
   loggerMiddleware,
   rateLimiterMiddleware,
+  trimMiddleware,
   zodiosCtx,
 } from "pagopa-interop-commons";
 import { serviceName as modelsServiceName } from "pagopa-interop-models";
@@ -50,6 +51,7 @@ app.use(
   authenticationMiddleware(config),
   // Authenticated routes - rate limiter relies on auth data to work
   rateLimiterMiddleware(redisRateLimiter),
+  trimMiddleware(),
   apiGatewayRouter(zodiosCtx, clients)
 );
 

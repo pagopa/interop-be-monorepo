@@ -201,6 +201,37 @@ paths:
             schema:
               $ref: "#/components/schemas/InternalCertifiedAttributeSeed"
         description: Contains the attribute data to save.
+  "/internal/certifiedAttributes/{attributeId}/subunitPropagation/update":
+    parameters:
+      - $ref: "#/components/parameters/CorrelationIdHeader"
+      - schema:
+          type: string
+          format: uuid
+        name: attributeId
+        in: path
+        required: true
+        description: Attribute ID to update subunit propagation for
+    post:
+      summary: Updates the subunit propagation flag of a certified attribute
+      tags:
+        - attribute
+      operationId: internalUpdateAttributeSubunitPropagationFlag
+      description: Updates the subunit propagation flag of the certified attribute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InternalAttributeSubunitPropagationUpdateSeed"
+      responses:
+        "204":
+          description: Subunit propagation flag updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   "/internal/certifiedDiscreteAttributes":
     parameters:
       - $ref: "#/components/parameters/CorrelationIdHeader"
@@ -546,12 +577,23 @@ components:
         creationTime:
           type: string
           format: date-time
+        subunitPropagationEnabled:
+          type: boolean
+          description: Indicates whether propagation of the main entity's IPA certified attribute to its subunits (AOO/UO) is enabled. If absent, the attribute is not considered propagable.
       required:
         - id
         - description
         - kind
         - name
         - creationTime
+    InternalAttributeSubunitPropagationUpdateSeed:
+      type: object
+      additionalProperties: false
+      properties:
+        subunitPropagationEnabled:
+          type: boolean
+      required:
+        - subunitPropagationEnabled
     AttributeKind:
       type: string
       enum:

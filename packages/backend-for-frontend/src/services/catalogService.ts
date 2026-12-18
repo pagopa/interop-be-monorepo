@@ -1,7 +1,7 @@
+import AdmZip from "adm-zip";
 /* eslint-disable max-params */
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 /* eslint-disable functional/immutable-data */
-import AdmZip from "adm-zip";
 import { isAxiosError } from "axios";
 import { randomUUID } from "crypto";
 import {
@@ -22,6 +22,8 @@ import {
   formatDateyyyyMMddTHHmmss,
   getAllFromPaginated,
   getRulesetExpiration,
+  isDefined,
+  removeDuplicates,
   retry,
   verifyAndCreateDocument,
   verifyAndCreateImportedDocument,
@@ -37,6 +39,7 @@ import {
   TenantId,
   unsafeBrandId,
 } from "pagopa-interop-models";
+import { match } from "ts-pattern";
 
 import {
   apiTechnologyToTechnology,
@@ -47,12 +50,14 @@ import {
   toBffCatalogApiEserviceRiskAnalysisSeed,
   toBffCatalogDescriptorEService,
   toBffEServiceTemplateInstance,
+  toBffCatalogQueryTemplateInstancesGroup,
   toCatalogCreateEServiceSeed,
   toCompactCatalogEService,
   toCompactProducerDescriptor,
   enhanceEServiceToBffCatalogApiProducerDescriptorEService,
   enhanceEServiceRiskAnalysisArray,
 } from "../api/catalogApiConverter.js";
+import { toBffApiParentTenants } from "../api/tenantApiConverter.js";
 import {
   AuthorizationProcessClient,
   DelegationProcessClient,
@@ -76,7 +81,6 @@ import {
 import {
   getLastArchivingRequest,
   getLatestActiveDescriptor,
-  getLatestTenantContactEmail,
 } from "../model/modelMappingUtils.js";
 import { ConfigurationEservice } from "../model/types.js";
 import { BffAppContext, Headers } from "../utilities/context.js";
@@ -85,7 +89,12 @@ import {
   createDescriptorDocumentZipFile,
 } from "../utilities/fileUtils.js";
 import { filterUnreadNotifications } from "../utilities/filterUnreadNotifications.js";
-import { getLatestAgreementsOnDescriptor } from "./agreementService.js";
+import { getOptionalTenantContact } from "../utilities/tenantContact.js";
+import { getUseCases } from "../utilities/useCasesUtils.js";
+import {
+  getAllAgreements,
+  getLatestAgreementsOnDescriptor,
+} from "./agreementService.js";
 import { getAllBulkAttributes } from "./attributeService.js";
 import {
   getAllDelegations,
@@ -97,8 +106,11 @@ import {
   assertNotDelegatedEservice,
   assertRequesterCanActAsProducer,
   assertRequesterIsProducer,
+  isAgreementSubscribed,
   isInvalidDescriptor,
 } from "./validators.js";
+
+const featuredEServicesLimit = 12;
 
 const isCatalogEventConflict = (error: unknown): boolean =>
   isAxiosError<Problem>(error) &&
@@ -175,6 +187,50 @@ const enhanceCatalogEservices = async (
   );
 };
 
+const getUseCasesEservices = async (
+  eserviceIds: EServiceId[],
+  catalogProcessClient: catalogApi.CatalogProcessClient,
+  agreementProcessClient: agreementApi.AgreementProcessClient,
+  tenantProcessClient: TenantProcessClient,
+  inAppNotificationManagerClient: inAppNotificationApi.InAppNotificationManagerClient,
+  ctx: WithLogger<BffAppContext>
+): Promise<{
+  eservices: bffApi.CatalogEService[];
+  subscribedEserviceIds: Set<string>;
+}> => {
+  if (eserviceIds.length === 0) {
+    return { eservices: [], subscribedEserviceIds: new Set() };
+  }
+
+  const [eservices, agreements] = await Promise.all([
+    getAllFromPaginated((offset, limit) =>
+      catalogProcessClient.getEServices({
+        headers: ctx.headers,
+        queries: { offset, limit, eservicesIds: eserviceIds },
+      })
+    ),
+    getAllAgreements(agreementProcessClient, ctx.headers, {
+      consumersIds: [ctx.authData.organizationId],
+      eservicesIds: eserviceIds,
+    }),
+  ]);
+
+  return {
+    eservices: await enhanceCatalogEservices(
+      eservices,
+      tenantProcessClient,
+      inAppNotificationManagerClient,
+      ctx,
+      ctx.authData.organizationId
+    ),
+    subscribedEserviceIds: new Set(
+      agreements
+        .filter((agreement) => isAgreementSubscribed(agreement))
+        .map((agreement) => agreement.eserviceId)
+    ),
+  };
+};
+
 const checkNewTemplateVersionAvailable = (
   eserviceTemplate: eserviceTemplateApi.EServiceTemplate,
   activeDescriptor: catalogApi.EServiceDescriptor
@@ -194,14 +250,16 @@ const checkNewTemplateVersionAvailable = (
   );
 };
 
-const enhanceProducerEService = (
+const enhanceProducerEService = async (
+  tenantProcessClient: TenantProcessClient,
+  { headers, logger }: WithLogger<BffAppContext>,
   eservice: catalogApi.EService,
   requesterId: TenantId,
   delegations: delegationApi.Delegation[],
   delegationTenants: Map<string, tenantApi.Tenant>,
   eserviceTemplates: eserviceTemplateApi.EServiceTemplate[],
   hasNotifications: boolean
-): bffApi.ProducerEService => {
+): Promise<bffApi.ProducerEService> => {
   const activeDescriptor = getLatestActiveDescriptor(eservice, true);
   const draftDescriptor = eservice.descriptors.find(isInvalidDescriptor);
 
@@ -221,6 +279,17 @@ const enhanceProducerEService = (
     (t) => t.id === eservice.templateId
   );
 
+  const [delegatorContactMail, delegateContactMail] =
+    delegation && delegator && delegate
+      ? await Promise.all(
+          [delegator, delegate].map(({ id: tenantId }) =>
+            getOptionalTenantContact(tenantProcessClient, tenantId, {
+              headers,
+              logger,
+            })
+          )
+        )
+      : [];
   return {
     id: eservice.id,
     name: eservice.name,
@@ -247,13 +316,17 @@ const enhanceProducerEService = (
               id: delegator.id,
               name: delegator.name,
               kind: delegator.kind,
-              contactMail: getLatestTenantContactEmail(delegator),
+              contactMail: delegatorContactMail,
+              subUnitType: delegator.subUnitType,
+              parentTenants: toBffApiParentTenants(delegator.parentTenants),
             },
             delegate: {
               id: delegate.id,
               name: delegate.name,
               kind: delegate.kind,
-              contactMail: getLatestTenantContactEmail(delegate),
+              contactMail: delegateContactMail,
+              subUnitType: delegate.subUnitType,
+              parentTenants: toBffApiParentTenants(delegate.parentTenants),
             },
           }
         : undefined,
@@ -338,6 +411,14 @@ const getProducerKeychainFlagsByEService = async (
     },
   });
 
+// Free-text fields may contain personal data: they are left out of the logged seeds.
+const freeTextSeedFields = new Set(["name", "description", "instanceLabel"]);
+
+const toLoggableSeed = (seed: object): string =>
+  JSON.stringify(seed, (key, value) =>
+    freeTextSeedFields.has(key) ? undefined : value
+  );
+
 export function catalogServiceBuilder(
   catalogProcessClient: catalogApi.CatalogProcessClient,
   tenantProcessClient: TenantProcessClient,
@@ -397,31 +478,90 @@ export function catalogServiceBuilder(
     queryCatalog: async (
       ctx: WithLogger<BffAppContext>,
       filters: bffApi.CatalogFilterPayload
-    ): Promise<bffApi.CatalogEServices> => {
+    ): Promise<bffApi.CatalogQueryResults> => {
       ctx.logger.info(
-        `Querying EServices catalog, offset = ${filters.offset}, limit = ${filters.limit}`
+        `Querying EServices catalog, offset = ${filters.offset}, limit = ${filters.limit}, groupByTemplate = ${filters.groupByTemplate}`
       );
       const requesterId = ctx.authData.organizationId;
-      const eservicesResponse: catalogApi.EServices =
+      const queryResponse: catalogApi.CatalogQueryResults =
         await catalogProcessClient.queryEServices(filters, {
           headers: ctx.headers,
         });
 
-      const results = await enhanceCatalogEservices(
-        eservicesResponse.results,
-        tenantProcessClient,
-        inAppNotificationManagerClient,
-        ctx,
-        requesterId
+      const eservices = queryResponse.results.flatMap((result) =>
+        result.resultType === "eservice" ? [result] : []
       );
+      const enhancedEServices = new Map(
+        (
+          await enhanceCatalogEservices(
+            eservices,
+            tenantProcessClient,
+            inAppNotificationManagerClient,
+            ctx,
+            requesterId
+          )
+        ).map((eservice) => [eservice.id, eservice])
+      );
+
+      const results = queryResponse.results.flatMap(
+        (result): bffApi.CatalogQueryResult[] =>
+          match(result)
+            .with({ resultType: "eservice" }, ({ id }) => {
+              const eservice = enhancedEServices.get(id);
+              return eservice
+                ? [{ ...eservice, resultType: "eservice" as const }]
+                : [];
+            })
+            .with({ resultType: "template" }, (group) => [
+              toBffCatalogQueryTemplateInstancesGroup(group),
+            ])
+            .exhaustive()
+      );
+
       return {
         results,
         pagination: {
           offset: filters.offset,
           limit: filters.limit,
-          totalCount: eservicesResponse.totalCount,
+          totalCount: queryResponse.totalCount,
         },
       };
+    },
+    getFeaturedCatalog: async (
+      ctx: WithLogger<BffAppContext>
+    ): Promise<bffApi.CatalogEService[]> => {
+      ctx.logger.info("Retrieving featured EServices catalog");
+      const requesterId = ctx.authData.organizationId;
+      const eservicesResponse: catalogApi.CatalogQueryResults =
+        await catalogProcessClient.queryEServices(
+          {
+            offset: 0,
+            limit: featuredEServicesLimit,
+            onlyActiveEservices: true,
+            availableForRequester: true,
+            subscribedByRequester: false,
+            sortBy: "CREATED_AT_DESC",
+            groupByTemplate: false,
+          },
+          { headers: ctx.headers }
+        );
+
+      const eservices = eservicesResponse.results.map((result) => {
+        if (result.resultType !== "eservice") {
+          throw genericInternalError(
+            "Unexpected template group in featured catalog"
+          );
+        }
+        return result;
+      });
+
+      return enhanceCatalogEservices(
+        eservices,
+        tenantProcessClient,
+        inAppNotificationManagerClient,
+        ctx,
+        requesterId
+      );
     },
     getCompactCatalogEServices: async (
       ctx: WithLogger<BffAppContext>,
@@ -482,6 +622,45 @@ export function catalogServiceBuilder(
           totalCount: eservicesResponse.totalCount,
         },
       };
+    },
+    getCatalogUseCases: async (
+      ctx: WithLogger<BffAppContext>
+    ): Promise<bffApi.CatalogUseCase[]> => {
+      ctx.logger.info(`Retrieving catalog use cases, locale = ${ctx.locale}`);
+
+      const useCases = await getUseCases(
+        fileManager,
+        bffConfig,
+        ctx.locale,
+        ctx.logger
+      );
+      const { eservices, subscribedEserviceIds } = await getUseCasesEservices(
+        removeDuplicates(useCases.flatMap((useCase) => useCase.eserviceIds)),
+        catalogProcessClient,
+        agreementProcessClient,
+        tenantProcessClient,
+        inAppNotificationManagerClient,
+        ctx
+      );
+      const eservicesById = new Map(
+        eservices.map((eservice) => [eservice.id, eservice])
+      );
+
+      return useCases.map(({ eserviceIds, ...useCase }) => {
+        const useCaseEservices = removeDuplicates(eserviceIds)
+          .map((eserviceId) => eservicesById.get(eserviceId))
+          .filter(isDefined);
+
+        return {
+          ...useCase,
+          subscribedEservices: useCaseEservices.filter((eservice) =>
+            subscribedEserviceIds.has(eservice.id)
+          ),
+          unsubscribedEservices: useCaseEservices.filter(
+            (eservice) => !subscribedEserviceIds.has(eservice.id)
+          ),
+        };
+      });
     },
     getProducerEServiceDescriptor: async (
       eserviceId: EServiceId,
@@ -578,12 +757,25 @@ export function catalogServiceBuilder(
           })
         : undefined;
 
+      const [producerTenantContactMail, delegateContactMail] =
+        await Promise.all([
+          getOptionalTenantContact(tenantProcessClient, producerTenant.id, {
+            headers,
+            logger,
+          }),
+          delegate &&
+            getOptionalTenantContact(tenantProcessClient, delegate.id, {
+              headers,
+              logger,
+            }),
+        ]);
       const producerDescriptorEService =
         await enhanceEServiceToBffCatalogApiProducerDescriptorEService(
           eservice,
           producerTenant,
           hasProducerKeychain,
-          hasProducerKeychainKeys
+          hasProducerKeychainKeys,
+          producerTenantContactMail
         );
 
       return {
@@ -640,13 +832,19 @@ export function catalogServiceBuilder(
                   id: delegate.id,
                   name: delegate.name,
                   kind: delegate.kind,
-                  contactMail: getLatestTenantContactEmail(delegate),
+                  contactMail: delegateContactMail,
+                  subUnitType: delegate.subUnitType,
+                  parentTenants: toBffApiParentTenants(delegate.parentTenants),
                 },
                 delegator: {
                   id: producerTenant.id,
                   name: producerTenant.name,
                   kind: producerTenant.kind,
-                  contactMail: getLatestTenantContactEmail(producerTenant),
+                  contactMail: producerTenantContactMail,
+                  subUnitType: producerTenant.subUnitType,
+                  parentTenants: toBffApiParentTenants(
+                    producerTenant.parentTenants
+                  ),
                 },
               }
             : undefined,
@@ -793,7 +991,7 @@ export function catalogServiceBuilder(
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.CreatedEServiceDescriptor> => {
       logger.info(
-        `Creating EService with seed ${JSON.stringify(eServiceSeed)}`
+        `Creating EService with seed ${toLoggableSeed(eServiceSeed)}`
       );
       const { id, descriptors } = await catalogProcessClient.createEService(
         toCatalogCreateEServiceSeed(eServiceSeed),
@@ -821,7 +1019,7 @@ export function catalogServiceBuilder(
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.CreatedResource> => {
       logger.info(
-        `Updating EService ${eServiceId} with seed ${JSON.stringify(
+        `Updating EService ${eServiceId} with seed ${toLoggableSeed(
           updateEServiceSeed
         )}`
       );
@@ -842,7 +1040,7 @@ export function catalogServiceBuilder(
       { headers, logger }: WithLogger<BffAppContext>
     ): Promise<bffApi.CreatedResource> => {
       logger.info(
-        `Updating EService ${eServiceId} template instance with seed ${JSON.stringify(
+        `Updating EService ${eServiceId} template instance with seed ${toLoggableSeed(
           updateEServiceSeed
         )}`
       );
@@ -1031,14 +1229,18 @@ export function catalogServiceBuilder(
       );
 
       return {
-        results: results.map((result) =>
-          enhanceProducerEService(
-            result,
-            requesterId,
-            delegations,
-            delegationTenants,
-            eserviceTemplates,
-            notifications.includes(result.id)
+        results: await Promise.all(
+          results.map((result) =>
+            enhanceProducerEService(
+              tenantProcessClient,
+              ctx,
+              result,
+              requesterId,
+              delegations,
+              delegationTenants,
+              eserviceTemplates,
+              notifications.includes(result.id)
+            )
           )
         ),
         pagination: {
@@ -1139,6 +1341,11 @@ export function catalogServiceBuilder(
         headers
       );
 
+      const producerTenantContactMail = await getOptionalTenantContact(
+        tenantProcessClient,
+        producerTenant.id,
+        { headers, logger }
+      );
       return {
         id: descriptor.id,
         version: descriptor.version,
@@ -1172,7 +1379,8 @@ export function catalogServiceBuilder(
           requesterTenant,
           consumerDelegators,
           hasProducerKeychain,
-          hasProducerKeychainKeys
+          hasProducerKeychainKeys,
+          producerTenantContactMail
         ),
         archivingSchedule: descriptor.archivingSchedule,
         templateRef:

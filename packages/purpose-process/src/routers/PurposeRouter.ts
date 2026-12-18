@@ -13,6 +13,7 @@ import {
 import {
   ClientId,
   DelegationId,
+  DescriptorId,
   EServiceId,
   PurposeTemplateId,
   PurposeVersionDocument,
@@ -56,6 +57,11 @@ import {
   getPurposesErrorMapper,
   getRiskAnalysisDocumentErrorMapper,
   getRemainingDailyCallsErrorMapper,
+  getProducerEServiceMonitoringPurposesErrorMapper,
+  getProducerEServiceMonitoringSaturationErrorMapper,
+  getProducerEServiceMonitoringConsumerPurposesErrorMapper,
+  getProducerDashboardSaturationErrorMapper,
+  getProducerDashboardConsumersErrorMapper,
   rejectPurposeVersionErrorMapper,
   retrieveLatestRiskAnalysisConfigurationErrorMapper,
   retrieveRiskAnalysisConfigurationByVersionErrorMapper,
@@ -246,6 +252,194 @@ const purposeRouter = (
         return res.status(errorRes.status).send(errorRes);
       }
     })
+    .get("/producers/dashboard/saturation", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+
+      try {
+        validateAuthorization(ctx, [
+          ADMIN_ROLE,
+          SUPPORT_ROLE,
+          API_ROLE,
+          VIEWER_ROLE,
+        ]);
+
+        const result = await purposeService.getProducerDashboardSaturation(
+          {
+            q: req.query.q,
+            sortBy: req.query.sortBy,
+            offset: req.query.offset,
+            limit: req.query.limit,
+          },
+          ctx
+        );
+
+        return res
+          .status(200)
+          .send(purposeApi.ProducerDashboardSaturation.parse(result));
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getProducerDashboardSaturationErrorMapper,
+          ctx
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .get("/producers/dashboard/consumers", async (req, res) => {
+      const ctx = fromAppContext(req.ctx);
+
+      try {
+        validateAuthorization(ctx, [
+          ADMIN_ROLE,
+          SUPPORT_ROLE,
+          API_ROLE,
+          VIEWER_ROLE,
+        ]);
+
+        const result = await purposeService.getProducerDashboardConsumers(
+          {
+            q: req.query.q,
+            sortBy: req.query.sortBy,
+            offset: req.query.offset,
+            limit: req.query.limit,
+          },
+          ctx
+        );
+
+        return res
+          .status(200)
+          .send(purposeApi.ProducerDashboardConsumers.parse(result));
+      } catch (error) {
+        const errorRes = makeApiProblem(
+          error,
+          getProducerDashboardConsumersErrorMapper,
+          ctx
+        );
+        return res.status(errorRes.status).send(errorRes);
+      }
+    })
+    .get(
+      "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/purposes",
+      async (req, res) => {
+        const ctx = fromAppContext(req.ctx);
+
+        try {
+          validateAuthorization(ctx, [
+            ADMIN_ROLE,
+            SUPPORT_ROLE,
+            API_ROLE,
+            VIEWER_ROLE,
+          ]);
+
+          const result =
+            await purposeService.getProducerEServiceMonitoringPurposes(
+              unsafeBrandId<EServiceId>(req.params.eserviceId),
+              unsafeBrandId<DescriptorId>(req.params.descriptorId),
+              ctx
+            );
+
+          return res
+            .status(200)
+            .send(purposeApi.ProducerEServiceMonitoringPurposes.parse(result));
+        } catch (error) {
+          const errorRes = makeApiProblem(
+            error,
+            getProducerEServiceMonitoringPurposesErrorMapper,
+            ctx
+          );
+          return res.status(errorRes.status).send(errorRes);
+        }
+      }
+    )
+    .get(
+      "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/saturation",
+      async (req, res) => {
+        const ctx = fromAppContext(req.ctx);
+
+        try {
+          validateAuthorization(ctx, [
+            ADMIN_ROLE,
+            SUPPORT_ROLE,
+            API_ROLE,
+            VIEWER_ROLE,
+          ]);
+
+          const result =
+            await purposeService.getProducerEServiceMonitoringSaturation(
+              unsafeBrandId<EServiceId>(req.params.eserviceId),
+              unsafeBrandId<DescriptorId>(req.params.descriptorId),
+              {
+                q: req.query.q,
+                sortBy: req.query.sortBy,
+                offset: req.query.offset,
+                limit: req.query.limit,
+              },
+              ctx
+            );
+
+          return res
+            .status(200)
+            .send(
+              purposeApi.ProducerEServiceMonitoringSaturation.parse(result)
+            );
+        } catch (error) {
+          const errorRes = makeApiProblem(
+            error,
+            getProducerEServiceMonitoringSaturationErrorMapper,
+            ctx
+          );
+          return res.status(errorRes.status).send(errorRes);
+        }
+      }
+    )
+    .get(
+      "/producers/eservices/:eserviceId/descriptors/:descriptorId/monitoring/consumers/:consumerId/purposes",
+      async (req, res) => {
+        const ctx = fromAppContext(req.ctx);
+
+        try {
+          validateAuthorization(ctx, [
+            ADMIN_ROLE,
+            SUPPORT_ROLE,
+            API_ROLE,
+            VIEWER_ROLE,
+          ]);
+
+          const result =
+            await purposeService.getProducerEServiceMonitoringConsumerPurposes(
+              unsafeBrandId<EServiceId>(req.params.eserviceId),
+              unsafeBrandId<DescriptorId>(req.params.descriptorId),
+              unsafeBrandId<TenantId>(req.params.consumerId),
+              {
+                q: req.query.q,
+                sortBy: req.query.sortBy,
+                states: req.query.states.map(
+                  apiPurposeVersionStateToPurposeVersionState
+                ),
+                includeArchived: req.query.includeArchived,
+                offset: req.query.offset,
+                limit: req.query.limit,
+              },
+              ctx
+            );
+
+          return res
+            .status(200)
+            .send(
+              purposeApi.ProducerEServiceMonitoringConsumerPurposes.parse(
+                result
+              )
+            );
+        } catch (error) {
+          const errorRes = makeApiProblem(
+            error,
+            getProducerEServiceMonitoringConsumerPurposesErrorMapper,
+            ctx
+          );
+          return res.status(errorRes.status).send(errorRes);
+        }
+      }
+    )
     .get("/purposes/:purposeId/remainingDailyCalls", async (req, res) => {
       const ctx = fromAppContext(req.ctx);
 

@@ -40,7 +40,9 @@ export async function importAttributes(
   logger: Logger,
   correlationId: CorrelationId
 ): Promise<void> {
-  logger.info("ANAC Certified attributes importer started");
+  logger.info(
+    "ANAC Certified attributes importer started at " + new Date().toISOString()
+  );
 
   const fileContent = await sftpClient.downloadCSV(logger);
 

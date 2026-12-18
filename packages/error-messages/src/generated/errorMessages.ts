@@ -973,6 +973,66 @@ export const errorMessages = [
     }
   },
   {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/description/update",
+    "copy": {
+      "it": "Non puoi inserire {personalDataCategoriesIt} nel campo “Descrizione dell’e-service”. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataCategoriesEn} in the “E-service description” field. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "PATCH /eservices/:eServiceId",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "PUT /eservices/:eServiceId",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/name/update",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /import/eservices",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
     "process": "Attribute Registry Process",
     "error": "attributeDuplicate",
     "errorCode": "003-0002",
@@ -1520,6 +1580,16 @@ export const errorMessages = [
     "copy": {
       "it": "Non puoi pubblicare questa versione del template e-service perché non è più in bozza. Torna ai template per verificarne lo stato.",
       "en": "You can't publish this e-service template version because it's no longer a draft. Go back to templates to check its status."
+    }
+  },
+  {
+    "process": "EService Template Process",
+    "error": "eserviceTemplateNotFound",
+    "errorCode": "011-0001",
+    "bffEndpoint": "POST /eservices/templates/:eServiceTemplateId/versions/:eServiceTemplateVersionId/documents",
+    "copy": {
+      "it": "Non puoi caricare il file perché questa bozza di template e-service non è più disponibile.",
+      "en": "You can't upload the file because this draft e-service template is no longer available."
     }
   },
   {

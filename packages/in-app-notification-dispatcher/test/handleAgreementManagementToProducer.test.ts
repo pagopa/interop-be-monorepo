@@ -13,6 +13,8 @@ import {
   EServiceId,
   AgreementId,
   toAgreementV2,
+  Tenant,
+  tenantUnitType,
 } from "pagopa-interop-models";
 import {
   getNotificationRecipients,
@@ -212,5 +214,44 @@ describe("handleAgreementManagementToProducer", () => {
     expect(userIds).toContain(users[0].userId);
     expect(userIds).toContain(users[1].userId);
     expect(userIds).toContain(users[2].userId);
+  });
+
+  it("should include the consumer hierarchy without changing recipients", async () => {
+    const rootTenant: Tenant = { ...getMockTenant(), name: "Comune di Roma" };
+    const aooTenant: Tenant = {
+      ...getMockTenant(),
+      name: "AOO Protocollo",
+      subUnitType: tenantUnitType.AOO,
+      parentTenantId: rootTenant.id,
+      rootTenantId: rootTenant.id,
+    };
+    const updatedConsumerTenant: Tenant = {
+      ...consumerTenant,
+      name: "UO Servizi",
+      subUnitType: tenantUnitType.UO,
+      parentTenantId: aooTenant.id,
+      rootTenantId: rootTenant.id,
+    };
+    await addOneTenant(rootTenant);
+    await addOneTenant(aooTenant);
+    await addOneTenant(updatedConsumerTenant);
+    const recipient = { userId: generateId(), tenantId: producerId };
+    mockGetNotificationRecipients.mockResolvedValue([recipient]);
+
+    const notifications = await handleAgreementManagementToProducer(
+      toAgreementV2(agreement),
+      logger,
+      readModelService,
+      "AgreementActivated"
+    );
+
+    expect(notifications).toEqual([
+      expect.objectContaining({
+        ...recipient,
+        body: expect.stringContaining(
+          "UO Servizi - AOO Protocollo - Comune di Roma"
+        ),
+      }),
+    ]);
   });
 });

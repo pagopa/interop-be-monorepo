@@ -6,6 +6,10 @@ import {
   initSesMailManager,
 } from "pagopa-interop-commons";
 import {
+  connectContactDB,
+  readContactEmail,
+} from "pagopa-interop-contact-data-db-models";
+import {
   makeDrizzleConnection,
   tenantReadModelServiceBuilder,
 } from "pagopa-interop-readmodel";
@@ -27,12 +31,14 @@ const readModelDB = makeDrizzleConnection(config);
 const tenantReadModelServiceSQL = tenantReadModelServiceBuilder(readModelDB);
 const templateService = buildHTMLTemplateService();
 
+const contactDB = connectContactDB(config);
 const processor = emailSenderProcessorBuilder(
   sesEmailSenderData,
   sesEmailManager,
   selfcareV2InstitutionClient,
   tenantReadModelServiceSQL,
-  templateService
+  templateService,
+  (id) => readContactEmail(contactDB, id)
 );
 
 await runConsumer(

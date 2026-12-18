@@ -37,6 +37,7 @@ import {
   riskAnalysisValidationFailed,
   missingAsyncExchangeProperties,
   missingAsyncExchangeCallbackInterface,
+  missingTemplateVersionDescription,
 } from "../../src/model/domain/errors.js";
 import {
   eserviceTemplateService,
@@ -453,6 +454,38 @@ describe("publishEServiceTemplateVersion", () => {
       )
     ).rejects.toThrowError(
       missingPersonalDataFlag(eserviceTemplate.id, eserviceTemplateVersion.id)
+    );
+  });
+
+  it("should throw missingTemplateVersionDescription if the template version has description undefined", async () => {
+    const eserviceTemplateVersion: EServiceTemplateVersion = {
+      ...getMockEServiceTemplateVersion(),
+      state: descriptorState.draft,
+      interface: getMockDocument(),
+      description: undefined,
+    };
+
+    const eserviceTemplate: EServiceTemplate = {
+      ...getMockEServiceTemplate(),
+      versions: [eserviceTemplateVersion],
+      personalData: false,
+    };
+
+    await addOneEServiceTemplate(eserviceTemplate);
+
+    await expect(
+      eserviceTemplateService.publishEServiceTemplateVersion(
+        eserviceTemplate.id,
+        eserviceTemplateVersion.id,
+        getMockContext({
+          authData: getMockAuthData(eserviceTemplate.creatorId),
+        })
+      )
+    ).rejects.toThrowError(
+      missingTemplateVersionDescription(
+        eserviceTemplate.id,
+        eserviceTemplateVersion.id
+      )
     );
   });
 

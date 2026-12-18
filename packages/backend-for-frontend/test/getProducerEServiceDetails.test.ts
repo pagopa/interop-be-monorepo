@@ -93,6 +93,9 @@ describe("getProducerEServiceDetails", () => {
 
   const mockTenantProcessClient = {
     tenant: {
+      getTenantContact: vi
+        .fn()
+        .mockRejectedValue({ isAxiosError: true, response: { status: 404 } }),
       getTenant: vi.fn(({ params: { id } }) => ({
         id,
         name: "mockTenant",

@@ -1,7 +1,8 @@
 import { tenantApi } from "pagopa-interop-api-clients";
+import { AuthData, getUserInfoFromAuthData } from "pagopa-interop-commons";
 import {
   ExternalId,
-  Tenant,
+  ParentTenant,
   TenantKind,
   tenantKind,
   TenantAttribute,
@@ -18,6 +19,7 @@ import {
 import { match, P } from "ts-pattern";
 
 import { invalidTenantFeature } from "./errors.js";
+import { TenantWithHierarchy } from "./models.js";
 
 function toApiTenantKind(input: TenantKind): tenantApi.TenantKind {
   return match<TenantKind, tenantApi.TenantKind>(input)
@@ -134,8 +136,21 @@ function toApiMail(mail: TenantMail): tenantApi.Mail {
     description: mail.description ?? undefined,
   };
 }
+function toApiParentTenants(
+  parentTenants: ParentTenant[] | undefined
+): tenantApi.ParentTenant[] | undefined {
+  return parentTenants?.map(({ id, name, subUnitType }) => ({
+    id,
+    name,
+    subUnitType,
+  }));
+}
 
-export function toApiTenant(tenant: Tenant): tenantApi.Tenant {
+export function toApiTenant(
+  tenant: TenantWithHierarchy,
+  authData?: AuthData
+): tenantApi.Tenant {
+  const { organizationId } = getUserInfoFromAuthData(authData);
   return {
     id: tenant.id,
     kind: tenant.kind ? toApiTenantKind(tenant.kind) : undefined,
@@ -145,10 +160,20 @@ export function toApiTenant(tenant: Tenant): tenantApi.Tenant {
     attributes: tenant.attributes.map(toApiTenantAttribute),
     createdAt: tenant.createdAt.toJSON(),
     updatedAt: tenant.updatedAt?.toJSON(),
-    mails: tenant.mails.map(toApiMail),
+    mails: tenant.mails
+      .filter(
+        (mail) =>
+          tenant.id === organizationId ||
+          mail.kind !== tenantMailKind.ContactEmail
+      )
+      .map(toApiMail),
+    contactId: tenant.contactId,
     name: tenant.name,
     onboardedAt: tenant.onboardedAt?.toJSON(),
     subUnitType: tenant.subUnitType,
+    parentTenants: toApiParentTenants(tenant.parentTenants),
+    parentTenantId: tenant.parentTenantId,
+    rootTenantId: tenant.rootTenantId,
     remoteIds: tenant.remoteIds?.map((remoteId) => ({
       origin: remoteId.origin,
       value: remoteId.value,
