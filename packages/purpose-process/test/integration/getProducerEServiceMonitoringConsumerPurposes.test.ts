@@ -280,7 +280,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
         {
           purposeId: newPurpose.id,
           title: "Nuova",
-          dailyCalls: 300,
+          dailyCalls: 0,
           state: "WAITING_FOR_APPROVAL",
           purposeVersionCreatedAt: day(9).toISOString(),
           hasPendingQuotaChange: false,
@@ -288,7 +288,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
         {
           purposeId: suspended.id,
           title: "Sospesa",
-          dailyCalls: 200,
+          dailyCalls: 0,
           state: "SUSPENDED",
           suspendedByConsumer: true,
           suspendedByProducer: false,
@@ -298,7 +298,7 @@ describe("getProducerEServiceMonitoringConsumerPurposes", () => {
         {
           purposeId: rejected.id,
           title: "Rifiutata",
-          dailyCalls: 100,
+          dailyCalls: 0,
           state: "REJECTED",
           purposeVersionCreatedAt: day(7).toISOString(),
           hasPendingQuotaChange: false,

@@ -20,6 +20,7 @@ import {
   EServiceId,
   Purpose,
   PurposeId,
+  PurposeVersionState,
   Tenant,
   TenantAttribute,
   TenantId,
@@ -88,7 +89,7 @@ describe("getProducerEServiceMonitoringSaturation", () => {
     waitingCalls?: number;
     customQuota?: boolean;
     state?: Agreement["state"];
-  }): Promise<void> => {
+  }): Promise<TenantId> => {
     const consumerId: TenantId = generateId();
     const tenant: Tenant = {
       ...getMockTenant(
@@ -131,6 +132,7 @@ describe("getProducerEServiceMonitoringSaturation", () => {
       eserviceId: eservice.id,
       consumerId,
     });
+    return consumerId;
   };
 
   beforeEach(async () => {
@@ -217,6 +219,57 @@ describe("getProducerEServiceMonitoringSaturation", () => {
       },
     ]);
     expect(customConsumerResult.pagination.totalCount).toBe(1);
+  });
+
+  it("counts the purposes with an Active or WaitingForApproval version, keeping the waiting load out of the approved one", async () => {
+    // Counted: active purpose and quota change (counted once)
+    const consumerId = await addConsumer({
+      name: "Comune A",
+      activeCalls: 100,
+      waitingCalls: 300,
+    });
+    const addConsumerPurpose = (
+      versions: Array<[PurposeVersionState, number]>
+    ): Promise<void> =>
+      addOnePurpose({
+        ...getMockPurpose(
+          versions.map(([state, dailyCalls]) => ({
+            ...getMockPurposeVersion(state),
+            dailyCalls,
+          }))
+        ),
+        eserviceId: eservice.id,
+        consumerId,
+      });
+    // Counted: new purpose waiting for approval, quota change of a suspended
+    // purpose
+    await addConsumerPurpose([[purposeVersionState.waitingForApproval, 40]]);
+    await addConsumerPurpose([
+      [purposeVersionState.suspended, 50],
+      [purposeVersionState.waitingForApproval, 60],
+    ]);
+    // Not counted: suspended, draft and rejected purposes
+    await addConsumerPurpose([[purposeVersionState.suspended, 999]]);
+    await addConsumerPurpose([[purposeVersionState.draft, 999]]);
+    await addConsumerPurpose([[purposeVersionState.rejected, 999]]);
+
+    const result = await purposeService.getProducerEServiceMonitoringSaturation(
+      eservice.id,
+      descriptor.id,
+      { q: undefined, sortBy: "PERCENTAGE_DESC", offset: 0, limit: 10 },
+      ctx
+    );
+
+    expect(result.results).toEqual([
+      {
+        consumer: { id: consumerId, name: "Comune A", kind: tenantKind.PA },
+        activePurposesCount: 3,
+        approvedDailyCalls: 100,
+        dailyCallsPerConsumer: 1000,
+        percentage: 10,
+        waitingForApprovalDailyCalls: 400,
+      },
+    ]);
   });
 
   it("returns the unfiltered counters and the filtered total count on an empty page", async () => {

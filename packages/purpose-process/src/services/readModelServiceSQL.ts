@@ -144,6 +144,23 @@ const purposeAgreementLoadCondition = (): SQL | undefined =>
     inArray(agreementInReadmodelAgreement.state, loadAgreementStates)
   );
 
+// Purposes counted in the saturation lists (P7/P10 per descriptor, D4/D9 per
+// consumer), exposed as activePurposesCount: per the SRS the count includes the
+// purposes with an Active or a WaitingForApproval version (new purposes and
+// quota changes, each purpose counted once), not the Suspended ones. The
+// WaitingForApproval versions are counted here but never contribute to the
+// approved load, only to the load waiting for approval.
+const countedPurposeVersionStates: PurposeVersionState[] = [
+  purposeVersionState.active,
+  purposeVersionState.waitingForApproval,
+];
+
+const countedPurposesCount = (): SQL =>
+  sql`COUNT(DISTINCT ${purposeInReadmodelPurpose.id}) FILTER (WHERE ${inArray(
+    purposeVersionInReadmodelPurpose.state,
+    countedPurposeVersionStates
+  )})`;
+
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 const addActiveVersionsDailyCallsJoinsAndFilters = <T extends PgSelect>(
   query: T,
@@ -662,10 +679,9 @@ const buildProducerDashboardSaturationQuery = (
           sql<string>`COALESCE(SUM(${purposeVersionInReadmodelPurpose.dailyCalls}) FILTER (WHERE ${purposeVersionInReadmodelPurpose.state} = ${waitingForApprovalLoadVersionState}), 0)`.as(
             "sat_waiting_daily_calls"
           ),
-        activePurposesCount:
-          sql<string>`COUNT(DISTINCT ${purposeInReadmodelPurpose.id}) FILTER (WHERE ${purposeVersionInReadmodelPurpose.state} = ${approvedLoadVersionState})`.as(
-            "sat_active_purposes_count"
-          ),
+        activePurposesCount: sql<string>`${countedPurposesCount()}`.as(
+          "sat_active_purposes_count"
+        ),
       })
       .from(purposeInReadmodelPurpose)
       .innerJoin(
@@ -769,8 +785,8 @@ const buildProducerDashboardConsumersQuery = (
       .groupBy(agreements.consumerId)
   );
 
-  // Active purposes (with an Active version) of each consumer on the
-  // e-services in scope
+  // Purposes with an Active or WaitingForApproval version of each consumer on
+  // the e-services in scope
   const consumerPurposes = db.$with("consumers_purposes").as(
     db
       .select({
@@ -786,7 +802,10 @@ const buildProducerDashboardConsumersQuery = (
       .innerJoin(eservices, eq(eservices.id, purposes.eserviceId))
       .where(
         and(
-          eq(purposeVersions.state, approvedLoadVersionState),
+          inArray(purposeVersions.state, [
+            approvedLoadVersionState,
+            waitingForApprovalLoadVersionState,
+          ]),
           producerDashboardEServiceCondition(db, producerId)
         )
       )
@@ -1491,10 +1510,9 @@ export function readModelServiceBuilderSQL({
               sql<number>`COALESCE(SUM(${purposeVersionInReadmodelPurpose.dailyCalls}) FILTER (WHERE ${purposeVersionInReadmodelPurpose.state} = ${waitingForApprovalLoadVersionState}), 0)`
                 .mapWith(Number)
                 .as("consumer_saturation_waiting_daily_calls"),
-            activePurposesCount:
-              sql<number>`COUNT(DISTINCT ${purposeInReadmodelPurpose.id}) FILTER (WHERE ${purposeVersionInReadmodelPurpose.state} = ${approvedLoadVersionState})`
-                .mapWith(Number)
-                .as("consumer_saturation_active_purposes_count"),
+            activePurposesCount: sql<number>`${countedPurposesCount()}`
+              .mapWith(Number)
+              .as("consumer_saturation_active_purposes_count"),
           })
           .from(purposeInReadmodelPurpose)
           .innerJoin(
@@ -1911,9 +1929,13 @@ export function readModelServiceBuilderSQL({
           suspendedByProducer: purposeInReadmodelPurpose.suspendedByProducer,
           purposeVersionCreatedAt: displayedVersion.purposeVersionCreatedAt,
           state: displayedVersion.state,
-          dailyCalls: sql<number>`${displayedVersion.dailyCalls}`.mapWith(
-            Number
-          ),
+          // Same rule of the consumer summary (approvedDailyCalls): only the
+          // daily calls of the Active versions are counted, so the purposes
+          // displayed in any other state (e.g. Suspended) show zero
+          dailyCalls:
+            sql<number>`CASE WHEN ${displayedVersion.state} = ${purposeVersionState.active} THEN ${displayedVersion.dailyCalls} ELSE 0 END`.mapWith(
+              Number
+            ),
           hasPendingQuotaChange: displayedVersion.hasPendingQuotaChange,
           totalCount: sql<number>`COUNT(*) OVER ()`.mapWith(Number),
         })
