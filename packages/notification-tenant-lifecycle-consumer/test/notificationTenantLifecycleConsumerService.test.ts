@@ -668,12 +668,19 @@ describe("notificationTenantLifecycleProcessor", async () => {
       "TenantDelegatedConsumerFeatureRemoved",
       "TenantRemoteIdAssigned",
       "MaintenanceTenantRemoteIdDeleted",
+      "LegacyTenantCreated",
+      "LegacyTenantUpdated",
+      "LegacyTenantDeleted",
+      "LegacyTenantSelfcareMappingCreated",
+      "LegacyTenantSelfcareMappingDeleted",
+      "LegacyTenantMailAdded",
+      "LegacyTenantMailDeleted",
     ] as const)("Should ignore the event %s", async (eventType) => {
       const message = toTenantEventEnvelopeV3({
         type: eventType,
         data: {} as never,
         event_version: 3,
-      });
+      } as TenantEventV3);
       await notificationTenantLifecycleConsumerService.handleMessageV3(
         message,
         correlationId,

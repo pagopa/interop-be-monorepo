@@ -155,7 +155,15 @@ async function handleTenantEventV3(
         type: P.union(
           "MaintenanceTenantRemoteIdDeleted",
           "TenantContactAdded",
-          "TenantContactDeleted"
+          "TenantContactDeleted",
+          // The migrated V1/V2 history: already handled when it happened.
+          "LegacyTenantCreated",
+          "LegacyTenantUpdated",
+          "LegacyTenantDeleted",
+          "LegacyTenantSelfcareMappingCreated",
+          "LegacyTenantSelfcareMappingDeleted",
+          "LegacyTenantMailAdded",
+          "LegacyTenantMailDeleted"
         ),
       },
       () => Promise.resolve()

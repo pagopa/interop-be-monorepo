@@ -175,6 +175,13 @@ describe("handleTenantEvent test", async () => {
       "MaintenanceTenantRemoteIdDeleted",
       "TenantContactAdded",
       "TenantContactDeleted",
+      "LegacyTenantCreated",
+      "LegacyTenantUpdated",
+      "LegacyTenantDeleted",
+      "LegacyTenantSelfcareMappingCreated",
+      "LegacyTenantSelfcareMappingDeleted",
+      "LegacyTenantMailAdded",
+      "LegacyTenantMailDeleted",
     ] as const)("should ignore the %s event", async (eventType) => {
       const message = {
         ...getMockEventEnvelopeCommons(),

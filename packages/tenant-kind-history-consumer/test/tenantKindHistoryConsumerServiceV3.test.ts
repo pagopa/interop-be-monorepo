@@ -39,6 +39,8 @@ describe("handleMessageV3", () => {
     "TenantOnboarded",
     "TenantOnboardDetailsUpdated",
     "MaintenanceTenantUpdated",
+    "LegacyTenantCreated",
+    "LegacyTenantUpdated",
   ] as const)("writes the tenant kind on %s", async (type) => {
     const tenant: Tenant = { ...getMockTenant(), kind: tenantKind.PA };
 
@@ -133,6 +135,31 @@ describe("handleMessageV3", () => {
       expect(history).toHaveLength(0);
     }
   );
+
+  it.each([
+    "LegacyTenantSelfcareMappingDeleted",
+    "LegacyTenantMailAdded",
+    "LegacyTenantMailDeleted",
+  ] as const)("ignores the migrated %s", async (type) => {
+    const tenant: Tenant = { ...getMockTenant(), kind: tenantKind.PA };
+
+    await handleMessageV3(
+      {
+        sequence_num: 1,
+        stream_id: tenant.id,
+        version: 1,
+        type,
+        event_version: 3,
+        data: { tenant: toTenantV3(tenant) },
+        log_date: new Date(),
+      },
+      tenantKindHistoryWriterService,
+      genericLogger
+    );
+
+    const history = await getTenantKindHistory(tenant.id);
+    expect(history).toHaveLength(0);
+  });
 
   it("writes no new entry for a V3 event keeping the kind written by a V2 event, nor for their replay", async () => {
     const tenant: Tenant = { ...getMockTenant(), kind: tenantKind.PA };

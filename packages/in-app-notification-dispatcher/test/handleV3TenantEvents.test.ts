@@ -150,6 +150,13 @@ describe("Tenant V3 events", () => {
     "TenantDelegatedConsumerFeatureRemoved",
     "TenantRemoteIdAssigned",
     "MaintenanceTenantRemoteIdDeleted",
+    "LegacyTenantCreated",
+    "LegacyTenantUpdated",
+    "LegacyTenantDeleted",
+    "LegacyTenantSelfcareMappingCreated",
+    "LegacyTenantSelfcareMappingDeleted",
+    "LegacyTenantMailAdded",
+    "LegacyTenantMailDeleted",
   ] as const)("should skip the V3 %s event", async (type) => {
     const notifications = await handleTenantEvent(
       toTenantEventEnvelopeV3({

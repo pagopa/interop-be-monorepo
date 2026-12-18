@@ -228,7 +228,15 @@ export function notificationTenantLifecycleConsumerServiceBuilder(
               "TenantVerifiedAttributeAssigned",
               "TenantVerifiedAttributeExpirationUpdated",
               "TenantVerifiedAttributeExtensionUpdated",
-              "TenantVerifiedAttributeRevoked"
+              "TenantVerifiedAttributeRevoked",
+              // The migrated V1/V2 history: already handled when it happened.
+              "LegacyTenantCreated",
+              "LegacyTenantUpdated",
+              "LegacyTenantDeleted",
+              "LegacyTenantSelfcareMappingCreated",
+              "LegacyTenantSelfcareMappingDeleted",
+              "LegacyTenantMailAdded",
+              "LegacyTenantMailDeleted"
             ),
           },
           async (message) => {

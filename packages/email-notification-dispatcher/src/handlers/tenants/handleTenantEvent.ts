@@ -135,5 +135,26 @@ export async function handleTenantEvent(
         return [];
       }
     )
+    .with(
+      {
+        event_version: 3,
+        type: P.union(
+          "LegacyTenantCreated",
+          "LegacyTenantUpdated",
+          "LegacyTenantDeleted",
+          "LegacyTenantSelfcareMappingCreated",
+          "LegacyTenantSelfcareMappingDeleted",
+          "LegacyTenantMailAdded",
+          "LegacyTenantMailDeleted"
+        ),
+      },
+      () => {
+        // The migrated V1/V2 history: already handled when it happened.
+        commonParams.logger.info(
+          `Skipping email notification for event ${decodedMessage.type}`
+        );
+        return [];
+      }
+    )
     .exhaustive();
 }

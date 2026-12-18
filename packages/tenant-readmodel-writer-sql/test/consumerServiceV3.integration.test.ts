@@ -162,6 +162,40 @@ describe("Tenant Events V3", async () => {
       type: "TenantParentUpdated",
       data: { tenant: contactTenantV3 },
     },
+    // The V1/V2 history migrated by the tenant-events-v3-converter.
+    {
+      ...base,
+      type: "LegacyTenantCreated",
+      data: { tenant: contactTenantV3 },
+    },
+    {
+      ...base,
+      type: "LegacyTenantUpdated",
+      data: { tenant: contactTenantV3 },
+    },
+    {
+      ...base,
+      type: "LegacyTenantSelfcareMappingCreated",
+      data: {
+        selfcareId: contactTenant.selfcareId ?? "",
+        tenant: contactTenantV3,
+      },
+    },
+    {
+      ...base,
+      type: "LegacyTenantSelfcareMappingDeleted",
+      data: { tenant: contactTenantV3 },
+    },
+    {
+      ...base,
+      type: "LegacyTenantMailAdded",
+      data: { tenant: contactTenantV3 },
+    },
+    {
+      ...base,
+      type: "LegacyTenantMailDeleted",
+      data: { tenant: contactTenantV3 },
+    },
   ];
 
   it("TenantContactAdded", async () => {
@@ -527,6 +561,29 @@ describe("Tenant Events V3", async () => {
     const message: TenantEventEnvelopeV3 = {
       ...mockMessage,
       type: "MaintenanceTenantDeleted",
+      data: { tenantId: tenant.id, tenant: toTenantV3(tenant) },
+      version: 2,
+    };
+
+    await handleMessageV3(message, tenantWriterService);
+
+    const retrievedTenant = await tenantReadModelService.getTenantById(
+      mockTenant.id
+    );
+
+    expect(retrievedTenant).toBeUndefined();
+  });
+
+  it("LegacyTenantDeleted", async () => {
+    const tenant: Tenant = {
+      ...mockTenant,
+      contactId: generateId<ContactId>(),
+    };
+    await tenantWriterService.upsertTenant(tenant, 1);
+
+    const message: TenantEventEnvelopeV3 = {
+      ...mockMessage,
+      type: "LegacyTenantDeleted",
       data: { tenantId: tenant.id, tenant: toTenantV3(tenant) },
       version: 2,
     };
