@@ -20,7 +20,7 @@ describe("API GET /producers/dashboard test", () => {
     },
     pendingAgreements: 2,
     waitingForApprovalPurposes: 3,
-    activeAgreements: 4,
+    consumersWithActiveOrSuspendedAgreements: 4,
     alignment: {
       aligned: 3,
       agreementWithoutPurposes: 1,
