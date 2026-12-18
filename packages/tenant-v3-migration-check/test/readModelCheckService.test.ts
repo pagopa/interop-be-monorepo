@@ -203,4 +203,32 @@ describe("checkFinalVersions", () => {
       { check: "final_version:readmodel_legacy:unexpected_row", key: "t9" },
     ]);
   });
+
+  it("expects the legacy projection at legacyVersion when the stream ends with SelfcareMappingDeleted", () => {
+    const noOpFinals = [
+      { streamId: "t1", version: 4, legacyVersion: 3, deleted: false },
+    ];
+    expect(
+      checkFinalVersions("readmodel_legacy", noOpFinals, [
+        { id: "t1", metadataVersion: 3 },
+      ])
+    ).toEqual([]);
+    expect(
+      checkFinalVersions("readmodel_v3", noOpFinals, [
+        { id: "t1", metadataVersion: 4 },
+      ])
+    ).toEqual([]);
+  });
+});
+
+describe("diffRows with legacy no-op events", () => {
+  const check = tenantTableChecks.find(({ name }) => name === "tenant")!;
+  it("ignores metadata_version only for the given tenants", () => {
+    const legacy = { id: "t1", metadata_version: 3 };
+    const v3 = { id: "t1", metadata_version: 4 };
+    expect(diffRows(check, [legacy], [v3], new Set(["t1"]))).toEqual([]);
+    expect(diffRows(check, [legacy], [v3])).toEqual([
+      { check: "tenant:changed", key: "t1", columns: ["metadata_version"] },
+    ]);
+  });
 });

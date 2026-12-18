@@ -21,7 +21,7 @@ import {
   readContactEmails,
   readLegacyContactEmails,
   readTable,
-  readV3TenantContacts,
+  readV3TenantActiveContacts,
   tableExists,
 } from "./readModelQueries.js";
 
@@ -102,6 +102,16 @@ export async function runMigrationCheck(
     checkTenantMailInV3Schema = false,
   }: MigrationCheckSchemas
 ): Promise<Difference[]> {
+  if (legacySchema === v3Schema) {
+    throw new Error(
+      `Legacy and V3 readmodel schemas must differ (both are ${legacySchema})`
+    );
+  }
+  if (eventStoreSchema === eventStoreV3Schema) {
+    throw new Error(
+      `Source and V3 event store schemas must differ (both are ${eventStoreSchema})`
+    );
+  }
   try {
     await eventStoreClient.query(
       "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY"
@@ -137,6 +147,15 @@ export async function runMigrationCheck(
       });
     }
 
+    const legacyNoOpTenants = new Set(
+      finalStates
+        .filter(
+          ({ legacyVersion, version }) =>
+            legacyVersion !== undefined && legacyVersion !== version
+        )
+        .map(({ streamId }) => streamId)
+    );
+
     let legacyTenantRows: Awaited<ReturnType<typeof readTable>> = [];
     let v3TenantRows: Awaited<ReturnType<typeof readTable>> = [];
     for (const check of tenantTableChecks) {
@@ -152,7 +171,9 @@ export async function runMigrationCheck(
       if (check.name === "tenant") {
         v3TenantRows = v3Rows;
       }
-      differences.push(...diffRows(check, legacyRows, v3Rows));
+      differences.push(
+        ...diffRows(check, legacyRows, v3Rows, legacyNoOpTenants)
+      );
     }
 
     differences.push(
@@ -168,7 +189,10 @@ export async function runMigrationCheck(
       )
     );
 
-    const v3Tenants = await readV3TenantContacts(readModelClient, v3Schema);
+    const v3Tenants = await readV3TenantActiveContacts(
+      readModelClient,
+      v3Schema
+    );
     const legacyContactEmails = await readLegacyContactEmails(
       readModelClient,
       legacySchema

@@ -59,7 +59,7 @@ export async function readLegacyContactEmails(
   }));
 }
 
-export async function readV3TenantContacts(
+export async function readV3TenantActiveContacts(
   client: pg.PoolClient,
   schema: string
 ): Promise<Array<V3TenantContact & TenantSelfcare>> {

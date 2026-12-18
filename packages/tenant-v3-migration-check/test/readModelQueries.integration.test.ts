@@ -5,7 +5,7 @@ import {
   readContactEmails,
   readLegacyContactEmails,
   readTable,
-  readV3TenantContacts,
+  readV3TenantActiveContacts,
   tableExists,
 } from "../src/services/readModelQueries.js";
 import {
@@ -63,13 +63,13 @@ describe("readModelQueries", () => {
     }
   });
 
-  it("readV3TenantContacts returns contact and selfcare references", async () => {
+  it("readV3TenantActiveContacts returns contact and selfcare references", async () => {
     const id = randomUUID();
     const contactId = randomUUID();
     await insertTenant(v3Schema, { id, contactId, selfcareId: "s1" });
     const client = await readModelPool.connect();
     try {
-      expect(await readV3TenantContacts(client, v3Schema)).toEqual([
+      expect(await readV3TenantActiveContacts(client, v3Schema)).toEqual([
         { tenantId: id, contactId, selfcareId: "s1" },
       ]);
     } finally {

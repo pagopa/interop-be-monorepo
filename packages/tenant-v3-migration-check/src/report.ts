@@ -19,10 +19,12 @@ export function logDifferences(
 ): void {
   const byCheck = new Map<string, Difference[]>();
   for (const difference of differences) {
-    byCheck.set(difference.check, [
-      ...(byCheck.get(difference.check) ?? []),
-      difference,
-    ]);
+    const items = byCheck.get(difference.check);
+    if (items) {
+      items.push(difference);
+    } else {
+      byCheck.set(difference.check, [difference]);
+    }
   }
   for (const [check, items] of byCheck) {
     log.warn(`[${check}] ${items.length} difference(s)`);

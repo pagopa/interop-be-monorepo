@@ -19,6 +19,13 @@ const eventsTable = (schema: string): string =>
 /** Event types that delete the tenant (V1 TenantDeleted, V2 maintenance). */
 const DELETION_TYPES = ["TenantDeleted", "MaintenanceTenantDeleted"];
 
+/**
+ * Source event types the legacy writer consumes without touching the
+ * readmodel (V1 SelfcareMappingDeleted), while the V3 writer upserts the
+ * tenant and records the event version.
+ */
+const LEGACY_NOOP_TYPES = ["SelfcareMappingDeleted"];
+
 export async function tableExists(
   client: pg.PoolClient,
   schema: string
@@ -95,18 +102,22 @@ export async function readStreamFinalStates(
     stream_id: string;
     version: string;
     deleted: boolean;
+    legacy_version: string | null;
   }>(
     `SELECT DISTINCT ON (stream_id)
             stream_id::text AS stream_id,
             version,
-            type = ANY($1::text[]) AS deleted
+            type = ANY($1::text[]) AS deleted,
+            MAX(version) FILTER (WHERE type <> ALL($2::text[]))
+              OVER (PARTITION BY stream_id) AS legacy_version
      FROM ${eventsTable(sourceSchema)}
      ORDER BY stream_id, version DESC`,
-    [DELETION_TYPES]
+    [DELETION_TYPES, LEGACY_NOOP_TYPES]
   );
-  return rows.map(({ stream_id, version, deleted }) => ({
+  return rows.map(({ stream_id, version, deleted, legacy_version }) => ({
     streamId: stream_id,
     version: Number(version),
     deleted,
+    legacyVersion: legacy_version === null ? undefined : Number(legacy_version),
   }));
 }

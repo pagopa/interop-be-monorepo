@@ -208,7 +208,9 @@ function changedColumns(a: ReadModelRow, b: ReadModelRow): string[] {
 export function diffRows(
   check: TableCheck,
   legacyRows: ReadModelRow[],
-  v3Rows: ReadModelRow[]
+  v3Rows: ReadModelRow[],
+  /** Tenants whose metadata_version legitimately differs (see StreamFinalState.legacyVersion). */
+  ignoreMetadataVersionOf: ReadonlySet<string> = new Set()
 ): Difference[] {
   const legacy = indexRows(legacyRows, check);
   const v3 = indexRows(v3Rows, check);
@@ -237,7 +239,13 @@ export function diffRows(
       });
       continue;
     }
-    const columns = changedColumns(legacyRow, v3Row);
+    const tenantId = String(
+      legacyRow[check.name === "tenant" ? "id" : "tenant_id"]
+    );
+    const columns = changedColumns(legacyRow, v3Row).filter(
+      (column) =>
+        column !== "metadata_version" || !ignoreMetadataVersionOf.has(tenantId)
+    );
     if (columns.length > 0) {
       differences.push({
         check: `${prefix}:${tableDiffKind.changed}`,
@@ -346,10 +354,12 @@ export function findDuplicatedSelfcareIds(
   const bySelfcareId = new Map<string, string[]>();
   for (const { tenantId, selfcareId } of tenants) {
     if (selfcareId) {
-      bySelfcareId.set(selfcareId, [
-        ...(bySelfcareId.get(selfcareId) ?? []),
-        tenantId,
-      ]);
+      const tenantIds = bySelfcareId.get(selfcareId);
+      if (tenantIds) {
+        tenantIds.push(tenantId);
+      } else {
+        bySelfcareId.set(selfcareId, [tenantId]);
+      }
     }
   }
   return [...bySelfcareId.entries()]
@@ -366,6 +376,13 @@ export type StreamFinalState = {
   version: number;
   /** True if the last event of the stream deletes the tenant. */
   deleted: boolean;
+  /**
+   * Version the legacy projection reaches. It differs from `version` when the
+   * stream ends with V1 SelfcareMappingDeleted events: the legacy writer
+   * consumes them without touching the row, the V3 writer upserts the tenant
+   * and records their version. Defaults to `version`.
+   */
+  legacyVersion?: number;
 };
 
 export type ProjectionTenant = { id: string; metadataVersion: number };
@@ -383,7 +400,16 @@ export function checkFinalVersions(
   const streamIds = new Set(finals.map(({ streamId }) => streamId));
   const differences: Difference[] = [];
 
-  for (const { streamId, version, deleted } of finals) {
+  for (const {
+    streamId,
+    version: finalVersion,
+    legacyVersion,
+    deleted,
+  } of finals) {
+    const version =
+      projection === projectionName.legacy
+        ? (legacyVersion ?? finalVersion)
+        : finalVersion;
     const found = tenantsById.get(streamId);
     if (deleted) {
       if (found !== undefined) {

@@ -66,12 +66,39 @@ contact in the legacy readmodel: the `CONTACT_EMAIL` mail with the latest
 `createdAt`. If two different addresses share the latest `createdAt` either is
 accepted (the converter blocks the stream on a real tie).
 
+**Limitations.** Only the *current* contact references are verified. A contact
+that a historical event still needs but is missing, and orphaned contacts left
+by a failed conversion, are not detected: verify them separately before the
+cutover.
+
+### `SelfcareMappingDeleted` (V1)
+
+The legacy writer consumes it without changing the row, while the V3 writer
+upserts the tenant and records the event version. For streams ending with such
+events the legacy projection is expected at the last version that is not a
+`SelfcareMappingDeleted`, and `metadata_version` differences of those tenants
+are ignored.
+
+### Event content
+
+Only metadata is compared: payloads and event types of the V3 events are not
+validated here. Check the converter's own tests and its anomaly report for
+that.
+
 ### `tenant_mail` in the V3 schema (optional)
 
 When `CHECK_TENANT_MAIL_IN_V3_SCHEMA=true`, it reports a `tenant_mail` table
-in the V3 schema. It is off by default.
+in the V3 schema. It is off by default: the V3 schema must not contain
+`tenant_mail`, so in the release runbook either enable it or verify the
+table's absence manually.
 
 ## When to run it
+
+**Run it before the copy-back** of the V3 events into the source event store.
+After the copy-back the source V1 events are rewritten as V3 and the legacy
+mails are gone, so the comparisons (events, contacts, legacy readmodel) would
+report many false differences. The source and V3 schemas must be different:
+the job refuses to start otherwise.
 
 The readmodel reads happen in one `REPEATABLE READ` snapshot, and so do the
 event store reads. The two databases cannot share a snapshot, so run the job
