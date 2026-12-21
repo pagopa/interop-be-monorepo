@@ -92,11 +92,14 @@ describe.each([
       .send({ [fieldId]: `Write to ${sentinel}` });
 
     expect(res.status).toBe(400);
+    // BFF and M2M read fieldId and detectedCategories from these errors.
     expect(agreementApi.Problem.parse(res.body).errors).toEqual([
-      expect.objectContaining({
+      {
         code: "002-0032",
         detail: "The submitted text contains personal data",
-      }),
+        fieldId,
+        detectedCategories: ["EMAIL_ADDRESS"],
+      },
     ]);
     expect(JSON.stringify(res.body)).not.toContain(sentinel);
     // The rejection is logged, without the checked text.
