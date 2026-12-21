@@ -288,4 +288,36 @@ describe("PII rejection through real Catalog HTTP, service and event store", () 
       });
     }
   );
+  it("keeps a description with a hyperlink out of the Problem and the logs", async () => {
+    const eservice = {
+      ...getMockEService(),
+      descriptors: [getMockDescriptor(descriptorState.published)],
+    };
+    await addOneEService(eservice);
+    logs.forEach((log) => log.mockClear());
+    const res = await request(api)
+      .post(`/eservices/${eservice.id}/description/update`)
+      .set(
+        "Authorization",
+        `Bearer ${signPayload({ ...createUserPayload(authRole.ADMIN_ROLE), organizationId: eservice.producerId })}`
+      )
+      .set("X-Correlation-Id", generateId())
+      .send({
+        description: "See https://example.com submitted-private-sentinel",
+      });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      detail: "Hyperlink detected in text",
+      errors: [{ code: "001-10027", detail: "Hyperlink detected in text" }],
+    });
+    expect(JSON.stringify(res.body)).not.toContain(
+      "submitted-private-sentinel"
+    );
+    // The rejection is logged, without the checked text.
+    const diagnostics = JSON.stringify(logs.flatMap((log) => log.mock.calls));
+    expect(diagnostics).toContain("Hyperlink detected in text");
+    expect(diagnostics).not.toContain("submitted-private-sentinel");
+    expect(detectionTransport).not.toHaveBeenCalled();
+    expect(await countEserviceEvents(eservice.id)).toBe(1);
+  });
 });
