@@ -67,7 +67,7 @@ afterAll(() => {
   vi.useRealTimers();
 });
 
-export const tokenGet = vi.fn();
+const tokenGet = vi.fn();
 export const detectionTransport = vi.fn<DetectionTransport>();
 const realPrevention = createPersonalDataPrevention({
   transport: detectionTransport,
