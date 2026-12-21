@@ -82,6 +82,20 @@ function stripped(value: string, chars: string): string {
   return value.slice(start, end);
 }
 
+function canMergeWithPrevious(
+  previous: NativeEntity,
+  label: string,
+  gap: string,
+  beginning: number
+): boolean {
+  return (
+    previous.label === label &&
+    stripped(gap, " ,-/.()") === "" &&
+    !gap.includes("\n\n") &&
+    beginning < 0.5
+  );
+}
+
 export class BardsAiDecoder {
   readonly #model: Model;
   readonly #labels: readonly string[];
@@ -135,6 +149,32 @@ export class BardsAiDecoder {
     this.#eos = eos;
   }
 
+  async #inferWindow(
+    bodyIds: readonly number[],
+    labelCount: number
+  ): Promise<{ logits: ArrayLike<number> }> {
+    const input = [this.#bos, ...bodyIds, this.#eos].map(BigInt);
+    const shape = [1, input.length];
+    const output = await this.#model({
+      input_ids: new Tensor("int64", BigInt64Array.from(input), shape),
+      attention_mask: new Tensor(
+        "int64",
+        new BigInt64Array(input.length).fill(1n),
+        shape
+      ),
+    });
+    const logits = output.logits.data;
+    if (logits.length !== input.length * labelCount)
+      throw new Error("Invalid model logits");
+    // Preserve the port's ArrayLike boundary without copying the logits buffer.
+    // eslint-disable-next-line @typescript-eslint/prefer-for-of
+    for (let index = 0; index < logits.length; index++)
+      if (!Number.isFinite(logits[index]))
+        throw new Error("Invalid model logits");
+    // Keep Promise resolution from treating the logits buffer as a thenable.
+    return { logits };
+  }
+
   async #charProbabilities(
     text: string,
     ids: readonly number[]
@@ -155,24 +195,7 @@ export class BardsAiDecoder {
       beginningMass = new Float64Array(text.length);
     for (let start = 0; ; start += WINDOW_STEP) {
       const chunk = ids.slice(start, start + WINDOW_BODY_SIZE);
-      const input = [this.#bos, ...chunk, this.#eos].map(BigInt);
-      const shape = [1, input.length];
-      const output = await this.#model({
-        input_ids: new Tensor("int64", BigInt64Array.from(input), shape),
-        attention_mask: new Tensor(
-          "int64",
-          new BigInt64Array(input.length).fill(1n),
-          shape
-        ),
-      });
-      const logits = output.logits.data;
-      if (logits.length !== input.length * labelCount)
-        throw new Error("Invalid model logits");
-      // Preserve the port's ArrayLike boundary without copying the logits buffer.
-      // eslint-disable-next-line @typescript-eslint/prefer-for-of
-      for (let index = 0; index < logits.length; index++)
-        if (!Number.isFinite(logits[index]))
-          throw new Error("Invalid model logits");
+      const { logits } = await this.#inferWindow(chunk, labelCount);
       for (let index = 0; index < chunk.length; index++) {
         const offset = offsets[start + index];
         let spanStart = offset[0];
@@ -238,13 +261,7 @@ export class BardsAiDecoder {
       const label = this.#types[winner];
       const previous = spans.at(-1);
       const gap = previous ? text.slice(previous.end, start) : "";
-      if (
-        previous &&
-        previous.label === label &&
-        stripped(gap, " ,-/.()") === "" &&
-        !gap.includes("\n\n") &&
-        beginning < 0.5
-      )
+      if (previous && canMergeWithPrevious(previous, label, gap, beginning))
         spans[spans.length - 1] = { start: previous.start, end, label };
       else spans.push({ start, end, label });
     }
