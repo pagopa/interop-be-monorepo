@@ -1,4 +1,5 @@
 import {
+  agreementErrorCodes,
   catalogErrorCodes,
   personalDataRejectedCode,
 } from "pagopa-interop-commons";
@@ -19,6 +20,20 @@ export type PersonalDataRejectionRegistry = Readonly<
   Record<string, Readonly<Record<string, PersonalDataFieldLabels | undefined>>>
 >;
 
+const agreementRejectionCode = personalDataRejectedCode(
+  serviceName.AGREEMENT_PROCESS,
+  agreementErrorCodes
+);
+
+const agreementConsumerNotes: PersonalDataFieldLabel = {
+  it: "Note per l’erogatore",
+  en: "Notes for the producer",
+};
+const agreementRejectionReason: PersonalDataFieldLabel = {
+  it: "Motivazione del rifiuto",
+  en: "Rejection reason",
+};
+
 const catalogRejectionCode = personalDataRejectedCode(
   serviceName.CATALOG_PROCESS,
   catalogErrorCodes
@@ -35,6 +50,17 @@ const eserviceDescription: PersonalDataFieldLabel = {
 
 // Endpoint message templates stay in the error-messages CSV.
 export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
+  [agreementRejectionCode]: {
+    "POST /agreements/:agreementId/submit": {
+      consumerNotes: agreementConsumerNotes,
+    },
+    "POST /agreements/:agreementId/update": {
+      consumerNotes: agreementConsumerNotes,
+    },
+    "POST /agreements/:agreementId/reject": {
+      reason: agreementRejectionReason,
+    },
+  },
   [catalogRejectionCode]: {
     "POST /eservices": { name: eserviceName, description: eserviceDescription },
     "PUT /eservices/:eServiceId": {

@@ -1814,6 +1814,36 @@ export const errorMessages = [
   },
   {
     "process": "Agreement Process",
+    "error": "personalDataRejected",
+    "errorCode": "002-0032",
+    "bffEndpoint": "POST /agreements/:agreementId/submit",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Agreement Process",
+    "error": "personalDataRejected",
+    "errorCode": "002-0032",
+    "bffEndpoint": "POST /agreements/:agreementId/update",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Agreement Process",
+    "error": "personalDataRejected",
+    "errorCode": "002-0032",
+    "bffEndpoint": "POST /agreements/:agreementId/reject",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Agreement Process",
     "error": "agreementNotInExpectedState",
     "errorCode": "002-0003",
     "bffEndpoint": "POST /agreements/:agreementId/archive",
