@@ -42,21 +42,24 @@ type BardsAiModel = Readonly<{
 export async function bardsAiAdapterBuilder({
   modelRoot,
 }: Readonly<{ modelRoot: string }>): Promise<BardsAiModel> {
+  let model:
+    | Awaited<
+        ReturnType<typeof AutoModelForTokenClassification.from_pretrained>
+      >
+    | undefined;
   try {
     // Transformers.js shares this runtime policy across the process.
     Object.assign(env, BARDS_AI_RUNTIME_ENV);
     // Absolute per-instance path avoids changing Transformers' global localModelPath.
     const modelPath = resolve(modelRoot, BARDS_AI_CONFIG.modelId);
-    const [tokenizer, model] = await Promise.all([
-      AutoTokenizer.from_pretrained(
-        modelPath,
-        BARDS_AI_CONFIG.tokenizerOptions
-      ),
-      AutoModelForTokenClassification.from_pretrained(
-        modelPath,
-        BARDS_AI_CONFIG.modelOptions
-      ),
-    ]);
+    const tokenizer = await AutoTokenizer.from_pretrained(
+      modelPath,
+      BARDS_AI_CONFIG.tokenizerOptions
+    );
+    model = await AutoModelForTokenClassification.from_pretrained(
+      modelPath,
+      BARDS_AI_CONFIG.modelOptions
+    );
 
     const decoder = new BardsAiDecoder({
       vocabulary: tokenizer.get_vocab(),
@@ -81,6 +84,11 @@ export async function bardsAiAdapterBuilder({
       },
     };
   } catch {
+    try {
+      await model?.dispose();
+    } catch {
+      // Keep cleanup diagnostics out of the sanitized initialization error.
+    }
     throw bardsAiInitializationFailed();
   }
 }

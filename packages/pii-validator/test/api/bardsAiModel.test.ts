@@ -44,6 +44,7 @@ function dependencies(onLoad?: () => void) {
     })),
     {
       config: { id2label: { 0: "O", 1: "B-PERSON_NAME", 2: "I-PERSON_NAME" } },
+      dispose: vi.fn(async () => []),
     }
   );
   // Only the third-party loading boundary is mocked, not the decoder or adapter.
@@ -89,13 +90,14 @@ describe("isolated BardsAI adapter", () => {
         code: "bardsAiInitializationFailed",
         detail: "BardsAI initialization failed",
       });
+      expect(model.dispose).toHaveBeenCalledTimes(1);
     }
   );
 
   it.each(["tokenizer", "model", "decoder"])(
     "sanitizes %s initialization failure",
     async (boundary) => {
-      const { tokenizer } = dependencies();
+      const { tokenizer, model } = dependencies();
       const raw = new Error("SYNTHETIC_SECRET raw initialization diagnostics");
       if (boundary === "tokenizer") loadTokenizer.mockRejectedValueOnce(raw);
       if (boundary === "model") loadModel.mockRejectedValueOnce(raw);
@@ -113,6 +115,10 @@ describe("isolated BardsAI adapter", () => {
       expect(error).not.toHaveProperty("cause");
       expect(String(error)).not.toContain("SYNTHETIC_SECRET");
       expect(JSON.stringify(error)).not.toContain("SYNTHETIC_SECRET");
+      if (boundary === "tokenizer") expect(loadModel).not.toHaveBeenCalled();
+      expect(model.dispose).toHaveBeenCalledTimes(
+        boundary === "decoder" ? 1 : 0
+      );
     }
   );
   it.each(["tokenizer", "model"])(
@@ -138,8 +144,25 @@ describe("isolated BardsAI adapter", () => {
       expect(error).not.toHaveProperty("cause");
       expect(String(error)).not.toContain("SYNTHETIC_SECRET");
       expect(JSON.stringify(error)).not.toContain("SYNTHETIC_SECRET");
+      expect(model.dispose).not.toHaveBeenCalled();
     }
   );
+  it("preserves the sanitized initialization error when disposal fails", async () => {
+    const { model } = dependencies();
+    Object.assign(model, { config: { id2label: {} } });
+    model.dispose.mockRejectedValueOnce(new Error("SYNTHETIC_SECRET disposal"));
+
+    const error = await bardsAiAdapterBuilder({
+      modelRoot: "/synthetic/models",
+    }).catch((error: unknown) => error);
+    expect(model.dispose).toHaveBeenCalledTimes(1);
+    expect(error).toMatchObject({
+      code: "bardsAiInitializationFailed",
+      detail: "BardsAI initialization failed",
+    });
+    expect(error).not.toHaveProperty("cause");
+    expect(String(error)).not.toContain("SYNTHETIC_SECRET");
+  });
   it("keeps the fixed internal 512-token guard before model inference", async () => {
     const { tokenizer, model } = dependencies();
     const adapter = await bardsAiAdapterBuilder({
@@ -227,6 +250,7 @@ describe("isolated BardsAI adapter", () => {
     expect(loadTokenizer).toHaveBeenCalledTimes(1);
     expect(loadModel).toHaveBeenCalledTimes(1);
     expect(model).toHaveBeenCalledTimes(2);
+    expect(model.dispose).not.toHaveBeenCalled();
     expect(env.allowRemoteModels).toBe(false);
   });
 });

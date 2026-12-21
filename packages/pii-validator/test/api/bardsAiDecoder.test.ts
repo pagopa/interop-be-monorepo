@@ -135,6 +135,44 @@ describe("BardsAI decoder port", () => {
     label: "PERSON_NAME",
   });
 
+  it("combines overlap scores and maps the second-window tail to the original text", async () => {
+    const words = Array.from(
+      { length: 512 },
+      (_, index) => `w${String(index).padStart(3, "0")}`
+    );
+    const text = words.join(" ");
+    const ids = words.map((_, index) => index + 10);
+    const vocabulary = new Map([
+      ["<bos>", 1],
+      ["<eos>", 2],
+      ...words.map((word, index) => [word, ids[index]] as const),
+    ]);
+    const labels = ["O", beginning];
+    // Both windows disagree on two overlap tokens; each wins once.
+    const scoresFor = (first: number, length: number): Float32Array =>
+      Float32Array.from(
+        Array.from({ length: length + 2 }, (_, row) => {
+          const index = first + row - 1;
+          if (row > 0 && row <= length) {
+            if (index === 382) return first === 0 ? [1, 0] : [0, 4];
+            if (index === 384) return first === 0 ? [4, 0] : [0, 1];
+            if (index === 511) return [0, 4];
+          }
+          return [4, 0];
+        }).flat()
+      );
+    const model = vi
+      .fn<DecoderOptions["model"]>()
+      .mockResolvedValueOnce({ logits: { data: scoresFor(0, 510) } })
+      .mockResolvedValueOnce({ logits: { data: scoresFor(382, 130) } });
+    const decoder = new BardsAiDecoder({ vocabulary, model, labels });
+
+    expect(await decoder.predict(text, ids)).toEqual([
+      nameSpan(text.indexOf("w382"), text.indexOf("w382") + "w382".length),
+      nameSpan(text.indexOf("w511"), text.length),
+    ]);
+  });
+
   it.each([
     { second: continuation, expected: [nameSpan(0, 9)] },
     { second: beginning, expected: [nameSpan(0, 3), nameSpan(4, 9)] },
