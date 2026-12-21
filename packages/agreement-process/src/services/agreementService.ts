@@ -543,8 +543,17 @@ export function agreementServiceBuilder(
         activeConsumerDelegation
       );
 
+      // The draft page sends the stored notes again, and clone or upgrade copy
+      // notes written before the check: only changed notes are checked.
+      const notesChanged =
+        agreement.consumerNotes !== agreementToBeUpdated.data.consumerNotes;
       await assertPersonalDataAllowed(
-        [{ fieldId: "consumerNotes", text: agreement.consumerNotes }],
+        [
+          {
+            fieldId: "consumerNotes",
+            text: notesChanged ? agreement.consumerNotes : undefined,
+          },
+        ],
         { personalDataPrevention, config },
         { correlationId, logger }
       );
@@ -743,8 +752,17 @@ export function agreementServiceBuilder(
 
       validateActiveSuspendedOrPendingAgreement(agreement.data.id, newState);
 
+      // The draft page sends the stored notes again, and clone or upgrade copy
+      // notes written before the check: only changed notes are checked.
+      const notesChanged =
+        payload.consumerNotes !== agreement.data.consumerNotes;
       await assertPersonalDataAllowed(
-        [{ fieldId: "consumerNotes", text: payload.consumerNotes }],
+        [
+          {
+            fieldId: "consumerNotes",
+            text: notesChanged ? payload.consumerNotes : undefined,
+          },
+        ],
         { personalDataPrevention, config },
         { correlationId, logger }
       );

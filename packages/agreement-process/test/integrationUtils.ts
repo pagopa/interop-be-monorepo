@@ -179,7 +179,13 @@ export const addOneDelegation = async (
 // approval. The consumer has a contactId, so it can submit without a mail.
 export const addAgreementBetweenNewTenants = async (
   state: AgreementState,
-  certifiedAttributes: EserviceAttributes["certified"] = []
+  {
+    certifiedAttributes = [],
+    consumerNotes,
+  }: {
+    certifiedAttributes?: EserviceAttributes["certified"];
+    consumerNotes?: string;
+  } = {}
 ): Promise<{ agreement: Agreement; consumer: Tenant; producer: Tenant }> => {
   const producer = getMockTenant();
   const consumer: Tenant = {
@@ -197,6 +203,7 @@ export const addAgreementBetweenNewTenants = async (
     ...getMockAgreement(eservice.id, consumer.id, state),
     producerId: producer.id,
     descriptorId: descriptor.id,
+    consumerNotes,
     contract: undefined,
     certifiedAttributes: [],
     declaredAttributes: [],

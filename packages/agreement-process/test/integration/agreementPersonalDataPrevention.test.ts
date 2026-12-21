@@ -92,10 +92,27 @@ describe("agreement personal data prevention", () => {
       expect(prevention.assertAllowed).not.toHaveBeenCalled();
     });
 
+    it("does not check consumer notes already stored in the draft", async () => {
+      const { agreement, consumer } = await addAgreementBetweenNewTenants(
+        agreementState.draft,
+        { consumerNotes }
+      );
+      const before = await eventCount();
+
+      await agreementService.submitAgreement(
+        agreement.id,
+        { consumerNotes },
+        getMockContext({ authData: getMockAuthData(consumer.id) })
+      );
+
+      expect(prevention.assertAllowed).not.toHaveBeenCalled();
+      expect(await eventCount()).toBeGreaterThan(before);
+    });
+
     it("does not check the consumer notes when certified attributes are missing", async () => {
       const { agreement, consumer } = await addAgreementBetweenNewTenants(
         agreementState.draft,
-        [[getMockEServiceAttribute()]]
+        { certifiedAttributes: [[getMockEServiceAttribute()]] }
       );
 
       await expect(
@@ -146,6 +163,23 @@ describe("agreement personal data prevention", () => {
       ).rejects.toMatchObject({ code: "personalDataRejected" });
 
       expect(await eventCount()).toBe(before);
+    });
+
+    it("does not check consumer notes already stored in the draft", async () => {
+      const { agreement, consumer } = await addAgreementBetweenNewTenants(
+        agreementState.draft,
+        { consumerNotes }
+      );
+      const before = await eventCount();
+
+      await agreementService.updateAgreement(
+        agreement.id,
+        { consumerNotes },
+        getMockContext({ authData: getMockAuthData(consumer.id) })
+      );
+
+      expect(prevention.assertAllowed).not.toHaveBeenCalled();
+      expect(await eventCount()).toBeGreaterThan(before);
     });
 
     it("does not check the consumer notes of an agreement that cannot be updated", async () => {
