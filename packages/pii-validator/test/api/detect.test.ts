@@ -13,6 +13,7 @@ import {
   detectionServiceBuilder,
 } from "../../src/services/detectionService.js";
 import { PiiSuspectsStore } from "../../src/services/piiSuspectsStore.js";
+import { logCapture } from "../logCapture.js";
 
 const piiSuspectsStore: PiiSuspectsStore = { save: async () => undefined };
 
@@ -42,7 +43,91 @@ const fakeService = (returned: unknown = { results }): DetectionService => ({
 });
 
 describe("API POST /detect batch contract", () => {
-  it("does not emit PERSON_NAME through the real service before NLP integration", async () => {
+  it("skips all injected NLP when a later field has a deterministic hit", async () => {
+    const analyzeText = vi.fn().mockRejectedValue(new Error("must not run"));
+    const response = await postDetect(
+      await createApp(
+        detectionServiceBuilder({ analyzeText }),
+        piiSuspectsStore
+      ),
+      {
+        fields: [
+          { fieldId: "long", text: "neutro ".repeat(600) },
+          { fieldId: "email", text: "qa@example.com" },
+          { fieldId: "card", text: "4111111111111111" },
+        ],
+      }
+    );
+    expect(response.status).toBe(constants.HTTP_STATUS_OK);
+    expect(response.body).toEqual({
+      results: [
+        { fieldId: "long", detectedCategories: [] },
+        { fieldId: "email", detectedCategories: ["EMAIL_ADDRESS"] },
+        { fieldId: "card", detectedCategories: ["CREDIT_CARD"] },
+      ],
+    });
+    expect(analyzeText).not.toHaveBeenCalled();
+  });
+
+  it("projects injected NLP positives to categories only through the real service", async () => {
+    const analyzeText = vi.fn().mockResolvedValue([
+      { label: "PERSON_NAME", start: 0, end: 3 },
+      { label: "PERSON_NAME", start: 4, end: 9 },
+    ]);
+    const response = await postDetect(
+      await createApp(
+        detectionServiceBuilder({ analyzeText }),
+        piiSuspectsStore
+      ),
+      {
+        fields: [
+          { fieldId: "name", text: "Ada Verdi" },
+          { fieldId: "empty", text: "" },
+        ],
+      }
+    );
+    expect(response.status).toBe(constants.HTTP_STATUS_OK);
+    expect(response.body).toEqual({
+      results: [
+        { fieldId: "name", detectedCategories: ["PERSON_NAME"] },
+        { fieldId: "empty", detectedCategories: [] },
+      ],
+    });
+    expect(analyzeText).toHaveBeenCalledExactlyOnceWith("Ada Verdi");
+  });
+
+  it("fails the entire NLP batch with a sanitized technical Problem after a prior positive", async () => {
+    const sentinel = "PRIVATE_NLP_SENTINEL";
+    const analyzeText = vi
+      .fn()
+      .mockResolvedValueOnce([{ label: "PERSON_NAME", start: 0, end: 3 }])
+      .mockRejectedValueOnce(
+        new Error(sentinel, { cause: new Error(sentinel) })
+      );
+    const response = await postDetect(
+      await createApp(
+        detectionServiceBuilder({ analyzeText }),
+        piiSuspectsStore
+      ),
+      {
+        fields: [
+          { fieldId: "name", text: "Ada" },
+          { fieldId: "failure", text: sentinel },
+        ],
+      }
+    );
+    expect(analyzeText.mock.calls).toEqual([["Ada"], [sentinel]]);
+    expect(response.status).toBe(constants.HTTP_STATUS_INTERNAL_SERVER_ERROR);
+    expect(response.headers["content-type"]).toMatch(
+      /^application\/problem\+json\b/
+    );
+    expect(response.body).not.toHaveProperty("results");
+    expect(JSON.stringify(response.body)).not.toContain(sentinel);
+    expect(JSON.stringify(response.body)).not.toContain("PERSON_NAME");
+    expect(logCapture.entries.join("\n")).toContain("POST");
+    expect(logCapture.entries.join("\n")).not.toContain(sentinel);
+  });
+  it("keeps default composition deterministic when no adapter is injected", async () => {
     const response = await postDetect(
       await createApp(detectionServiceBuilder(), piiSuspectsStore),
       { fields: [{ fieldId: "name", text: "Mario Rossi" }] }
@@ -115,7 +200,10 @@ describe("API POST /detect batch contract", () => {
       await createApp({ detect }, piiSuspectsStore),
       { fields }
     );
-    expect(detect).toHaveBeenCalledExactlyOnceWith({ fields });
+    expect(detect).toHaveBeenCalledExactlyOnceWith(
+      { fields },
+      expect.any(AbortSignal)
+    );
     expect(response.status).toBe(constants.HTTP_STATUS_OK);
     expect(response.headers["content-type"]).toMatch(/^application\/json\b/);
     expect(response.body).toEqual({ results });

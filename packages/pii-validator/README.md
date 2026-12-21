@@ -22,9 +22,9 @@ The closed API vocabulary contains:
 - `IT_PHONE_NUMBER`
 - `IT_CIE`
 - `IT_DRIVER_LICENSE`
-- `PERSON_NAME` (vocabulary only; not emitted by `/detect`)
+- `PERSON_NAME` (optional injected model stage; default bootstrap does not emit it)
 
-The engine recognizes the eight active categories listed above using Moo candidate extraction, validator.js checks and category-specific adapters. `PERSON_NAME` is reserved in the shared and API vocabulary; the isolated BardsAI core is not connected to `/detect`, so person names do not produce this category. `detectCategories(text)` returns unique categories in vocabulary order, never source text or candidates. Tokenization and recognition failures produce fixed, sanitized internal errors without raw causes. Direct unit tests cover candidate spans, boundaries, lazy lexer caching, interleaved scans, validators and recognizer behavior. These are deterministic format checks, not proof of document authenticity or measured accuracy. `PERSON` is deliberately excluded.
+The engine recognizes the eight active categories listed above using Moo candidate extraction, validator.js checks and category-specific adapters. `PERSON_NAME` is emitted only when an adapter is explicitly injected into `detectionServiceBuilder(adapter)`; the unchanged production bootstrap constructs the deterministic-only service. `detectCategories(text)` returns unique categories in vocabulary order, never source text or candidates. Tokenization and recognition failures produce fixed, sanitized internal errors without raw causes. Direct unit tests cover candidate spans, boundaries, lazy lexer caching, interleaved scans, validators and recognizer behavior. These are deterministic format checks, not proof of document authenticity or measured accuracy. `PERSON` is deliberately excluded.
 
 `IT_IBAN_CODE` supports compact Italian IBANs and the canonical grouped form `IT60 X054 2811 1010 0000 0123 456`, using single ASCII spaces between groups. The `IT` prefix is uppercase; BBAN letters may be lowercase. Other grouping, repeated spaces, tabs, line breaks, NBSP and hyphens within the candidate are outside this coverage. Grouped and compact IBANs share the alphanumeric scan with fiscal codes, CIE and driving licences, preserving original text and offsets. These checks validate format and checksum rather than account ownership.
 
@@ -32,7 +32,7 @@ Email candidates are blocks of the characters an address can contain: Unicode le
 
 Alphanumeric candidates are whole Moo tokens of Unicode letters, marks, numbers and underscores, with at least nine UTF-16 code units and no linguistic segmentation. Dots and apostrophes end a token, so `C.F.RSSMRA80A01H501U`, `n.CA12345AA` and `dell'IT60 X054 2811 1010 0000 0123 456` yield the document. Mobile numbers are validated on the numeric candidate alone, so a number after a list marker, an address or a time (`1. 3494096457`, `Via Roma 10, 3494096457`) is recognized.
 
-## Isolated BardsAI core (not used by `/detect`)
+## Optional BardsAI service composition (not activated in production)
 
 `src/services/bardsAi/model.ts` exposes an explicit async `bardsAiAdapterBuilder({ modelRoot })`.
 Build once and reuse its `analyzeText(text)` method. It returns only native
@@ -40,9 +40,22 @@ Build once and reuse its `analyzeText(text)` method. It returns only native
 text. All native labels compete during scoring. Email matches only suppress
 overlapping name spans. Future iterations can add categories and their own
 validation rules to complement the deterministic checks.
-There is no public category mapping, HTTP wiring, new persistence or accuracy claim.
-Initialization and inference errors are fixed typed internal errors, without raw causes.
-The inherited 512-token guard is internal; product handling of long texts is deferred.
+The service builder accepts the initialized adapter as an optional dependency. It first
+completes deterministic recognition on **every** field. If **any** field is positive,
+it returns the full ordered deterministic result and performs zero NLP calls or
+model tokenization, including for a long field preceding the positive. Only an
+all-negative batch reaches NLP, once per nonempty field. Native `PERSON_NAME` spans
+map to one deduplicated `PERSON_NAME` category per field; other labels are ignored.
+No offsets, spans or source text are included in the response.
+
+The existing 512-token guard runs before decoder inference; overflowing an eligible
+field or any other NLP failure rejects the entire batch with the existing sanitized
+technical HTTP failure, never partial results. The calling process retains its
+approved fail-open policy. Initialization and inference errors have no raw causes.
+The default bootstrap remains deterministic-only: model provisioning/readiness and
+the decision whether NLP-only positives may enter the existing suspect archive
+remain prerequisites for production activation. No bootstrap, persistence or
+consumer behavior is changed by this composition; there is no accuracy claim.
 
 Provide a local root containing `bardsai/eu-pii-anonimization-multilang-v2/` with
 `config.json`, `tokenizer_config.json`, `tokenizer.json` and `onnx/model_quantized.onnx`.
@@ -77,7 +90,9 @@ BARDSAI_MODEL_ROOT=/absolute/path/to/models pnpm test:smoke
 ```
 
 This runs real inference on a synthetic person name and neutral text through one
-adapter, checks one initialization and sanitized failures, including a session-run
+adapter, also exercises the actual service builder with that adapter, verifies
+batch-wide deterministic skipping, and checks one initialization and sanitized
+failures, including a session-run
 failure with no JavaScript diagnostics, and blocks JS fetch/socket
 network attempts. It is not an OS-level network sandbox. The ordinary API/auth test
 runners exclude this asset-dependent smoke. Test typechecking includes it via `check`.

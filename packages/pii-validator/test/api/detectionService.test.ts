@@ -4,6 +4,198 @@ import { detectionServiceBuilder } from "../../src/services/detectionService.js"
 
 const detectionService = detectionServiceBuilder();
 
+it("maps injected PERSON_NAME entities to one private category", async () => {
+  const analyzeText = vi.fn().mockResolvedValue([
+    { label: "PERSON_NAME", start: 0, end: 5 },
+    { label: "PERSON_NAME", start: 6, end: 11 },
+  ]);
+  const service = detectionServiceBuilder({ analyzeText });
+  await expect(
+    service.detect({ fields: [{ fieldId: "name", text: "Mario Rossi" }] })
+  ).resolves.toEqual({
+    results: [{ fieldId: "name", detectedCategories: ["PERSON_NAME"] }],
+  });
+  expect(analyzeText).toHaveBeenCalledExactlyOnceWith("Mario Rossi");
+});
+
+describe("batch-wide deterministic funnel", () => {
+  it("discards an expired batch and does not start its remaining fields", async () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const analyzeText = vi.fn(async () => {
+      now += 2_500;
+      return [{ label: "PERSON_NAME" as const, start: 0, end: 3 }];
+    });
+    const service = detectionServiceBuilder({ analyzeText });
+    try {
+      await expect(
+        service.detect({
+          fields: [
+            { fieldId: "first", text: "Ada" },
+            { fieldId: "later", text: "Testo neutro" },
+          ],
+        })
+      ).rejects.toMatchObject({ code: "bardsAiUnavailable" });
+      expect(analyzeText.mock.calls).toEqual([["Ada"]]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("keeps the only slot occupied after cancellation until the active field settles", async () => {
+    let release!: (value: []) => void;
+    const pending = new Promise<[]>((resolve) => {
+      release = resolve;
+    });
+    const analyzeText = vi
+      .fn()
+      .mockReturnValueOnce(pending)
+      .mockResolvedValue([]);
+    const service = detectionServiceBuilder({ analyzeText });
+    const controller = new AbortController();
+    const first = service.detect(
+      {
+        fields: [
+          { fieldId: "first", text: "Ada" },
+          { fieldId: "later", text: "Testo neutro" },
+        ],
+      },
+      controller.signal
+    );
+    const cancelled = first.catch((error: unknown) => error);
+    const next = { fields: [{ fieldId: "next", text: "Testo neutro" }] };
+    controller.abort();
+    try {
+      await expect(service.detect(next)).rejects.toMatchObject({
+        code: "bardsAiUnavailable",
+      });
+      await expect(
+        service.detect({
+          fields: [{ fieldId: "email", text: "qa@example.com" }],
+        })
+      ).resolves.toEqual({
+        results: [{ fieldId: "email", detectedCategories: ["EMAIL_ADDRESS"] }],
+      });
+      expect(analyzeText.mock.calls).toEqual([["Ada"]]);
+    } finally {
+      release([]);
+      await cancelled;
+    }
+    await expect(cancelled).resolves.toMatchObject({
+      code: "bardsAiUnavailable",
+    });
+    await expect(service.detect(next)).resolves.toEqual({
+      results: [{ fieldId: "next", detectedCategories: [] }],
+    });
+  });
+
+  it("does not start later fields after an NLP failure and admits the next batch", async () => {
+    const analyzeText = vi
+      .fn()
+      .mockResolvedValue([])
+      .mockRejectedValueOnce(new Error("synthetic failure"));
+    const service = detectionServiceBuilder({ analyzeText });
+    await expect(
+      service.detect({
+        fields: [
+          { fieldId: "first", text: "Ada" },
+          { fieldId: "second", text: "Testo neutro" },
+        ],
+      })
+    ).rejects.toMatchObject({ code: "bardsAiInferenceFailed" });
+    expect(analyzeText.mock.calls).toEqual([["Ada"]]);
+    await expect(
+      service.detect({ fields: [{ fieldId: "next", text: "Testo neutro" }] })
+    ).resolves.toEqual({
+      results: [{ fieldId: "next", detectedCategories: [] }],
+    });
+  });
+
+  it.each([false, true])(
+    "skips all NLP for a deterministic positive anywhere (positive first: %s)",
+    async (positiveFirst) => {
+      const analyzeText = vi.fn().mockRejectedValue(new Error("must not run"));
+      const long = { fieldId: "long", text: "neutro ".repeat(600) };
+      const positive = { fieldId: "contact", text: "qa@example.com" };
+      const fields = positiveFirst ? [positive, long] : [long, positive];
+      const input = {
+        fields: [...fields, { fieldId: "card", text: "4111111111111111" }],
+      };
+      await expect(
+        detectionServiceBuilder({ analyzeText }).detect(input)
+      ).resolves.toEqual(await detectionServiceBuilder().detect(input));
+      expect(analyzeText).not.toHaveBeenCalled();
+    }
+  );
+
+  it("never invokes NLP for an entirely empty batch", async () => {
+    const analyzeText = vi.fn().mockRejectedValue(new Error("must not run"));
+    await expect(
+      detectionServiceBuilder({ analyzeText }).detect({
+        fields: [{ fieldId: "empty", text: "" }],
+      })
+    ).resolves.toEqual({
+      results: [{ fieldId: "empty", detectedCategories: [] }],
+    });
+    expect(analyzeText).not.toHaveBeenCalled();
+  });
+
+  it("sanitizes an injected NLP failure after a prior field succeeded", async () => {
+    const sentinel = "PRIVATE_NLP_SENTINEL";
+    const analyzeText = vi
+      .fn()
+      .mockResolvedValueOnce([{ label: "PERSON_NAME", start: 0, end: 3 }])
+      .mockRejectedValueOnce(
+        new Error(sentinel, { cause: new Error(sentinel) })
+      );
+    const failure: unknown = await detectionServiceBuilder({ analyzeText })
+      .detect({
+        fields: [
+          { fieldId: "first", text: "Ada" },
+          { fieldId: "second", text: sentinel },
+        ],
+      })
+      .catch((error: unknown) => error);
+    expect(analyzeText.mock.calls).toEqual([["Ada"], [sentinel]]);
+    expect(failure).toMatchObject({
+      code: "bardsAiInferenceFailed",
+      detail: "BardsAI inference failed",
+    });
+    expect(failure).not.toHaveProperty("cause");
+    expect(failure).not.toHaveProperty("results");
+    expect(failure).toBeInstanceOf(Error);
+    if (!(failure instanceof Error))
+      throw new Error("Expected sanitized error");
+    expect(failure.message).toBe("BardsAI inference failed");
+    expect(failure.stack).not.toContain(sentinel);
+  });
+
+  it("analyzes only nonempty fields of an all-negative batch in order", async () => {
+    const analyzeText = vi
+      .fn()
+      .mockResolvedValue([])
+      .mockResolvedValueOnce([{ label: "LOCATION", start: 0, end: 4 }])
+      .mockResolvedValueOnce([{ label: "PERSON_NAME", start: 0, end: 3 }]);
+    const service = detectionServiceBuilder({ analyzeText });
+    await expect(
+      service.detect({
+        fields: [
+          { fieldId: "neutral", text: "Testo neutro" },
+          { fieldId: "empty", text: "" },
+          { fieldId: "name", text: "Ada" },
+        ],
+      })
+    ).resolves.toEqual({
+      results: [
+        { fieldId: "neutral", detectedCategories: [] },
+        { fieldId: "empty", detectedCategories: [] },
+        { fieldId: "name", detectedCategories: ["PERSON_NAME"] },
+      ],
+    });
+    expect(analyzeText.mock.calls).toEqual([["Testo neutro"], ["Ada"]]);
+  });
+});
+
 it("builds distinct services with equivalent independent batch results", async () => {
   const first = detectionServiceBuilder();
   const second = detectionServiceBuilder();

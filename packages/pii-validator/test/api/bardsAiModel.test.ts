@@ -8,6 +8,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { bardsAiAdapterBuilder } from "../../src/services/bardsAi/model.js";
+import { detectionServiceBuilder } from "../../src/services/detectionService.js";
 import { logCapture } from "../logCapture.js";
 
 vi.mock("@huggingface/transformers", async (importOriginal) => {
@@ -163,6 +164,68 @@ describe("isolated BardsAI adapter", () => {
     expect(error).not.toHaveProperty("cause");
     expect(String(error)).not.toContain("SYNTHETIC_SECRET");
   });
+
+  it("skips tokenization for the whole deterministic-positive batch, even with a long first field", async () => {
+    const { tokenizer, model } = dependencies();
+    const adapter = await bardsAiAdapterBuilder({
+      modelRoot: "/synthetic/models",
+    });
+    tokenizer.encode.mockReturnValue(Array.from({ length: 513 }, () => 10));
+    await expect(
+      detectionServiceBuilder(adapter).detect({
+        fields: [
+          { fieldId: "long", text: "neutro ".repeat(600) },
+          { fieldId: "email", text: "qa@example.com" },
+        ],
+      })
+    ).resolves.toEqual({
+      results: [
+        { fieldId: "long", detectedCategories: [] },
+        { fieldId: "email", detectedCategories: ["EMAIL_ADDRESS"] },
+      ],
+    });
+    expect(tokenizer.encode).not.toHaveBeenCalled();
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  it("fails the all-negative service batch on overflow without any inference", async () => {
+    const { tokenizer, model } = dependencies();
+    const adapter = await bardsAiAdapterBuilder({
+      modelRoot: "/synthetic/models",
+    });
+    tokenizer.encode.mockReturnValue(Array.from({ length: 513 }, () => 10));
+    await expect(
+      detectionServiceBuilder(adapter).detect({
+        fields: [
+          { fieldId: "empty", text: "" },
+          { fieldId: "long", text: "Ada" },
+        ],
+      })
+    ).rejects.toMatchObject({
+      code: "bardsAiInferenceFailed",
+      detail: "BardsAI inference failed",
+    });
+    expect(tokenizer.encode).toHaveBeenCalledExactlyOnceWith("Ada", {
+      add_special_tokens: false,
+    });
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  it("maps real adapter decoding to a category through the service", async () => {
+    const { model } = dependencies();
+    const adapter = await bardsAiAdapterBuilder({
+      modelRoot: "/synthetic/models",
+    });
+    await expect(
+      detectionServiceBuilder(adapter).detect({
+        fields: [{ fieldId: "name", text: "Ada" }],
+      })
+    ).resolves.toEqual({
+      results: [{ fieldId: "name", detectedCategories: ["PERSON_NAME"] }],
+    });
+    expect(model).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the fixed internal 512-token guard before model inference", async () => {
     const { tokenizer, model } = dependencies();
     const adapter = await bardsAiAdapterBuilder({
