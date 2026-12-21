@@ -22,14 +22,14 @@ const routes = [
     service: "submitAgreement",
     fieldId: "consumerNotes",
     body: getMockBffApiAgreementSubmissionPayload(),
-    label: "Note per l’erogatore",
+    label: "Messaggio per l’erogatore",
   },
   {
     action: "update",
     service: "updateAgreement",
     fieldId: "consumerNotes",
     body: getMockBffApiAgreementUpdatePayload(),
-    label: "Note per l’erogatore",
+    label: "Messaggio per l’erogatore",
   },
   {
     action: "reject",

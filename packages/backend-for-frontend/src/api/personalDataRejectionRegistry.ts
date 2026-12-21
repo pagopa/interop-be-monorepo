@@ -26,8 +26,8 @@ const agreementRejectionCode = personalDataRejectedCode(
 );
 
 const agreementConsumerNotes: PersonalDataFieldLabel = {
-  it: "Note per l’erogatore",
-  en: "Notes for the producer",
+  it: "Messaggio per l’erogatore",
+  en: "Message for the producer",
 };
 const agreementRejectionReason: PersonalDataFieldLabel = {
   it: "Motivazione del rifiuto",
