@@ -123,6 +123,26 @@ export const errorMessages = [
     }
   },
   {
+    "process": "Delegation Process",
+    "error": "personalDataRejected",
+    "errorCode": "010-0017",
+    "bffEndpoint": "POST /producers/delegations/:delegationId/reject",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Delegation Process",
+    "error": "personalDataRejected",
+    "errorCode": "010-0017",
+    "bffEndpoint": "POST /consumers/delegations/:delegationId/reject",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
     "process": "Tenant Process",
     "error": "expirationDateCannotBeInThePast",
     "errorCode": "005-009",

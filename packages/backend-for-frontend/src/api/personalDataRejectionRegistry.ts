@@ -1,5 +1,6 @@
 import {
   catalogErrorCodes,
+  delegationErrorCodes,
   personalDataRejectedCode,
 } from "pagopa-interop-commons";
 import { serviceName } from "pagopa-interop-models";
@@ -23,6 +24,15 @@ const catalogRejectionCode = personalDataRejectedCode(
   serviceName.CATALOG_PROCESS,
   catalogErrorCodes
 );
+const delegationRejectionCode = personalDataRejectedCode(
+  serviceName.DELEGATION_PROCESS,
+  delegationErrorCodes
+);
+
+const delegationRejectionReason: PersonalDataFieldLabel = {
+  it: "Motivazione del rifiuto",
+  en: "Rejection reason",
+};
 
 const eserviceName: PersonalDataFieldLabel = {
   it: "Nome dell’e-service",
@@ -52,6 +62,14 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
     "POST /eservices/:eServiceId/name/update": { name: eserviceName },
     "POST /eservices/:eServiceId/description/update": {
       description: eserviceDescription,
+    },
+  },
+  [delegationRejectionCode]: {
+    "POST /producers/delegations/:delegationId/reject": {
+      rejectionReason: delegationRejectionReason,
+    },
+    "POST /consumers/delegations/:delegationId/reject": {
+      rejectionReason: delegationRejectionReason,
     },
   },
 };

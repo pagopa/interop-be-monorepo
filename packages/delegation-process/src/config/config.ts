@@ -6,6 +6,9 @@ import {
   ApplicationAuditProducerConfig,
   ReadModelSQLDbConfig,
   FeatureFlagDelegationConstraintSkipConfig,
+  FeatureFlagPersonalDataPreventionConfig,
+  PiiValidatorConfig,
+  TokenGenerationConfig,
 } from "pagopa-interop-commons";
 import { z } from "zod";
 
@@ -25,6 +28,9 @@ const DelegationProcessConfig = CommonHTTPServiceConfig.and(
   .and(FileManagerConfig)
   .and(DelegationDocumentConfig)
   .and(FeatureFlagDelegationConstraintSkipConfig)
+  .and(TokenGenerationConfig)
+  .and(FeatureFlagPersonalDataPreventionConfig)
+  .and(PiiValidatorConfig)
   .and(
     z
       .object({
