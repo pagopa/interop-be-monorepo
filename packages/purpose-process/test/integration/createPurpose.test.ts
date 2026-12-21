@@ -762,12 +762,10 @@ describe("createPurpose", () => {
     {
       label: "title",
       override: { title: "Purpose https://evil.example.com" },
-      text: "Purpose https://evil.example.com",
     },
     {
       label: "description",
       override: { description: "see www.evil.example.com" },
-      text: "see www.evil.example.com",
     },
     {
       label: "freeOfChargeReason",
@@ -775,11 +773,10 @@ describe("createPurpose", () => {
         isFreeOfCharge: true,
         freeOfChargeReason: "see https://evil.example.com",
       },
-      text: "see https://evil.example.com",
     },
   ])(
     "should throw hyperlinkDetectionError when purpose $label contains a hyperlink",
-    async ({ override, text }) => {
+    async ({ override }) => {
       await expect(
         purposeService.createPurpose(
           { ...purposeSeed, ...override },

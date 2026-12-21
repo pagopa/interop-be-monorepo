@@ -114,7 +114,6 @@ describe("createConsumerClient", () => {
         ...clientSeed,
         name: "Foo http://evil.example.com",
       }),
-      text: "Foo http://evil.example.com",
     },
     {
       label: "description",
@@ -122,11 +121,10 @@ describe("createConsumerClient", () => {
         ...clientSeed,
         description: "Notes: www.evil.example.com",
       }),
-      text: "Notes: www.evil.example.com",
     },
   ])(
     "should throw hyperlinkDetectionError when client $label contains a hyperlink",
-    async ({ seed, text }) => {
+    async ({ seed }) => {
       await expect(
         authorizationService.createConsumerClient(
           { clientSeed: seed() },

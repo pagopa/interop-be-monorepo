@@ -450,18 +450,16 @@ describe("create eservice", () => {
     {
       label: "name",
       seedOverride: () => ({ name: "EService https://evil.example.com" }),
-      text: "EService https://evil.example.com",
     },
     {
       label: "description",
       seedOverride: () => ({
         description: "Details on www.evil.example.com",
       }),
-      text: "Details on www.evil.example.com",
     },
   ])(
     "should throw hyperlinkDetectionError when eservice $label contains a hyperlink",
-    async ({ seedOverride, text }) => {
+    async ({ seedOverride }) => {
       await expect(
         catalogService.createEService(
           {

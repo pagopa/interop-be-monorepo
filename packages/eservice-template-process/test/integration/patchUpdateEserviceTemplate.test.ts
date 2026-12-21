@@ -1046,19 +1046,16 @@ describe("update eserviceTemplate", () => {
   it.each([
     {
       seed: { name: "Template https://example.com" },
-      text: "Template https://example.com",
     },
     {
       seed: { description: "Details at www.example.com" },
-      text: "Details at www.example.com",
     },
     {
       seed: { intendedTarget: "Target http://example.com" },
-      text: "Target http://example.com",
     },
   ])(
     "should validate all metadata before side effects: $seed",
-    async ({ seed, text }) => {
+    async ({ seed }) => {
       const template: EServiceTemplate = {
         ...getMockEServiceTemplate(),
         technology: "Rest",
