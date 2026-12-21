@@ -6,6 +6,7 @@ import {
 import { agreementApi } from "pagopa-interop-api-clients";
 import {
   AppContext,
+  assertPersonalDataAllowed,
   AuthData,
   CreateEvent,
   DB,
@@ -15,6 +16,7 @@ import {
   M2MAdminAuthData,
   M2MAuthData,
   Ownership,
+  PersonalDataPrevention,
   UIAuthData,
   WithLogger,
   eventRepository,
@@ -235,7 +237,8 @@ const getActiveConsumerAndProducerDelegations = async (
 export function agreementServiceBuilder(
   dbInstance: DB,
   readModelService: ReadModelServiceSQL,
-  fileManager: FileManager
+  fileManager: FileManager,
+  personalDataPrevention: PersonalDataPrevention
 ) {
   const repository = eventRepository(dbInstance, agreementEventToBinaryData);
 
@@ -540,6 +543,12 @@ export function agreementServiceBuilder(
         activeConsumerDelegation
       );
 
+      await assertPersonalDataAllowed(
+        [{ fieldId: "consumerNotes", text: agreement.consumerNotes }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
+
       const updatedAgreement: Agreement = {
         ...agreementToBeUpdated.data,
         consumerNotes: agreement.consumerNotes,
@@ -733,6 +742,12 @@ export function agreementServiceBuilder(
       );
 
       validateActiveSuspendedOrPendingAgreement(agreement.data.id, newState);
+
+      await assertPersonalDataAllowed(
+        [{ fieldId: "consumerNotes", text: payload.consumerNotes }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
 
       const updateSeed = createSubmissionUpdateAgreementSeed(
         descriptor,
@@ -1302,6 +1317,12 @@ export function agreementServiceBuilder(
       const consumer = await retrieveTenant(
         agreementToBeRejected.data.consumerId,
         readModelService
+      );
+
+      await assertPersonalDataAllowed(
+        [{ fieldId: "reason", text: rejectionReason }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
       );
 
       const rejectedAgreement: Agreement = {

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { agreementApi } from "pagopa-interop-api-clients";
-import { authRole } from "pagopa-interop-commons";
+import { authRole, personalDataRejectedApiError } from "pagopa-interop-commons";
 import { generateToken, getMockAgreement } from "pagopa-interop-commons-test";
 import { AgreementId, agreementState, generateId } from "pagopa-interop-models";
 import request from "supertest";
@@ -69,6 +69,7 @@ describe("API POST /agreements/{agreementId}/update test", () => {
       error: tenantIsNotTheDelegateConsumer(generateId(), undefined),
       expectedStatus: 403,
     },
+    { error: personalDataRejectedApiError(), expectedStatus: 400 },
   ])(
     "Should return $expectedStatus for $error.code",
     async ({ error, expectedStatus }) => {

@@ -7,6 +7,9 @@ import {
   ReadModelSQLDbConfig,
   ApplicationAuditProducerConfig,
   FeatureFlagAttributeCertifiedDiscreteConfig,
+  FeatureFlagPersonalDataPreventionConfig,
+  PiiValidatorConfig,
+  TokenGenerationConfig,
 } from "pagopa-interop-commons";
 import { z } from "zod";
 
@@ -16,6 +19,9 @@ const AgreementProcessConfig = CommonHTTPServiceConfig.and(EventStoreConfig)
   .and(S3Config)
   .and(SelfCareClientConfig)
   .and(FeatureFlagAttributeCertifiedDiscreteConfig)
+  .and(TokenGenerationConfig)
+  .and(FeatureFlagPersonalDataPreventionConfig)
+  .and(PiiValidatorConfig)
   .and(
     z
       .object({

@@ -1,4 +1,12 @@
-import { initDB, initFileManager, startServer } from "pagopa-interop-commons";
+import { piiValidatorApi } from "pagopa-interop-api-clients";
+import {
+  initDB,
+  initFileManager,
+  startServer,
+  RefreshableInteropToken,
+  InteropTokenGenerator,
+  createPersonalDataPrevention,
+} from "pagopa-interop-commons";
 import {
   agreementReadModelServiceBuilder,
   attributeReadModelServiceBuilder,
@@ -40,7 +48,15 @@ const service = agreementServiceBuilder(
     useSSL: config.eventStoreDbUseSSL,
   }),
   readModelServiceSQL,
-  initFileManager(config)
+  initFileManager(config),
+  createPersonalDataPrevention({
+    interopToken: new RefreshableInteropToken(
+      new InteropTokenGenerator(config)
+    ),
+    transport: piiValidatorApi.createPiiValidatorTransport({
+      baseUrl: config.piiValidatorUrl,
+    }),
+  })
 );
 
 startServer(await createApp(service), config);

@@ -2,7 +2,12 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import type { DeeplyAllowMatchers } from "vitest";
 
-import { genericLogger } from "pagopa-interop-commons";
+import {
+  createPersonalDataPrevention,
+  DetectionTransport,
+  genericLogger,
+  RefreshableInteropToken,
+} from "pagopa-interop-commons";
 import {
   StoredEvent,
   readLastEventByStreamId,
@@ -12,13 +17,24 @@ import {
   readEventByStreamIdAndVersion,
   sortAgreements,
   sortBy,
+  getMockAgreement,
+  getMockDescriptor,
+  getMockEService,
+  getMockTenant,
 } from "pagopa-interop-commons-test";
 import {
   Agreement,
   AgreementEvent,
   AgreementId,
+  AgreementState,
+  ContactId,
+  Descriptor,
   EService,
+  EserviceAttributes,
   Tenant,
+  agreementApprovalPolicy,
+  descriptorState,
+  generateId,
   toAgreementV2,
   AgreementDocumentId,
   Attribute,
@@ -43,7 +59,7 @@ import {
   upsertEService,
   upsertTenant,
 } from "pagopa-interop-readmodel/testUtils";
-import { afterEach, expect, inject } from "vitest";
+import { afterEach, beforeEach, expect, inject, vi } from "vitest";
 
 import { config } from "../src/config/config.js";
 import { agreementServiceBuilder } from "../src/services/agreementService.js";
@@ -78,10 +94,33 @@ const readModelService = readModelServiceBuilderSQL(
   delegationReadModelServiceSQL
 );
 
+const tokenGet = vi.fn();
+export const detectionTransport = vi.fn<DetectionTransport>();
+const realPrevention = createPersonalDataPrevention({
+  transport: detectionTransport,
+  interopToken: { get: tokenGet } as unknown as RefreshableInteropToken,
+});
+export const prevention = {
+  assertAllowed: vi.fn(realPrevention.assertAllowed),
+};
+beforeEach(() => {
+  tokenGet.mockReset().mockResolvedValue({ serialized: "agreement-token" });
+  detectionTransport.mockReset().mockImplementation(async (request) => ({
+    results: request.fields.map(({ fieldId }) => ({
+      fieldId,
+      detectedCategories: [],
+    })),
+  }));
+  vi.mocked(prevention.assertAllowed)
+    .mockReset()
+    .mockImplementation(realPrevention.assertAllowed);
+});
+
 export const agreementService = agreementServiceBuilder(
   postgresDB,
   readModelService,
-  fileManager
+  fileManager,
+  prevention
 );
 const writeAgreementInEventstore = async (
   agreement: Agreement
@@ -134,6 +173,44 @@ export const addOneDelegation = async (
   delegation: Delegation
 ): Promise<void> => {
   await upsertDelegation(readModelDB, delegation, 0);
+};
+
+// An agreement between two new tenants on a published descriptor with manual
+// approval. The consumer has a contactId, so it can submit without a mail.
+export const addAgreementBetweenNewTenants = async (
+  state: AgreementState,
+  certifiedAttributes: EserviceAttributes["certified"] = []
+): Promise<{ agreement: Agreement; consumer: Tenant; producer: Tenant }> => {
+  const producer = getMockTenant();
+  const consumer: Tenant = {
+    ...getMockTenant(),
+    contactId: generateId<ContactId>(),
+    mails: [],
+  };
+  const descriptor: Descriptor = {
+    ...getMockDescriptor(descriptorState.published),
+    agreementApprovalPolicy: agreementApprovalPolicy.manual,
+    attributes: { certified: certifiedAttributes, declared: [], verified: [] },
+  };
+  const eservice = getMockEService(undefined, producer.id, [descriptor]);
+  const agreement: Agreement = {
+    ...getMockAgreement(eservice.id, consumer.id, state),
+    producerId: producer.id,
+    descriptorId: descriptor.id,
+    contract: undefined,
+    certifiedAttributes: [],
+    declaredAttributes: [],
+    verifiedAttributes: [],
+    suspendedByConsumer: undefined,
+    suspendedByProducer: undefined,
+    suspendedByPlatform: false,
+    stamps: {},
+  };
+  await addOneEService(eservice);
+  await addOneTenant(producer);
+  await addOneTenant(consumer);
+  await addOneAgreement(agreement);
+  return { agreement, consumer, producer };
 };
 
 export const readLastAgreementEvent = async (
