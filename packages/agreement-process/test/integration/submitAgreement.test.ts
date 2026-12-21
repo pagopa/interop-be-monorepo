@@ -2562,6 +2562,6 @@ describe("submit agreement", () => {
         { consumerNotes },
         getMockContext({ authData: getMockAuthData() })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(consumerNotes));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });

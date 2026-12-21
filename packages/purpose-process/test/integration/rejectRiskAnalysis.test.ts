@@ -327,7 +327,7 @@ describe("rejectRiskAnalysis", () => {
           authData: getMockAuthData(mockPurpose.consumerId, reviewerId),
         })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(rejectionReason));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 
   it("should propagate an event-store conflict without writing another event", async () => {

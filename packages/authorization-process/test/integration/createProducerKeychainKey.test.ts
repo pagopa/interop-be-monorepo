@@ -455,6 +455,6 @@ describe("createProducerKeychainKey", () => {
         },
         getMockContext({ authData: mockAuthData })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(algWithHyperlink));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });

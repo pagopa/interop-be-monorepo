@@ -122,7 +122,7 @@ describe("API PATCH /producerKeychains/{producerKeychainId}", () => {
       ),
       status: 403,
     },
-    { error: hyperlinkDetectionError("https://example.com"), status: 400 },
+    { error: hyperlinkDetectionError(), status: 400 },
     {
       error: eventConflictError(generateId(), producerKeychain.data.id, 0),
       status: 409,

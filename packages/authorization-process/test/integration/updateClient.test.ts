@@ -302,7 +302,7 @@ describe("updateClient", () => {
           { clientId: client.id, seed },
           getMockContext({ authData: getMockAuthData(client.consumerId) })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError("https://example.com"));
+      ).rejects.toThrowError(hyperlinkDetectionError());
       expect(await readEvents(client)).toHaveLength(1);
     }
   );

@@ -708,6 +708,6 @@ describe("rejectPurposeVersion", () => {
         },
         getMockContext({ authData: getMockAuthData(mockEService.producerId) })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(rejectionReason));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });

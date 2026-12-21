@@ -301,7 +301,7 @@ describe("updateProducerKeychain", () => {
             authData: getMockAuthData(producerKeychain.producerId),
           })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError("https://example.com"));
+      ).rejects.toThrowError(hyperlinkDetectionError());
       expect(await readEvents(producerKeychain)).toHaveLength(1);
     }
   );

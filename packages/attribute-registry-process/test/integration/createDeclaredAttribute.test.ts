@@ -169,7 +169,7 @@ describe("declared attribute creation", () => {
           seed(),
           getMockContext({ authData: getMockAuthData(mockTenant.id) })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError(text));
+      ).rejects.toThrowError(hyperlinkDetectionError());
     }
   );
   it("should NOT throw hyperlinkDetectionError when a field contains a bare domain", async () => {

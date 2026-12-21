@@ -620,6 +620,6 @@ describe("create risk analysis", () => {
         riskAnalysisSeed,
         getMockContext({ authData: getMockAuthData(producer.id) })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(riskAnalysisName));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });

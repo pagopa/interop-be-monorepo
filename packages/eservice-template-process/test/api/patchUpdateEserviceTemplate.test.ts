@@ -191,7 +191,7 @@ describe("PATCH /templates/{templateId} router test", () => {
       expectedStatus: 409,
     },
     {
-      error: hyperlinkDetectionError("https://example.com"),
+      error: hyperlinkDetectionError(),
       expectedStatus: 400,
     },
   ])(

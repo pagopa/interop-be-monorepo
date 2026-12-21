@@ -49,6 +49,6 @@ export function validateNoHyperlinksSafe(
   customError?: Error
 ): void {
   if (containsHyperlink(text) && text) {
-    throw customError || hyperlinkDetectionError(text);
+    throw customError || hyperlinkDetectionError();
   }
 }

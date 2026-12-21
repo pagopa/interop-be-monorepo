@@ -62,7 +62,7 @@ describe("certified discrete attribute creation", () => {
           seed,
           getMockContext({ authData: getMockAuthData(tenant.id) })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError(text));
+      ).rejects.toThrowError(hyperlinkDetectionError());
       await expect(
         postgresDB.any("SELECT 1 FROM attribute.events LIMIT 1")
       ).resolves.toEqual([]);

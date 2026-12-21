@@ -474,7 +474,7 @@ describe("create eservice", () => {
           },
           getMockContext({ authData: getMockAuthData(mockEService.producerId) })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError(text));
+      ).rejects.toThrowError(hyperlinkDetectionError());
     }
   );
 });

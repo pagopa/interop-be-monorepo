@@ -1078,7 +1078,7 @@ describe("update eserviceTemplate", () => {
           { technology: "SOAP", ...seed },
           getMockContextM2MAdmin({ organizationId: template.creatorId })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError(text));
+      ).rejects.toThrowError(hyperlinkDetectionError());
       expect(deleteSpy).not.toHaveBeenCalled();
       expect((await readLastEserviceTemplateEvent(template.id)).version).toBe(
         "0"

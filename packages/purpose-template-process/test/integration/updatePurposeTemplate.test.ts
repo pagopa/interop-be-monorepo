@@ -385,7 +385,7 @@ describe("updatePurposeTemplate", () => {
           authData: getMockAuthData(existingPurposeTemplate.creatorId),
         })
       )
-    ).rejects.toThrow(hyperlinkDetectionError(hyperlinkText));
+    ).rejects.toThrow(hyperlinkDetectionError());
   });
 
   it("Should not trigger duplicate title check when updating with case-insensitive same title", async () => {

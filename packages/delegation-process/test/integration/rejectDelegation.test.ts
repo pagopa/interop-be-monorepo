@@ -177,6 +177,6 @@ describe.each([
 
     await expect(
       rejectFn(delegation.id, rejectionReason, getMockContext({ authData }))
-    ).rejects.toThrowError(hyperlinkDetectionError(rejectionReason));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });

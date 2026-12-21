@@ -183,7 +183,7 @@ describe("API POST /purposeTemplates/:id/riskAnalysis/answers", () => {
 
     purposeTemplateService.createRiskAnalysisAnswer = vi
       .fn()
-      .mockRejectedValue(hyperlinkDetectionError(textWithHyperlink));
+      .mockRejectedValue(hyperlinkDetectionError());
 
     const token = generateToken(authRole.ADMIN_ROLE);
     const res = await makeRequest(token, requestWithHyperlink);
@@ -215,7 +215,7 @@ describe("API POST /purposeTemplates/:id/riskAnalysis/answers", () => {
       expectedStatus: HTTP_STATUS_CONFLICT,
     },
     {
-      error: hyperlinkDetectionError("Invalid hyperlink in answer"),
+      error: hyperlinkDetectionError(),
       expectedStatus: HTTP_STATUS_BAD_REQUEST,
     },
     {

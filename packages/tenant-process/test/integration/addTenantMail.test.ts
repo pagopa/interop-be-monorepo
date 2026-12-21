@@ -305,7 +305,7 @@ describe("addTenantMail", async () => {
           authData: getMockAuthData(mockTenant.id),
         })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(description));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 
   it("Should throw tenantMailsNotAllowed when tenant events V3 are enabled", async () => {

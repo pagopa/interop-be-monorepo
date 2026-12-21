@@ -132,7 +132,7 @@ describe("createConsumerClient", () => {
           { clientSeed: seed() },
           getMockContext({ authData: getMockAuthData(organizationId) })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError(text));
+      ).rejects.toThrowError(hyperlinkDetectionError());
     }
   );
 });

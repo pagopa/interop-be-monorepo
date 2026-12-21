@@ -464,13 +464,12 @@ export function tokenGenerationError(
   });
 }
 
-export function hyperlinkDetectionError(
-  text: string
-): ApiError<CommonErrorCodes> {
+// The text is left out: it can hold personal data and the detail is logged.
+export function hyperlinkDetectionError(): ApiError<CommonErrorCodes> {
   return new ApiError({
     code: "hyperlinkDetectionError",
     title: "Hyperlink not allowed",
-    detail: `Hyperlink detected in text ${text}`,
+    detail: "Hyperlink detected in text",
   });
 }
 

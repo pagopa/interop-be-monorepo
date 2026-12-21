@@ -789,7 +789,7 @@ describe("createPurpose", () => {
             ),
           })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError(text));
+      ).rejects.toThrowError(hyperlinkDetectionError());
     }
   );
   it("should throw riskAnalysisValidationFailed with unexpectedFieldHyperlinkError when a freeText answer contains a hyperlink", async () => {

@@ -511,6 +511,6 @@ describe("reject agreement", () => {
         rejectionReason,
         getMockContext({ authData })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(rejectionReason));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });

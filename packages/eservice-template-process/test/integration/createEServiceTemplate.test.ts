@@ -244,7 +244,7 @@ describe("create eservice template", () => {
             authData: getMockAuthData(mockEServiceTemplate.creatorId),
           })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError(text));
+      ).rejects.toThrowError(hyperlinkDetectionError());
     }
   );
 });

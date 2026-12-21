@@ -1529,6 +1529,6 @@ describe("createPurposeFromTemplate", () => {
           ),
         })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(purposeDescription));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });
