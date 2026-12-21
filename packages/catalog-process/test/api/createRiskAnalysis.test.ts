@@ -99,7 +99,7 @@ describe("API /eservices/{eServiceId}/riskAnalysis authorization test", () => {
 
   it.each([
     {
-      error: riskAnalysisDuplicated("riskAnalysName", mockEService.id),
+      error: riskAnalysisDuplicated(mockEService.id),
       expectedStatus: 409,
     },
     {

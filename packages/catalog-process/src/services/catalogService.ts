@@ -3486,10 +3486,7 @@ export function catalogServiceBuilder(
       );
 
       if (isDuplicateRiskAnalysis) {
-        throw riskAnalysisDuplicated(
-          eserviceRiskAnalysisSeed.name,
-          eservice.data.id
-        );
+        throw riskAnalysisDuplicated(eservice.data.id);
       }
 
       const formToValidate: RiskAnalysisFormToValidate = {
@@ -3588,10 +3585,7 @@ export function catalogServiceBuilder(
       );
 
       if (isDuplicateRiskAnalysis) {
-        throw riskAnalysisDuplicated(
-          eserviceRiskAnalysisSeed.name,
-          eservice.data.id
-        );
+        throw riskAnalysisDuplicated(eservice.data.id);
       }
 
       const formToValidate: RiskAnalysisFormToValidate = {

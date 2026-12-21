@@ -79,7 +79,7 @@ describe("API /eservices/{eServiceId}/riskAnalysis/{riskAnalysisId} authorizatio
 
   it.each([
     {
-      error: riskAnalysisDuplicated(riskAnalysis.name, mockEService.id),
+      error: riskAnalysisDuplicated(mockEService.id),
       expectedStatus: 409,
     },
     {

@@ -54,11 +54,11 @@ export function eserviceTemplateNameConflict(
 }
 
 export function riskAnalysisDuplicated(
-  riskAnalysisName: string,
   eserviceId: EServiceId
 ): ApiError<ErrorCodes> {
+  // The name is left out: it is checked for personal data only after this error.
   return new ApiError({
-    detail: `A Risk Analysis with name ${riskAnalysisName} already exists for EService ${eserviceId}`,
+    detail: `A Risk Analysis with the same name already exists for EService ${eserviceId}`,
     code: "riskAnalysisDuplicated",
     title: "Duplicated risk analysis name",
   });
