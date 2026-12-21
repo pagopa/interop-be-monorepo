@@ -39,7 +39,7 @@ import { applyAgreementEvent } from "./adapters/agreementAdapter.js";
 import { applyAttributeEvent } from "./adapters/attributeAdapter.js";
 import {
   applyAuthorizationEvent,
-  authorizationEntity,
+  entityWithClientKeys,
   AuthorizationState,
   emptyAuthorizationState,
 } from "./adapters/authorizationAdapter.js";
@@ -68,7 +68,6 @@ export type EntityKind =
   | "eserviceTemplate"
   | "purposeTemplate";
 
-/** An event decoded with its codec, as stored at a version of a stream. */
 export type DecodedEvent = {
   version: number;
   type: string;
@@ -77,7 +76,6 @@ export type DecodedEvent = {
   data: object;
 };
 
-/** An event ready to be stored: type, event version and payload. */
 export type EncodableEvent = {
   type: string;
   eventVersion: number;
@@ -85,24 +83,21 @@ export type EncodableEvent = {
   data: object;
 };
 
-/** The state of an entity at the head of its stream. */
-type Reconstruction = {
+type StateAtHead = {
   entityKind: EntityKind;
   entityId: string;
-  /** The domain model of the entity, as the read models store it. */
   entity: unknown;
   deleted: boolean;
   toMaintenance: (remediationId: string) => EncodableEvent;
 };
 
+type CodecsByVersionAndType = ReadonlyMap<string, IMessageType<object>>;
+
 export type Domain = {
   name: DomainName;
-  /** Event types and versions in the domain union, with their codec. */
-  codecs: ReadonlyMap<string, IMessageType<object>>;
-  /** The maintenance event types, to recognize them in the streams. */
-  maintenanceTypes: ReadonlySet<string>;
-  /** The state at the last event; throws StateAdapterError on bad streams. */
-  reconstruct: (events: readonly DecodedEvent[]) => Reconstruction;
+  codecs: CodecsByVersionAndType;
+  maintenanceEventTypes: ReadonlySet<string>;
+  reconstructStateAtHead: (events: readonly DecodedEvent[]) => StateAtHead;
 };
 
 export const codecKey = (eventVersion: number, type: string): string =>
@@ -113,15 +108,13 @@ type EventUnion = z.ZodDiscriminatedUnion<
   Array<z.ZodObject<{ type: z.ZodLiteral<string> } & z.ZodRawShape>>
 >;
 
-/**
- * Builds the codecs of a domain from its zod unions: the generated message
- * of event `<type>` at version `<n>` is named `<type>V<n>` by convention.
- * The packages expected for the domain guard against homonyms.
- */
+const conventionalMessageName = (type: string, eventVersion: number): string =>
+  `${type}V${eventVersion}`;
+
 function buildCodecs(
   unions: Array<{ eventVersion: number; union: EventUnion }>,
-  packages: readonly string[],
-  aliases: Record<string, string> = {}
+  expectedProtoPackages: readonly string[],
+  messageNamesOutsideConvention: Record<string, string> = {}
 ): Map<string, IMessageType<object>> {
   const generated = models as unknown as Record<string, unknown>;
   return new Map(
@@ -129,7 +122,8 @@ function buildCodecs(
       union.options.map((option) => {
         const type = option.shape.type.value;
         const messageName =
-          aliases[codecKey(eventVersion, type)] ?? `${type}V${eventVersion}`;
+          messageNamesOutsideConvention[codecKey(eventVersion, type)] ??
+          conventionalMessageName(type, eventVersion);
         const messageType = generated[messageName] as
           | IMessageType<object>
           | undefined;
@@ -140,7 +134,7 @@ function buildCodecs(
         if (
           messageType === undefined ||
           typePackage === undefined ||
-          !packages.includes(typePackage)
+          !expectedProtoPackages.includes(typePackage)
         ) {
           throw new Error(`No codec for ${type} v${eventVersion}`);
         }
@@ -152,7 +146,6 @@ function buildCodecs(
 
 const asUnion = (union: unknown): EventUnion => union as EventUnion;
 
-/** The events of a stream as the domain union, to apply the adapters. */
 const asDomainEvent = <T>({ type, eventVersion, data }: DecodedEvent): T =>
   ({ type, event_version: eventVersion, data }) as T;
 
@@ -195,8 +188,8 @@ function simpleDomain<E extends { id: string }, D>(params: {
   return {
     name: params.name,
     codecs: params.codecs,
-    maintenanceTypes: maintenanceTypesOf(params.codecs),
-    reconstruct: (events) => {
+    maintenanceEventTypes: maintenanceTypesOf(params.codecs),
+    reconstructStateAtHead: (events) => {
       const state = lastState(events, emptyState<E>(), (s, event) =>
         params.apply(s, asDomainEvent<D>(event))
       );
@@ -212,6 +205,17 @@ function simpleDomain<E extends { id: string }, D>(params: {
     },
   };
 }
+
+const maintenanceV1 = <T extends object>(
+  type: string,
+  messageType: IMessageType<T>,
+  data: T
+): EncodableEvent => ({
+  type,
+  eventVersion: 1,
+  messageType: messageType as IMessageType<object>,
+  data,
+});
 
 const maintenanceV2 = <T extends object>(
   type: string,
@@ -234,7 +238,6 @@ export const eserviceDomain = simpleDomain({
     ],
     ["eservice", "eservice.v2"],
     {
-      // The only event whose message does not follow the convention.
       [codecKey(2, "EServiceDescriptorRestoredToDraftByRevokedDelegation")]:
         "EServiceDescriptorUpdatedByRevokedDelegationV2",
     }
@@ -294,13 +297,12 @@ export const attributeDomain = simpleDomain({
     ["attribute"]
   ),
   apply: applyAttributeEvent,
-  // Attribute has only V1 events: its maintenance is V1 too.
-  maintenance: (attribute, remediationId, deleted) => ({
-    type: "MaintenanceAttributeRemediated",
-    eventVersion: 1,
-    messageType: MaintenanceAttributeRemediatedV1 as IMessageType<object>,
-    data: { remediationId, attribute: toAttributeV1(attribute), deleted },
-  }),
+  maintenance: (attribute, remediationId, deleted) =>
+    maintenanceV1(
+      "MaintenanceAttributeRemediated",
+      MaintenanceAttributeRemediatedV1,
+      { remediationId, attribute: toAttributeV1(attribute), deleted }
+    ),
 });
 
 export const delegationDomain = simpleDomain({
@@ -370,15 +372,15 @@ const authorizationCodecs = buildCodecs(
 export const authorizationDomain: Domain = {
   name: "authorization",
   codecs: authorizationCodecs,
-  maintenanceTypes: maintenanceTypesOf(authorizationCodecs),
-  reconstruct: (events) => {
+  maintenanceEventTypes: maintenanceTypesOf(authorizationCodecs),
+  reconstructStateAtHead: (events) => {
     const state = lastState<AuthorizationState>(
       events,
       emptyAuthorizationState(),
       (s, event) =>
         applyAuthorizationEvent(s, asDomainEvent<AuthorizationEvent>(event))
     );
-    const entity = authorizationEntity(state);
+    const entity = entityWithClientKeys(state);
     if (entity === undefined) {
       throw new StateAdapterError("No complete state in the stream");
     }

@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { replaceableFields } from "../src/allowlist.js";
 import { allDomains } from "../src/domains.js";
-import { collectMessageTypes } from "../src/walker.js";
+import { collectReachableMessageTypes } from "../src/walker.js";
 
-const reachableTypes = collectMessageTypes(
+const reachableTypes = collectReachableMessageTypes(
   allDomains.flatMap(({ codecs }) => [...codecs.values()])
 );
 
@@ -52,8 +52,37 @@ describe("allowlist", () => {
     "attribute.AttributeV1.code",
     "attribute.AttributeV1.origin",
     "agreement.v2.AgreementDocumentV2.name",
-  ])("excludes %s", (path) => {
-    expect(replaceableFields.has(path)).toBe(false);
+  ])(
+    "excludes %s: identifiers, file names, URLs and keys are not free text",
+    (path) => {
+      expect(replaceableFields.has(path)).toBe(false);
+    }
+  );
+
+  it("has no prettyName for purpose version documents, which do not have one", () => {
+    expect(reachableTypes.has("purpose.v2.PurposeVersionDocumentV2")).toBe(
+      true
+    );
+    expect(reachableTypes.has("purpose.PurposeVersionDocumentV1")).toBe(true);
+    expect(stringFieldsOf("purpose.v2.PurposeVersionDocumentV2")).not.toContain(
+      "prettyName"
+    );
+    expect(stringFieldsOf("purpose.PurposeVersionDocumentV1")).not.toContain(
+      "prettyName"
+    );
+  });
+
+  it("lists the messages shared across domains once, under the package that defines them", () => {
+    expect(
+      [...replaceableFields].filter((path) =>
+        /^eservice\.template\.v2\.EService(Document|RiskAnalysis(Single|Multi)Answer)V2\./.test(
+          path
+        )
+      )
+    ).toEqual([]);
+    expect(replaceableFields).toContain(
+      "eservice.v2.EServiceDocumentV2.prettyName"
+    );
   });
 
   it("does not cover the out-of-scope domains", () => {

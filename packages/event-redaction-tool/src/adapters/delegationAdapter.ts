@@ -7,14 +7,13 @@ import { match } from "ts-pattern";
 
 import {
   EntityState,
-  markedDeleted,
+  markedDeletedKeepingLastState,
   replaced,
   requirePresent,
 } from "./state.js";
 
 type DelegationState = EntityState<Delegation>;
 
-/** Delegations have only V2 events, never deleted, all complete. */
 export function applyDelegationEvent(
   _state: DelegationState,
   event: DelegationEvent
@@ -24,7 +23,9 @@ export function applyDelegationEvent(
   );
   return match(event)
     .with({ type: "MaintenanceDelegationRemediated" }, ({ data }) =>
-      data.deleted ? markedDeleted(delegation) : replaced(delegation)
+      data.deleted
+        ? markedDeletedKeepingLastState(delegation)
+        : replaced(delegation)
     )
     .otherwise(() => replaced(delegation));
 }

@@ -106,7 +106,6 @@ export async function readEvents(
   }));
 }
 
-/** A logger that records the messages, to check what is logged. */
 export function recordingLogger(): JobLogger & { messages: string[] } {
   const messages: string[] = [];
   return {

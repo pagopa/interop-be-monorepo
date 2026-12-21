@@ -27,41 +27,33 @@ import {
   upsertBy,
 } from "./state.js";
 
-/**
- * Client and producer keychain share the authorization event store; the
- * kind of a stream is fixed by its first event.
- */
 type AuthorizationEntity =
   | { kind: "client"; client: Client }
   | { kind: "producerKeychain"; producerKeychain: ProducerKeychain };
 
-/**
- * `ClientV1` has no keys: the keys of V1 clients are kept in a separate
- * list, which survives the V1 events with the complete client and is
- * replaced only by a V2 event.
- */
 export type AuthorizationState = EntityState<AuthorizationEntity> & {
-  clientKeys: Key[];
+  clientKeysMissingFromClientV1: Key[];
 };
 
 export const emptyAuthorizationState = (): AuthorizationState => ({
   entity: undefined,
   deleted: false,
-  clientKeys: [],
+  clientKeysMissingFromClientV1: [],
 });
 
-/** The EC keys are discarded, as the V1 writers do. */
 export const isEcKey = (encodedPem: string): boolean =>
   createJWK({ pemKeyBase64: encodedPem, strictCheck: false }).kty === "EC";
 
-/** The entity of the state, with the accumulated V1 keys for clients. */
-export function authorizationEntity(
+export function entityWithClientKeys(
   state: AuthorizationState
 ): AuthorizationEntity | undefined {
   return state.entity?.kind === "client"
     ? {
         kind: "client",
-        client: { ...state.entity.client, keys: state.clientKeys },
+        client: {
+          ...state.entity.client,
+          keys: state.clientKeysMissingFromClientV1,
+        },
       }
     : state.entity;
 }
@@ -109,7 +101,7 @@ function applyAuthorizationEventV2(
         ),
       },
       deleted,
-      clientKeys: [],
+      clientKeysMissingFromClientV1: [],
     };
   }
 
@@ -119,7 +111,7 @@ function applyAuthorizationEventV2(
   return {
     entity: { kind: "client", client },
     deleted,
-    clientKeys: client.keys,
+    clientKeysMissingFromClientV1: client.keys,
   };
 }
 
@@ -135,7 +127,7 @@ function applyAuthorizationEventV1(
         kind: "client",
         client: fromClientV1(requirePresent(data.client, "client", type)),
       }),
-      clientKeys: state.clientKeys,
+      clientKeysMissingFromClientV1: state.clientKeysMissingFromClientV1,
     }))
     .with({ type: "UserAdded" }, ({ type, data }) =>
       updateClient(state, type, (client) => ({
@@ -170,14 +162,14 @@ function applyAuthorizationEventV1(
     )
     .with({ type: "KeysAdded" }, ({ type, data }) => {
       requireEntity(state, type);
-      const added = data.keys
+      const addedKeysWithoutEcLikeV1Writers = data.keys
         .flatMap(({ value }) => (value ? [fromKeyV1(value)] : []))
         .filter(({ encodedPem }) => !isEc(encodedPem));
       return {
         ...state,
-        clientKeys: added.reduce(
+        clientKeysMissingFromClientV1: addedKeysWithoutEcLikeV1Writers.reduce(
           (keys, key) => upsertBy(keys, key, ({ kid }) => kid),
-          state.clientKeys
+          state.clientKeysMissingFromClientV1
         ),
       };
     })
@@ -185,17 +177,21 @@ function applyAuthorizationEventV1(
       requireEntity(state, type);
       return {
         ...state,
-        clientKeys: state.clientKeys.filter(({ kid }) => kid !== data.keyId),
+        clientKeysMissingFromClientV1:
+          state.clientKeysMissingFromClientV1.filter(
+            ({ kid }) => kid !== data.keyId
+          ),
       };
     })
     .with({ type: "KeyRelationshipToUserMigrated" }, ({ type, data }) => {
       requireEntity(state, type);
       return {
         ...state,
-        clientKeys: state.clientKeys.map((key) =>
-          key.kid === data.keyId
-            ? { ...key, userId: unsafeBrandId<UserId>(data.userId) }
-            : key
+        clientKeysMissingFromClientV1: state.clientKeysMissingFromClientV1.map(
+          (key) =>
+            key.kid === data.keyId
+              ? { ...key, userId: unsafeBrandId<UserId>(data.userId) }
+              : key
         ),
       };
     })
@@ -209,7 +205,7 @@ function applyAuthorizationEventV1(
     .with({ type: "ClientDeleted" }, ({ type }) => ({
       entity: requireEntity(state, type),
       deleted: true,
-      clientKeys: state.clientKeys,
+      clientKeysMissingFromClientV1: state.clientKeysMissingFromClientV1,
     }))
     .exhaustive();
 }

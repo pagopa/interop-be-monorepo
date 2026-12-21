@@ -23,7 +23,12 @@ import {
   purposeDomain,
   purposeTemplateDomain,
 } from "../src/domains.js";
-import { planStream, StoredEvent } from "../src/streamPlanner.js";
+import {
+  planStream,
+  Remediation,
+  StoredEvent,
+  StreamPlan,
+} from "../src/streamPlanner.js";
 
 const PII = "Mario Rossi";
 const rules = [{ searchText: PII, replacementText: "[REDACTED]" }];
@@ -90,9 +95,9 @@ describe("domains", () => {
 
   it("knows the maintenance event of every domain", () => {
     expect(
-      allDomains.map(({ name, maintenanceTypes }) => [
+      allDomains.map(({ name, maintenanceEventTypes }) => [
         name,
-        [...maintenanceTypes],
+        [...maintenanceEventTypes],
       ])
     ).toEqual([
       ["eservice", ["MaintenanceEServiceRemediated"]],
@@ -112,6 +117,11 @@ describe("domains", () => {
     ]);
   });
 });
+
+const expectRemediation = (plan: StreamPlan): Remediation => {
+  expect(plan.kind).toBe("remediate");
+  return plan as Remediation;
+};
 
 describe("planStream", () => {
   const eservice = getMockEService();
@@ -139,35 +149,44 @@ describe("planStream", () => {
       rules,
       remediationId,
     });
-    expect(plan).toMatchObject({
-      headVersion: 0,
-      updates: [],
-      maintenance: undefined,
+    expect(plan).toEqual({
+      kind: "nothingToRemediate",
+      streamId: eservice.id,
+      outOfAllowlist: [],
+      alreadyRemediated: false,
     });
   });
 
   it("rewrites the history and builds the maintenance from the redacted state", () => {
-    const plan = planStream({
-      domain: eserviceDomain,
-      streamId: eservice.id,
-      events: [
-        nameUpdated(`by ${PII}`, "older", 0),
-        nameUpdated("clean", `by ${PII}`, 1),
-      ],
-      rules,
-      remediationId,
-    });
+    const plan = expectRemediation(
+      planStream({
+        domain: eserviceDomain,
+        streamId: eservice.id,
+        events: [
+          nameUpdated(`by ${PII}`, "older", 0),
+          nameUpdated("clean", `by ${PII}`, 1),
+        ],
+        rules,
+        remediationId,
+      })
+    );
 
-    expect(plan.updates.map(({ version }) => version)).toEqual([0, 1]);
-    expect(plan.headPayloadChanged).toBe(true);
-    const first = EServiceNameUpdatedV2.fromBinary(plan.updates[0].data);
+    expect(plan.rewrittenPayloads.map(({ version }) => version)).toEqual([
+      0, 1,
+    ]);
+    expect(plan.headPayloadRewritten).toBe(true);
+    const first = EServiceNameUpdatedV2.fromBinary(
+      plan.rewrittenPayloads[0].data
+    );
     expect(first.eservice?.name).toBe("by [REDACTED]");
-    const second = EServiceNameUpdatedV2.fromBinary(plan.updates[1].data);
+    const second = EServiceNameUpdatedV2.fromBinary(
+      plan.rewrittenPayloads[1].data
+    );
     expect(second.oldName).toBe("by [REDACTED]");
 
-    expect(plan.maintenance?.type).toBe("MaintenanceEServiceRemediated");
+    expect(plan.maintenance.type).toBe("MaintenanceEServiceRemediated");
     const maintenance = MaintenanceEServiceRemediatedV2.fromBinary(
-      plan.maintenance!.messageType.toBinary(plan.maintenance!.data)
+      plan.maintenance.messageType.toBinary(plan.maintenance.data)
     );
     expect(maintenance).toMatchObject({
       remediationId,
@@ -177,18 +196,20 @@ describe("planStream", () => {
   });
 
   it("does not flag the head when only the history changes", () => {
-    const plan = planStream({
-      domain: eserviceDomain,
-      streamId: eservice.id,
-      events: [
-        nameUpdated(`by ${PII}`, "older", 0),
-        nameUpdated("clean", "older", 1),
-      ],
-      rules,
-      remediationId,
-    });
-    expect(plan.updates.map(({ version }) => version)).toEqual([0]);
-    expect(plan.headPayloadChanged).toBe(false);
+    const plan = expectRemediation(
+      planStream({
+        domain: eserviceDomain,
+        streamId: eservice.id,
+        events: [
+          nameUpdated(`by ${PII}`, "older", 0),
+          nameUpdated("clean", "older", 1),
+        ],
+        rules,
+        remediationId,
+      })
+    );
+    expect(plan.rewrittenPayloads.map(({ version }) => version)).toEqual([0]);
+    expect(plan.headPayloadRewritten).toBe(false);
   });
 
   it("reports occurrences outside the allowlist without rewriting them", () => {
@@ -213,8 +234,7 @@ describe("planStream", () => {
       rules,
       remediationId,
     });
-    expect(plan.updates).toEqual([]);
-    expect(plan.maintenance).toBeUndefined();
+    expect(plan.kind).toBe("nothingToRemediate");
     expect(plan.outOfAllowlist).toEqual([
       {
         version: 0,
@@ -226,30 +246,32 @@ describe("planStream", () => {
 
   it("rebuilds a V1 deleted e-service from its last complete state", () => {
     const v1 = toEServiceV1({ ...eservice, description: `for ${PII}` });
-    const plan = planStream({
-      domain: eserviceDomain,
-      streamId: eservice.id,
-      events: [
-        stored(
-          eservice.id,
-          0,
-          "EServiceAdded",
-          1,
-          EServiceAddedV1.toBinary({ eservice: v1 })
-        ),
-        stored(
-          eservice.id,
-          1,
-          "EServiceDeleted",
-          1,
-          EServiceDeletedV1.toBinary({ eserviceId: eservice.id })
-        ),
-      ],
-      rules,
-      remediationId,
-    });
-    expect(plan.updates.map(({ version }) => version)).toEqual([0]);
-    expect(plan.maintenance?.data).toMatchObject({
+    const plan = expectRemediation(
+      planStream({
+        domain: eserviceDomain,
+        streamId: eservice.id,
+        events: [
+          stored(
+            eservice.id,
+            0,
+            "EServiceAdded",
+            1,
+            EServiceAddedV1.toBinary({ eservice: v1 })
+          ),
+          stored(
+            eservice.id,
+            1,
+            "EServiceDeleted",
+            1,
+            EServiceDeletedV1.toBinary({ eserviceId: eservice.id })
+          ),
+        ],
+        rules,
+        remediationId,
+      })
+    );
+    expect(plan.rewrittenPayloads.map(({ version }) => version)).toEqual([0]);
+    expect(plan.maintenance.data).toMatchObject({
       deleted: true,
       eservice: { id: eservice.id, description: "for [REDACTED]" },
     });
@@ -275,8 +297,8 @@ describe("planStream", () => {
       remediationId,
     });
     expect(plan).toMatchObject({
+      kind: "nothingToRemediate",
       alreadyRemediated: true,
-      maintenance: undefined,
     });
     expect(
       planStream({
@@ -285,8 +307,8 @@ describe("planStream", () => {
         events: [nameUpdated("clean", "older", 0), maintenance],
         rules,
         remediationId: "REM-2",
-      }).alreadyRemediated
-    ).toBe(false);
+      })
+    ).toMatchObject({ kind: "nothingToRemediate", alreadyRemediated: false });
   });
 
   it("fails on an event type without codec", () => {

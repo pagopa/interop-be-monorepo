@@ -11,7 +11,7 @@ import { match } from "ts-pattern";
 
 import {
   EntityState,
-  markedDeleted,
+  markedDeletedKeepingLastState,
   replaced,
   requireEntity,
   requirePresent,
@@ -30,7 +30,6 @@ export function applyPurposeEvent(
     .exhaustive();
 }
 
-/** Every V2 event carries the complete purpose. */
 function applyPurposeEventV2(event: PurposeEventV2): PurposeState {
   const purpose = fromPurposeV2(
     requirePresent(event.data.purpose, "purpose", event.type)
@@ -40,10 +39,10 @@ function applyPurposeEventV2(event: PurposeEventV2): PurposeState {
       { type: "DraftPurposeDeleted" },
       { type: "WaitingForApprovalPurposeDeleted" },
       { type: "PurposeDeletedByRevokedDelegation" },
-      () => markedDeleted(purpose)
+      () => markedDeletedKeepingLastState(purpose)
     )
     .with({ type: "MaintenancePurposeRemediated" }, ({ data }) =>
-      data.deleted ? markedDeleted(purpose) : replaced(purpose)
+      data.deleted ? markedDeletedKeepingLastState(purpose) : replaced(purpose)
     )
     .otherwise(() => replaced(purpose));
 }
@@ -86,7 +85,7 @@ function applyPurposeEventV1(
       });
     })
     .with({ type: "PurposeDeleted" }, ({ type }) =>
-      markedDeleted(requireEntity(state, type))
+      markedDeletedKeepingLastState(requireEntity(state, type))
     )
     .exhaustive();
 }

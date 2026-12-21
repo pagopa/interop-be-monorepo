@@ -1,7 +1,3 @@
-/**
- * Errors of the remediation job. Messages carry only technical identifiers
- * (domain, stream, version, field paths), never payload values or rules.
- */
 export class RemediationError extends Error {
   constructor(
     public readonly code: string,
@@ -17,6 +13,9 @@ export const inputValidationError = (issues: string[]): RemediationError =>
     "inputValidationError",
     `Invalid remediation input: ${issues.join("; ")}`
   );
+
+export const invalidJsonWithoutQuotingContentError = (): RemediationError =>
+  inputValidationError(["<root>: invalid JSON"]);
 
 export const nonIdempotentRulesError = (): RemediationError =>
   new RemediationError(
@@ -78,11 +77,7 @@ export const maxAttemptsExceededError = (
     `Stream ${streamId} of ${domain} not remediated after ${attempts} attempts`
   );
 
-/**
- * Describes an error without risking to log payload values: only our own
- * errors keep their message, the others are reduced to name and code.
- */
-export const describeSafely = (error: unknown): string => {
+export const describeWithoutPayloadValues = (error: unknown): string => {
   if (error instanceof RemediationError) {
     return `${error.code}: ${error.message}`;
   }

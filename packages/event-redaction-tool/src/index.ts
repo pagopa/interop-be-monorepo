@@ -2,7 +2,7 @@ import { logger } from "pagopa-interop-commons";
 import { generateId } from "pagopa-interop-models";
 
 import { EventRedactionToolConfig } from "./config/config.js";
-import { describeSafely } from "./errors.js";
+import { describeWithoutPayloadValues } from "./errors.js";
 import { eventStorePool } from "./eventStorePool.js";
 import { eventStoresInScope } from "./eventStores.js";
 import { runRedactionJob } from "./redactionJob.js";
@@ -14,7 +14,6 @@ const config = EventRedactionToolConfig.parse(process.env);
 const pool = eventStorePool(config);
 
 try {
-  // The rules are never logged: only the remediation id.
   const input = await loadRemediationInput(config.remediationInputPath);
   loggerInstance.info(
     `Starting remediation ${input.remediationId} in ${config.remediationMode} mode with ${input.rules.length} rule(s)`
@@ -30,7 +29,9 @@ try {
     logger: loggerInstance,
   });
 } catch (error) {
-  loggerInstance.error(`Event redaction failed: ${describeSafely(error)}`);
+  loggerInstance.error(
+    `Event redaction failed: ${describeWithoutPayloadValues(error)}`
+  );
   process.exitCode = 1;
 } finally {
   await pool.end();

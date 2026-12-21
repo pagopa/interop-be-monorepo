@@ -4,15 +4,15 @@ import { RemediationMode } from "./config/config.js";
 import { Domain } from "./domains.js";
 import { maxAttemptsExceededError, verificationError } from "./errors.js";
 import {
-  appendEvent,
+  appendEventAtNextVersion,
   listStreamIds,
   readStream,
   readStreams,
-  updatePayloads,
+  rewritePayloadsKeepingMetadata,
   VersionConflict,
 } from "./eventStoreRepository.js";
 import { RemediationInput } from "./rules.js";
-import { planStream, StreamPlan } from "./streamPlanner.js";
+import { planStream, Remediation, StreamPlan } from "./streamPlanner.js";
 
 export type JobLogger = {
   info: (message: string) => void;
@@ -30,11 +30,12 @@ export type RedactionJobParams = {
   scanPageSize: number;
   correlationId: string;
   logger: JobLogger;
-  /** Test hook, called in the transaction right before the maintenance. */
-  beforeAppend?: (store: EventStore, streamId: string) => Promise<void>;
+  beforeAppendingMaintenanceInTransaction?: (
+    store: EventStore,
+    streamId: string
+  ) => Promise<void>;
 };
 
-/** Counters of a run: no values, no rules, only numbers. */
 type RedactionSummary = {
   mode: RemediationMode;
   streamsScanned: number;
@@ -65,16 +66,6 @@ const emptySummary = (mode: RemediationMode): RedactionSummary => ({
 
 /* eslint-disable functional/immutable-data */
 
-/**
- * Scans every stream of every event store in scope and, in apply mode,
- * remediates the streams that contain the searched texts in allowlisted
- * fields: one transaction per stream. The scan only detects the streams:
- * each transaction reads its stream again and plans on what it read.
- *
- * Stops at the first non-retryable error, or when a stream exhausts its
- * attempts: the streams already committed stay remediated and a rerun
- * with the same input finds the rest.
- */
 export async function runRedactionJob(
   params: RedactionJobParams
 ): Promise<RedactionSummary> {
@@ -83,18 +74,18 @@ export async function runRedactionJob(
 
   for (const store of stores) {
     logger.info(`Scanning the ${store.domain.name} event store`);
-    let after: string | undefined;
+    let lastStreamIdOfPreviousPage: string | undefined;
     for (;;) {
       const streamIds = await listStreamIds(
         pool,
         store.schema,
-        after,
+        lastStreamIdOfPreviousPage,
         scanPageSize
       );
       if (streamIds.length === 0) {
         break;
       }
-      after = streamIds.at(-1);
+      lastStreamIdOfPreviousPage = streamIds.at(-1);
       const streams = await readStreams(pool, store.schema, streamIds);
 
       for (const [streamId, events] of streams) {
@@ -109,7 +100,7 @@ export async function runRedactionJob(
         });
         reportOutOfAllowlist(store, plan, summary, logger);
 
-        if (plan.maintenance === undefined) {
+        if (plan.kind === "nothingToRemediate") {
           if (plan.alreadyRemediated) {
             summary.streamsAlreadyRemediated++;
           }
@@ -118,15 +109,20 @@ export async function runRedactionJob(
         summary.streamsToRemediate++;
 
         if (mode === "dry-run") {
-          reportHeadPayloadChange(store, plan, summary, logger);
-          summary.payloadsUpdated += plan.updates.length;
+          reportHeadPayloadRewrite(store, plan, summary, logger);
+          summary.payloadsUpdated += plan.rewrittenPayloads.length;
           logger.info(
-            `Dry run: ${store.domain.name} stream ${streamId} would be remediated, ${plan.updates.length} payload(s) up to version ${plan.headVersion}`
+            `Dry run: ${store.domain.name} stream ${streamId} would be remediated, ${plan.rewrittenPayloads.length} payload(s) up to version ${plan.headVersion}`
           );
           continue;
         }
 
-        await remediateStream(params, store, streamId, summary);
+        await replanAndRemediateStreamInTransaction(
+          params,
+          store,
+          streamId,
+          summary
+        );
       }
     }
   }
@@ -137,7 +133,7 @@ export async function runRedactionJob(
   return summary;
 }
 
-async function remediateStream(
+async function replanAndRemediateStreamInTransaction(
   params: RedactionJobParams,
   store: EventStore,
   streamId: string,
@@ -150,44 +146,46 @@ async function remediateStream(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      // Fix the version to treat: the head V read in this transaction.
-      const events = await readStream(client, store.schema, streamId);
+      const eventsUpToHead = await readStream(client, store.schema, streamId);
       const plan = planStream({
         domain,
         streamId,
-        events,
+        events: eventsUpToHead,
         rules: input.rules,
         remediationId: input.remediationId,
       });
-      if (plan.maintenance === undefined) {
-        // Already remediated in the meantime.
+      if (plan.kind === "nothingToRemediate") {
         await client.query("ROLLBACK");
         return;
       }
-      reportHeadPayloadChange(store, plan, summary, logger);
+      reportHeadPayloadRewrite(store, plan, summary, logger);
 
-      const updated = await updatePayloads(
+      const updatedRows = await rewritePayloadsKeepingMetadata(
         client,
         store.schema,
         streamId,
-        plan.updates
+        plan.rewrittenPayloads
       );
-      await verifyUpdates(client, store, plan, updated);
+      await assertStoredPayloadsArePlanned(client, store, plan, updatedRows);
 
-      await params.beforeAppend?.(store, streamId);
-      const maintenanceVersion = await appendEvent(client, store.schema, {
-        streamId,
-        expectedVersion: plan.headVersion,
-        correlationId,
-        event: plan.maintenance,
-      });
+      await params.beforeAppendingMaintenanceInTransaction?.(store, streamId);
+      const maintenanceVersion = await appendEventAtNextVersion(
+        client,
+        store.schema,
+        {
+          streamId,
+          expectedHeadVersion: plan.headVersion,
+          correlationId,
+          event: plan.maintenance,
+        }
+      );
       await client.query("COMMIT");
 
       summary.streamsRemediated++;
-      summary.payloadsUpdated += updated;
+      summary.payloadsUpdated += updatedRows;
       summary.maintenanceEventsInserted++;
       logger.info(
-        `Remediated ${domain.name} stream ${streamId}: ${updated} payload(s), ${plan.maintenance.type} at version ${maintenanceVersion}`
+        `Remediated ${domain.name} stream ${streamId}: ${updatedRows} payload(s), ${plan.maintenance.type} at version ${maintenanceVersion}`
       );
       return;
     } catch (error) {
@@ -206,18 +204,19 @@ async function remediateStream(
   throw maxAttemptsExceededError(domain.name, streamId, maxAttemptsPerStream);
 }
 
-/** Checks, in the transaction, that the stored payloads are the planned ones. */
-async function verifyUpdates(
+async function assertStoredPayloadsArePlanned(
   client: pg.PoolClient,
   store: EventStore,
-  plan: StreamPlan,
-  updated: number
+  plan: Remediation,
+  updatedRows: number
 ): Promise<void> {
   const fail = (reason: string): never => {
     throw verificationError(store.domain.name, plan.streamId, reason);
   };
-  if (updated !== plan.updates.length) {
-    fail(`${updated} rows updated, ${plan.updates.length} expected`);
+  if (updatedRows !== plan.rewrittenPayloads.length) {
+    fail(
+      `${updatedRows} rows updated, ${plan.rewrittenPayloads.length} expected`
+    );
   }
   const stored = new Map(
     (await readStream(client, store.schema, plan.streamId)).map((event) => [
@@ -225,7 +224,7 @@ async function verifyUpdates(
       event.data,
     ])
   );
-  for (const { version, data } of plan.updates) {
+  for (const { version, data } of plan.rewrittenPayloads) {
     const actual = stored.get(version);
     if (
       actual === undefined ||
@@ -250,13 +249,13 @@ function reportOutOfAllowlist(
   }
 }
 
-function reportHeadPayloadChange(
+function reportHeadPayloadRewrite(
   store: EventStore,
-  plan: StreamPlan,
+  plan: Remediation,
   summary: RedactionSummary,
   logger: JobLogger
 ): void {
-  if (plan.headPayloadChanged) {
+  if (plan.headPayloadRewritten) {
     summary.headPayloadChanges++;
     logger.warn(
       `The payload at the head version changes too: domain ${store.domain.name}, stream ${plan.streamId}, version ${plan.headVersion}`

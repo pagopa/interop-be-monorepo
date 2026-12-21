@@ -44,7 +44,7 @@ import { applyAgreementEvent } from "../src/adapters/agreementAdapter.js";
 import { applyAttributeEvent } from "../src/adapters/attributeAdapter.js";
 import {
   applyAuthorizationEvent,
-  authorizationEntity,
+  entityWithClientKeys,
   AuthorizationState,
   emptyAuthorizationState,
   isEcKey,
@@ -471,12 +471,13 @@ const authorizationEvent = (
   ({ type, event_version: eventVersion, data }) as AuthorizationEvent;
 
 describe("authorization adapter", () => {
-  // Test keys: the encoded PEM says the key type.
-  const isEc = (encodedPem: string): boolean => encodedPem === "EC";
+  const isEcWhenPemIsLiterallyEc = (encodedPem: string): boolean =>
+    encodedPem === "EC";
   const apply = (
     state: AuthorizationState,
     event: AuthorizationEvent
-  ): AuthorizationState => applyAuthorizationEvent(state, event, isEc);
+  ): AuthorizationState =>
+    applyAuthorizationEvent(state, event, isEcWhenPemIsLiterallyEc);
   const client: Client = getMockClient();
   const clientAdded = authorizationEvent("ClientAdded", 1, {
     client: toClientV1(client),
@@ -487,7 +488,7 @@ describe("authorization adapter", () => {
       keys: keys.map((key) => ({ keyId: key.kid, value: toKeyV1(key) })),
     });
   const clientOf = (state: AuthorizationState): Client => {
-    const entity = authorizationEntity(state);
+    const entity = entityWithClientKeys(state);
     if (entity?.kind !== "client") {
       throw new Error("Not a client");
     }
@@ -501,7 +502,6 @@ describe("authorization adapter", () => {
     const state = replay(apply, emptyAuthorizationState(), [
       clientAdded,
       keysAdded(rsa, ec),
-      // A V1 event with the complete client does not reset the keys.
       authorizationEvent("UserAdded", 1, {
         client: toClientV1(client),
         userId,
@@ -618,7 +618,7 @@ describe("authorization adapter", () => {
         producerKeychain: toProducerKeychainV2(keychain),
       })
     );
-    expect(authorizationEntity(state)).toMatchObject({
+    expect(entityWithClientKeys(state)).toMatchObject({
       kind: "producerKeychain",
       producerKeychain: { id: keychain.id },
     });

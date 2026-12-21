@@ -66,7 +66,6 @@ describe("codecs", () => {
     (_, eventVersion, type, domain, union) => {
       const codec = domain.codecs.get(codecKey(eventVersion, type));
       expect(codec).toBeDefined();
-      // The union decodes with its own codec: same fields, same message.
       const decoded = union.parse({
         type,
         event_version: eventVersion,

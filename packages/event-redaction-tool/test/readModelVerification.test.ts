@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { ReadModelLookup } from "../src/verification/readModelLookup.js";
-import { verifyAgainstReadModel } from "../src/verification/readModelVerification.js";
+import { verifyAdaptersAgainstReadModel } from "../src/verification/readModelVerification.js";
 import {
   insertEvent,
   pool,
@@ -73,7 +73,7 @@ describe("read model verification", () => {
     });
     const logger = recordingLogger();
 
-    const summary = await verifyAgainstReadModel({
+    const summary = await verifyAdaptersAgainstReadModel({
       pool,
       stores,
       lookup: readModelOf(

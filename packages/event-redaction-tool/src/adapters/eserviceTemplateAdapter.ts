@@ -7,14 +7,13 @@ import { match } from "ts-pattern";
 
 import {
   EntityState,
-  markedDeleted,
+  markedDeletedKeepingLastState,
   replaced,
   requirePresent,
 } from "./state.js";
 
 type EServiceTemplateState = EntityState<EServiceTemplate>;
 
-/** E-service templates have only V2 events, all complete. */
 export function applyEServiceTemplateEvent(
   _state: EServiceTemplateState,
   event: EServiceTemplateEvent
@@ -24,11 +23,11 @@ export function applyEServiceTemplateEvent(
   );
   return match(event)
     .with({ type: "EServiceTemplateDeleted" }, () =>
-      markedDeleted(eserviceTemplate)
+      markedDeletedKeepingLastState(eserviceTemplate)
     )
     .with({ type: "MaintenanceEServiceTemplateRemediated" }, ({ data }) =>
       data.deleted
-        ? markedDeleted(eserviceTemplate)
+        ? markedDeletedKeepingLastState(eserviceTemplate)
         : replaced(eserviceTemplate)
     )
     .otherwise(() => replaced(eserviceTemplate));

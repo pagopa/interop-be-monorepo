@@ -6,17 +6,12 @@ import {
   EventStoreConnectionConfig,
   EventStoreSchemasConfig,
 } from "../config/config.js";
-import { describeSafely } from "../errors.js";
+import { describeWithoutPayloadValues } from "../errors.js";
 import { eventStorePool } from "../eventStorePool.js";
 import { eventStoresInScope } from "../eventStores.js";
 import { readModelLookup } from "./readModelLookup.js";
-import { verifyAgainstReadModel } from "./readModelVerification.js";
+import { verifyAdaptersAgainstReadModel } from "./readModelVerification.js";
 
-/**
- * One-off script, not part of the job: compares the state rebuilt by the
- * adapters with the read models. Run it against an environment with V1
- * history, e.g. `node dist/verification/index.js`.
- */
 const loggerInstance = logger({
   serviceName: "event-redaction-tool-verification",
 });
@@ -44,7 +39,7 @@ const pool = eventStorePool(config);
 const { db, cleanup } = makeDrizzleConnectionWithCleanup(config);
 
 try {
-  const summary = await verifyAgainstReadModel({
+  const summary = await verifyAdaptersAgainstReadModel({
     pool,
     stores: eventStoresInScope(config.eventStoreSchemas),
     lookup: readModelLookup(db),
@@ -56,7 +51,7 @@ try {
   }
 } catch (error) {
   loggerInstance.error(
-    `Read model verification failed: ${describeSafely(error)}`
+    `Read model verification failed: ${describeWithoutPayloadValues(error)}`
   );
   process.exitCode = 1;
 } finally {

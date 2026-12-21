@@ -1,19 +1,3 @@
-/**
- * Free-text fields subject to replacement (ANALISI-006, "Campi soggetti a
- * sostituzione"), keyed by qualified protobuf path `<typeName>.<field name>`.
- *
- * The search covers every string of a payload, but only these fields are
- * rewritten: the same field name can mean different things in different
- * messages (e.g. `name` of a document is the original file name and is
- * excluded, while `name` of an e-service is free text). Identifiers, enums,
- * dates, document `name`/`path`/`checksum`/`contentType`, key
- * `encodedPem`/`kid`, `audience`, `serverUrls`, `contactUrl`,
- * `termsAndConditionsUrl` and IPA/Selfcare data are excluded on purpose.
- *
- * Messages shared across domains (e.g. e-service documents and risk
- * analysis inside e-service templates) are listed once, under the package
- * that defines them.
- */
 const eserviceV1 = [
   "eservice.EServiceV1.name",
   "eservice.EServiceV1.description",
@@ -56,7 +40,6 @@ const agreement = [
   "agreement.v2.AgreementSignedContractV2.prettyName",
 ];
 
-// Purpose version documents have no prettyName, neither in V1 nor in V2.
 const purpose = [
   "purpose.PurposeV1.title",
   "purpose.PurposeV1.description",
@@ -95,7 +78,6 @@ const delegation = [
   "delegation.v2.DelegationSignedContractDocumentV2.prettyName",
 ];
 
-// Documents, interfaces and risk analysis forms reuse the e-service messages.
 const eserviceTemplate = [
   "eservice.template.v2.EServiceTemplateV2.name",
   "eservice.template.v2.EServiceTemplateV2.intendedTarget",
@@ -114,7 +96,6 @@ const purposeTemplate = [
   "purpose.template.v2.RiskAnalysisTemplateAnswerAnnotationDocumentV2.prettyName",
   "purpose.template.v2.RiskAnalysisTemplateDocumentV2.prettyName",
   "purpose.template.v2.RiskAnalysisTemplateSignedDocumentV2.prettyName",
-  // Risk analysis answers: value(s) and suggested values, never the key.
   "purpose.template.v2.RiskAnalysisTemplateSingleAnswerV2.value",
   "purpose.template.v2.RiskAnalysisTemplateSingleAnswerV2.suggestedValues",
   "purpose.template.v2.RiskAnalysisTemplateMultiAnswerV2.values",

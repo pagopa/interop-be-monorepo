@@ -23,10 +23,6 @@ export type EventStoreConnectionConfig = z.infer<
   typeof EventStoreConnectionConfig
 >;
 
-/**
- * The event stores in scope, all hosted by the same database. Tenant and
- * notification-config are out of scope (ANALISI-006, "Fuori perimetro").
- */
 export const EventStoreSchemasConfig = z
   .object({
     EVENTSTORE_DB_SCHEMA_CATALOG: z.string(),
@@ -55,9 +51,7 @@ export type RemediationMode = z.infer<typeof RemediationMode>;
 
 const RemediationJobConfig = z
   .object({
-    // Path of the JSON input, mounted from a Kubernetes Secret.
     REMEDIATION_INPUT_PATH: z.string().min(1),
-    // Without an explicit "apply" the job only scans and simulates.
     REMEDIATION_MODE: RemediationMode.default("dry-run"),
     REMEDIATION_MAX_ATTEMPTS_PER_STREAM: z.coerce
       .number()

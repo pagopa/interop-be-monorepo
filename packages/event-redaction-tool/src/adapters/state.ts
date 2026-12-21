@@ -1,8 +1,3 @@
-/**
- * State of an entity while walking its stream from version 0 to the head:
- * a complete event replaces the entity, a partial V1 event changes it, a
- * deletion sets `deleted` and keeps the last state before it.
- */
 export type EntityState<E> = {
   entity: E | undefined;
   deleted: boolean;
@@ -13,11 +8,6 @@ export const emptyState = <E>(): EntityState<E> => ({
   deleted: false,
 });
 
-/**
- * Raised by the adapters when an event cannot be applied to the current
- * state (e.g. a partial event before any complete one). The reason names
- * only types and identifiers.
- */
 export class StateAdapterError extends Error {
   constructor(public readonly reason: string) {
     super(reason);
@@ -50,12 +40,13 @@ export const replaced = <E>(entity: E): EntityState<E> => ({
   deleted: false,
 });
 
-export const markedDeleted = <E>(entity: E): EntityState<E> => ({
+export const markedDeletedKeepingLastState = <E>(
+  entity: E
+): EntityState<E> => ({
   entity,
   deleted: true,
 });
 
-/** Replaces the item with the same id, or appends it. */
 export function upsertBy<T, K>(
   items: readonly T[],
   item: T,
@@ -67,8 +58,7 @@ export function upsertBy<T, K>(
     : [...items, item];
 }
 
-/** Replaces the item with the same id, if any. */
-export function updateBy<T, K>(
+export function replaceExistingBy<T, K>(
   items: readonly T[],
   item: T,
   key: (item: T) => K

@@ -7,14 +7,13 @@ import { match } from "ts-pattern";
 
 import {
   EntityState,
-  markedDeleted,
+  markedDeletedKeepingLastState,
   replaced,
   requirePresent,
 } from "./state.js";
 
 type AttributeState = EntityState<Attribute>;
 
-/** Attribute has only V1 events, all carrying the complete attribute. */
 export function applyAttributeEvent(
   _state: AttributeState,
   event: AttributeEvent
@@ -24,7 +23,9 @@ export function applyAttributeEvent(
   );
   return match(event)
     .with({ type: "MaintenanceAttributeRemediated" }, ({ data }) =>
-      data.deleted ? markedDeleted(attribute) : replaced(attribute)
+      data.deleted
+        ? markedDeletedKeepingLastState(attribute)
+        : replaced(attribute)
     )
     .otherwise(() => replaced(attribute));
 }

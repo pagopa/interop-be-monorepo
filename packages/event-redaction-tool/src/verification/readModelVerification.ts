@@ -1,11 +1,14 @@
 import pg from "pg";
 
-import { describeSafely } from "../errors.js";
+import { describeWithoutPayloadValues } from "../errors.js";
 import { listStreamIds, readStreams } from "../eventStoreRepository.js";
 import { EventStore, JobLogger } from "../redactionJob.js";
 import { decodeStream, reconstructOrFail } from "../streamPlanner.js";
 import { diffPaths } from "./diff.js";
-import { entitySchemas, ReadModelLookup } from "./readModelLookup.js";
+import {
+  domainSchemasStrippingV1ConverterExtras,
+  ReadModelLookup,
+} from "./readModelLookup.js";
 
 type VerificationSummary = {
   streamsChecked: number;
@@ -18,12 +21,7 @@ type VerificationSummary = {
 
 /* eslint-disable functional/immutable-data */
 
-/**
- * One-off check of the state adapters, separate from the job: rebuilds the
- * state of every stream, without any rule, and compares it with the read
- * model for the entities not deleted. Reports only identifiers and paths.
- */
-export async function verifyAgainstReadModel({
+export async function verifyAdaptersAgainstReadModel({
   pool,
   stores,
   lookup,
@@ -66,7 +64,7 @@ export async function verifyAgainstReadModel({
           );
         } catch (error) {
           summary.reconstructionErrors++;
-          logger.warn(describeSafely(error));
+          logger.warn(describeWithoutPayloadValues(error));
           continue;
         }
         if (reconstruction.deleted) {
@@ -80,9 +78,9 @@ export async function verifyAgainstReadModel({
           logger.warn(`${entityKind} ${entityId}: missing from the read model`);
           continue;
         }
-        const parsed = entitySchemas[entityKind].safeParse(
-          reconstruction.entity
-        );
+        const parsed = domainSchemasStrippingV1ConverterExtras[
+          entityKind
+        ].safeParse(reconstruction.entity);
         const paths = diffPaths(
           parsed.success ? parsed.data : reconstruction.entity,
           stored.entity

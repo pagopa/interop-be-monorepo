@@ -13,12 +13,12 @@ import { match } from "ts-pattern";
 
 import {
   EntityState,
-  markedDeleted,
+  markedDeletedKeepingLastState,
   replaced,
   requireEntity,
   requirePresent,
   StateAdapterError,
-  updateBy,
+  replaceExistingBy,
   upsertBy,
 } from "./state.js";
 
@@ -34,15 +34,18 @@ export function applyEServiceEvent(
     .exhaustive();
 }
 
-/** Every V2 event carries the complete e-service. */
 function applyEServiceEventV2(event: EServiceEventV2): EServiceState {
   const eservice = fromEServiceV2(
     requirePresent(event.data.eservice, "eservice", event.type)
   );
   return match(event)
-    .with({ type: "EServiceDeleted" }, () => markedDeleted(eservice))
+    .with({ type: "EServiceDeleted" }, () =>
+      markedDeletedKeepingLastState(eservice)
+    )
     .with({ type: "MaintenanceEServiceRemediated" }, ({ data }) =>
-      data.deleted ? markedDeleted(eservice) : replaced(eservice)
+      data.deleted
+        ? markedDeletedKeepingLastState(eservice)
+        : replaced(eservice)
     )
     .otherwise(() => replaced(eservice));
 }
@@ -66,16 +69,12 @@ function applyEServiceEventV1(
         )
     )
     .with({ type: "EServiceWithDescriptorsDeleted" }, ({ type, data }) => {
-      // The event carries the e-service before the descriptor deletion.
-      const eservice = fromEServiceV1(
+      const eserviceBeforeDeletion = fromEServiceV1(
         requirePresent(data.eservice, "eservice", type)
       );
-      return replaced({
-        ...eservice,
-        descriptors: eservice.descriptors.filter(
-          ({ id }) => id !== data.descriptorId
-        ),
-      });
+      return replaced(
+        withoutDescriptor(eserviceBeforeDeletion, data.descriptorId)
+      );
     })
     .with(
       { type: "EServiceDescriptorAdded" },
@@ -114,27 +113,29 @@ function applyEServiceEventV1(
                 ...descriptor,
                 docs: upsertBy(descriptor.docs, document, ({ id }) => id),
               },
-        // The writer fails on a document of a missing descriptor.
-        { required: true }
+        { onMissingDescriptor: "fail" }
       );
     })
     .with({ type: "EServiceDocumentUpdated" }, ({ type, data }) => {
       const document = fromDocumentV1(
         requirePresent(data.updatedDocument, "updatedDocument", type)
       );
-      // As the writer: the server URLs change only with the interface.
       return updateDescriptor(state, type, data.descriptorId, (descriptor) =>
-        descriptor.interface?.id === document.id
+        isInterfaceOf(descriptor, document.id)
           ? { ...descriptor, interface: document, serverUrls: data.serverUrls }
           : {
               ...descriptor,
-              docs: updateBy(descriptor.docs, document, ({ id }) => id),
+              docs: replaceExistingBy(
+                descriptor.docs,
+                document,
+                ({ id }) => id
+              ),
             }
       );
     })
     .with({ type: "EServiceDocumentDeleted" }, ({ type, data }) =>
       updateDescriptor(state, type, data.descriptorId, (descriptor) =>
-        descriptor.interface?.id === data.documentId
+        isInterfaceOf(descriptor, data.documentId)
           ? { ...descriptor, interface: undefined, serverUrls: [] }
           : {
               ...descriptor,
@@ -143,24 +144,38 @@ function applyEServiceEventV1(
       )
     )
     .with({ type: "EServiceDeleted" }, ({ type }) =>
-      markedDeleted(requireEntity(state, type))
+      markedDeletedKeepingLastState(requireEntity(state, type))
     )
     .exhaustive();
 }
 
-/**
- * Changes a descriptor of the e-service. A missing descriptor is ignored,
- * as the writer does, unless required.
- */
+const withoutDescriptor = (
+  eservice: EService,
+  descriptorId: string
+): EService => ({
+  ...eservice,
+  descriptors: eservice.descriptors.filter(({ id }) => id !== descriptorId),
+});
+
+const isInterfaceOf = (descriptor: Descriptor, documentId: string): boolean =>
+  descriptor.interface?.id === documentId;
+
 function updateDescriptor(
   state: EServiceState,
   eventType: string,
   descriptorId: string,
   update: (descriptor: Descriptor) => Descriptor,
-  { required }: { required: boolean } = { required: false }
+  {
+    onMissingDescriptor,
+  }: { onMissingDescriptor: "fail" | "ignoreLikeTheWriter" } = {
+    onMissingDescriptor: "ignoreLikeTheWriter",
+  }
 ): EServiceState {
   const eservice = requireEntity(state, eventType);
-  if (required && !eservice.descriptors.some(({ id }) => id === descriptorId)) {
+  if (
+    onMissingDescriptor === "fail" &&
+    !eservice.descriptors.some(({ id }) => id === descriptorId)
+  ) {
     throw new StateAdapterError(
       `${eventType} references descriptor ${descriptorId}, missing from the state`
     );

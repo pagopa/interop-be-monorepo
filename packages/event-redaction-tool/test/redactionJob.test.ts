@@ -52,8 +52,7 @@ const run = (
     ...overrides,
   });
 
-/** An e-service with the searched text only in its history. */
-async function seedEService(): Promise<string> {
+async function seedEServiceWithSearchedTextOnlyInHistory(): Promise<string> {
   const eservice = getMockEService();
   await insertEvent(schemas.eservice, {
     streamId: eservice.id,
@@ -127,7 +126,7 @@ const snapshot = async (): Promise<unknown> =>
 
 describe("event redaction job", () => {
   it("in dry run scans and simulates without writing", async () => {
-    await seedEService();
+    await seedEServiceWithSearchedTextOnlyInHistory();
     await seedCleanEService();
     await seedAttribute();
     await seedClient();
@@ -146,7 +145,7 @@ describe("event redaction job", () => {
   });
 
   it("rewrites the history and appends a maintenance in one transaction per stream", async () => {
-    const eserviceId = await seedEService();
+    const eserviceId = await seedEServiceWithSearchedTextOnlyInHistory();
     const cleanId = await seedCleanEService();
     const attributeId = await seedAttribute();
     const clientId = await seedClient();
@@ -169,7 +168,6 @@ describe("event redaction job", () => {
       [1, "EServiceDescriptionUpdated"],
       [2, "MaintenanceEServiceRemediated"],
     ]);
-    // Identity, version and metadata preserved; only the payload changes.
     expect(events[0]).toMatchObject({
       sequenceNum: original.sequenceNum,
       correlationId: "test",
@@ -219,7 +217,7 @@ describe("event redaction job", () => {
   });
 
   it("on a rerun appends nothing to the streams already remediated", async () => {
-    await seedEService();
+    await seedEServiceWithSearchedTextOnlyInHistory();
     await seedAttribute();
     await run("apply");
     const before = await snapshot();
@@ -235,7 +233,7 @@ describe("event redaction job", () => {
   });
 
   it("on a rerun remediates the occurrences written after the maintenance", async () => {
-    const eserviceId = await seedEService();
+    const eserviceId = await seedEServiceWithSearchedTextOnlyInHistory();
     await run("apply");
     const eservice = getMockEService();
     await insertEvent(schemas.eservice, {
@@ -276,14 +274,13 @@ describe("event redaction job", () => {
   });
 
   it("on a version conflict reads the stream again and retries", async () => {
-    const eserviceId = await seedEService();
+    const eserviceId = await seedEServiceWithSearchedTextOnlyInHistory();
     let concurrentWrites = 0;
 
     const summary = await run("apply", {
-      beforeAppend: async (_, streamId) => {
+      beforeAppendingMaintenanceInTransaction: async (_, streamId) => {
         if (concurrentWrites === 0) {
           concurrentWrites++;
-          // An ordinary write, committed while the job holds its transaction.
           await insertEvent(schemas.eservice, {
             streamId,
             version: 2,
@@ -320,14 +317,14 @@ describe("event redaction job", () => {
   });
 
   it("stops when a stream exhausts its attempts, rolling back the stream", async () => {
-    const eserviceId = await seedEService();
+    const eserviceId = await seedEServiceWithSearchedTextOnlyInHistory();
     const attributeId = await seedAttribute();
     const original = await readEvents(schemas.eservice, eserviceId);
     let version = 1;
 
     await expect(
       run("apply", {
-        beforeAppend: async (store, streamId) => {
+        beforeAppendingMaintenanceInTransaction: async (store, streamId) => {
           if (store.domain.name === "eservice") {
             version++;
             await insertEvent(schemas.eservice, {
@@ -353,8 +350,9 @@ describe("event redaction job", () => {
     expect(events.map(({ type }) => type)).not.toContain(
       "MaintenanceEServiceRemediated"
     );
-    // The job stopped: the attribute store was never processed.
-    expect(await readEvents(schemas.attribute, attributeId)).toHaveLength(1);
+    const attributeStoreNeverProcessed =
+      (await readEvents(schemas.attribute, attributeId)).length === 1;
+    expect(attributeStoreNeverProcessed).toBe(true);
   });
 
   it("stops at the first non-retryable error", async () => {

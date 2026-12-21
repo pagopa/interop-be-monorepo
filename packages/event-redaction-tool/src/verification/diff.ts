@@ -1,13 +1,6 @@
-/**
- * Paths at which two entities differ, never their values. Dates compare
- * by instant, missing and undefined properties are equal, arrays of
- * identified items match by `id` (or `kid` for keys) and arrays of
- * primitives compare as sets, since neither the adapters nor the read
- * models guarantee an order.
- */
 export function diffPaths(left: unknown, right: unknown, path = "$"): string[] {
-  const a = normalizeLeaf(left);
-  const b = normalizeLeaf(right);
+  const a = dateAsInstant(left);
+  const b = dateAsInstant(right);
   if (Array.isArray(a) && Array.isArray(b)) {
     return diffArrays(a, b, path);
   }
@@ -20,13 +13,13 @@ export function diffPaths(left: unknown, right: unknown, path = "$"): string[] {
   return a === b ? [] : [path];
 }
 
-const normalizeLeaf = (value: unknown): unknown =>
+const dateAsInstant = (value: unknown): unknown =>
   value instanceof Date ? value.toISOString() : value;
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-function itemKey(item: unknown): string | undefined {
+function idOrKid(item: unknown): string | undefined {
   if (!isPlainObject(item)) {
     return undefined;
   }
@@ -35,24 +28,44 @@ function itemKey(item: unknown): string | undefined {
 }
 
 function diffArrays(a: unknown[], b: unknown[], path: string): string[] {
-  const keyed = [...a, ...b].every((item) => itemKey(item) !== undefined);
-  if (keyed && (a.length > 0 || b.length > 0)) {
-    const byKey = (items: unknown[]): Map<string, unknown> =>
-      new Map(items.map((item) => [itemKey(item) as string, item]));
-    const left = byKey(a);
-    const right = byKey(b);
-    const keys = new Set([...left.keys(), ...right.keys()]);
-    return [...keys]
-      .sort()
-      .flatMap((key) =>
-        diffPaths(left.get(key), right.get(key), `${path}[${key}]`)
-      );
+  const allIdentified = [...a, ...b].every(
+    (item) => idOrKid(item) !== undefined
+  );
+  if (allIdentified && (a.length > 0 || b.length > 0)) {
+    return diffMatchingByIdIgnoringOrder(a, b, path);
   }
   if (a.every((item) => !isPlainObject(item) && !Array.isArray(item))) {
-    const sorted = (items: unknown[]): string =>
-      JSON.stringify(items.map((item) => normalizeLeaf(item)).sort());
-    return sorted(a) === sorted(b) ? [] : [path];
+    return diffPrimitivesIgnoringOrder(a, b, path);
   }
+  return diffPositionally(a, b, path);
+}
+
+function diffMatchingByIdIgnoringOrder(
+  a: unknown[],
+  b: unknown[],
+  path: string
+): string[] {
+  const byId = (items: unknown[]): Map<string, unknown> =>
+    new Map(items.map((item) => [idOrKid(item) as string, item]));
+  const left = byId(a);
+  const right = byId(b);
+  const ids = new Set([...left.keys(), ...right.keys()]);
+  return [...ids]
+    .sort()
+    .flatMap((id) => diffPaths(left.get(id), right.get(id), `${path}[${id}]`));
+}
+
+function diffPrimitivesIgnoringOrder(
+  a: unknown[],
+  b: unknown[],
+  path: string
+): string[] {
+  const sorted = (items: unknown[]): string =>
+    JSON.stringify(items.map((item) => dateAsInstant(item)).sort());
+  return sorted(a) === sorted(b) ? [] : [path];
+}
+
+function diffPositionally(a: unknown[], b: unknown[], path: string): string[] {
   if (a.length !== b.length) {
     return [`${path}.length`];
   }

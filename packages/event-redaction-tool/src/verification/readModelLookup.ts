@@ -28,17 +28,15 @@ import { EntityKind } from "../domains.js";
 
 type ReadModelEntry = { entity: unknown; version: number };
 
-/** Reads an entity from its read model, through the existing aggregators. */
 export type ReadModelLookup = (
   kind: EntityKind,
   id: string
 ) => Promise<ReadModelEntry | undefined>;
 
-/**
- * The domain schemas, to drop from the reconstructed entities the extra
- * properties some V1 converters copy from the protobuf messages.
- */
-export const entitySchemas: Record<EntityKind, z.ZodTypeAny> = {
+export const domainSchemasStrippingV1ConverterExtras: Record<
+  EntityKind,
+  z.ZodTypeAny
+> = {
   eservice: EService,
   agreement: Agreement,
   purpose: Purpose,

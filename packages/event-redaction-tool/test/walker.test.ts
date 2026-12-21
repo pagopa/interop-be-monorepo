@@ -17,7 +17,7 @@ import {
 } from "pagopa-interop-models";
 import { describe, expect, it } from "vitest";
 
-import { redactMessage } from "../src/walker.js";
+import { redactMessageInPlace } from "../src/walker.js";
 
 const PII = "Mario Rossi";
 const rules = [{ searchText: PII, replacementText: "[REDACTED]" }];
@@ -64,12 +64,16 @@ const eserviceWithPII = (): EServiceV2 =>
     ],
   });
 
-describe("redactMessage", () => {
+describe("redactMessageInPlace", () => {
   it("replaces only in the allowlisted fields and reports the others", () => {
     const eservice = eserviceWithPII();
-    const { changed, occurrences } = redactMessage(EServiceV2, eservice, rules);
+    const { anyValueReplaced, occurrences } = redactMessageInPlace(
+      EServiceV2,
+      eservice,
+      rules
+    );
 
-    expect(changed).toBe(true);
+    expect(anyValueReplaced).toBe(true);
     expect(eservice.name).toBe("Service of [REDACTED]");
     const [descriptor] = eservice.descriptors;
     expect(descriptor.description).toBe("Contact [REDACTED]");
@@ -86,7 +90,6 @@ describe("redactMessage", () => {
       eservice.riskAnalysis[0].riskAnalysisForm?.multiAnswers[0].values
     ).toEqual(["other", "for [REDACTED]"]);
 
-    // Excluded fields: document file name, server URLs, risk analysis keys.
     expect(descriptor.docs[0].name).toBe(`${PII}.pdf`);
     expect(descriptor.serverUrls).toEqual([`https://example.com/${PII}`]);
     expect(
@@ -113,15 +116,19 @@ describe("redactMessage", () => {
   });
 
   it("never puts values in the occurrences", () => {
-    const { occurrences } = redactMessage(EServiceV2, eserviceWithPII(), rules);
+    const { occurrences } = redactMessageInPlace(
+      EServiceV2,
+      eserviceWithPII(),
+      rules
+    );
     expect(JSON.stringify(occurrences)).not.toContain(PII);
   });
 
   it("reports no change without occurrences", () => {
     const eservice = toEServiceV2(getMockEService());
     const before = EServiceV2.toBinary(eservice);
-    expect(redactMessage(EServiceV2, eservice, rules)).toEqual({
-      changed: false,
+    expect(redactMessageInPlace(EServiceV2, eservice, rules)).toEqual({
+      anyValueReplaced: false,
       occurrences: [],
     });
     expect(EServiceV2.toBinary(eservice)).toEqual(before);
@@ -129,9 +136,9 @@ describe("redactMessage", () => {
 
   it("is idempotent", () => {
     const eservice = eserviceWithPII();
-    redactMessage(EServiceV2, eservice, rules);
-    const second = redactMessage(EServiceV2, eservice, rules);
-    expect(second.changed).toBe(false);
+    redactMessageInPlace(EServiceV2, eservice, rules);
+    const second = redactMessageInPlace(EServiceV2, eservice, rules);
+    expect(second.anyValueReplaced).toBe(false);
   });
 
   it("qualifies the fields by message: the same name is not always replaced", () => {
@@ -139,7 +146,7 @@ describe("redactMessage", () => {
       reason: `asked by ${PII}`,
       eservice: toEServiceV2({ ...getMockEService(), description: PII }),
     });
-    const { occurrences } = redactMessage(
+    const { occurrences } = redactMessageInPlace(
       MaintenanceEServicePersonalDataFlagResetV2,
       event,
       rules
@@ -160,7 +167,7 @@ describe("redactMessage", () => {
     ]);
 
     const decoded = EServiceV2.fromBinary(binary);
-    redactMessage(EServiceV2, decoded, rules);
+    redactMessageInPlace(EServiceV2, decoded, rules);
     const reencoded = EServiceV2.fromBinary(EServiceV2.toBinary(decoded));
 
     expect(reencoded.name).toBe("Service of [REDACTED]");
@@ -225,7 +232,12 @@ describe("redactMessage", () => {
       labels: { [PII]: PII },
       inners: { k: { label: PII } },
     };
-    const { occurrences } = redactMessage(outer, message, rules, isReplaceable);
+    const { occurrences } = redactMessageInPlace(
+      outer,
+      message,
+      rules,
+      isReplaceable
+    );
 
     expect(message.choice).toEqual({ oneofKind: "text", text: "[REDACTED]" });
     expect(message.labels).toEqual({ [PII]: "[REDACTED]" });
@@ -241,7 +253,7 @@ describe("redactMessage", () => {
       labels: {},
       inners: {},
     };
-    redactMessage(outer, withInner, rules, isReplaceable);
+    redactMessageInPlace(outer, withInner, rules, isReplaceable);
     expect(withInner.choice).toEqual({
       oneofKind: "inner",
       inner: { label: "[REDACTED]" },

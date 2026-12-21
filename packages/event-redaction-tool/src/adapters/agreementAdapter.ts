@@ -11,7 +11,7 @@ import { match } from "ts-pattern";
 
 import {
   EntityState,
-  markedDeleted,
+  markedDeletedKeepingLastState,
   replaced,
   requireEntity,
   requirePresent,
@@ -30,7 +30,6 @@ export function applyAgreementEvent(
     .exhaustive();
 }
 
-/** Every V2 event carries the complete agreement. */
 function applyAgreementEventV2(event: AgreementEventV2): AgreementState {
   const agreement = fromAgreementV2(
     requirePresent(event.data.agreement, "agreement", event.type)
@@ -39,10 +38,12 @@ function applyAgreementEventV2(event: AgreementEventV2): AgreementState {
     .with(
       { type: "AgreementDeleted" },
       { type: "AgreementDeletedByRevokedDelegation" },
-      () => markedDeleted(agreement)
+      () => markedDeletedKeepingLastState(agreement)
     )
     .with({ type: "MaintenanceAgreementRemediated" }, ({ data }) =>
-      data.deleted ? markedDeleted(agreement) : replaced(agreement)
+      data.deleted
+        ? markedDeletedKeepingLastState(agreement)
+        : replaced(agreement)
     )
     .otherwise(() => replaced(agreement));
 }
@@ -96,7 +97,7 @@ function applyAgreementEventV1(
       })
     )
     .with({ type: "AgreementDeleted" }, ({ type }) =>
-      markedDeleted(requireEntity(state, type))
+      markedDeletedKeepingLastState(requireEntity(state, type))
     )
     .exhaustive();
 }

@@ -3,40 +3,28 @@ import { FieldInfo, IMessageType, ScalarType } from "@protobuf-ts/runtime";
 import { isReplaceable as defaultIsReplaceable } from "./allowlist.js";
 import { applyRules, containsSearchedText, ReplacementRule } from "./rules.js";
 
-/**
- * An occurrence of a searched text in a string of a payload. It carries only
- * the field location, never the value.
- */
-export type Occurrence = {
-  /** Qualified protobuf field, `<typeName>.<field name>`. */
-  qualifiedField: string;
-  /** Location in the payload, e.g. `EServiceV2.descriptors[0].docs[1].prettyName`. */
+type QualifiedProtobufField = `${string}.${string}`;
+
+export type OccurrenceLocation = {
+  qualifiedField: QualifiedProtobufField;
   path: string;
-  /** Whether the field is in the allowlist and the value was replaced. */
   replaced: boolean;
 };
 
 type RedactionResult = {
-  occurrences: Occurrence[];
-  /** Whether at least one value was replaced. */
-  changed: boolean;
+  occurrences: OccurrenceLocation[];
+  anyValueReplaced: boolean;
 };
 
 type Context = {
   rules: readonly ReplacementRule[];
   isReplaceable: (typeName: string, fieldName: string) => boolean;
-  occurrences: Occurrence[];
+  occurrences: OccurrenceLocation[];
 };
 
 /* eslint-disable functional/immutable-data, @typescript-eslint/no-explicit-any */
 
-/**
- * Searches every string of a decoded protobuf message, recursively, and
- * replaces the occurrences found in allowlisted fields. The message is
- * mutated in place: re-serializing it with the same codec keeps the unknown
- * fields, which protobuf-ts stores on each decoded message.
- */
-export function redactMessage<T extends object>(
+export function redactMessageInPlace<T extends object>(
   type: IMessageType<T>,
   message: T,
   rules: readonly ReplacementRule[],
@@ -49,7 +37,7 @@ export function redactMessage<T extends object>(
   walkMessage(type, message, shortName(type.typeName), context);
   return {
     occurrences: context.occurrences,
-    changed: context.occurrences.some(({ replaced }) => replaced),
+    anyValueReplaced: context.occurrences.some(({ replaced }) => replaced),
   };
 }
 
@@ -86,7 +74,7 @@ function walkField(
   if (value === undefined || value === null) {
     return;
   }
-  const qualifiedField = `${type.typeName}.${field.name}`;
+  const qualifiedField: QualifiedProtobufField = `${type.typeName}.${field.name}`;
   const replaceable = context.isReplaceable(type.typeName, field.name);
 
   switch (field.kind) {
@@ -127,16 +115,8 @@ function walkField(
     }
     case "map":
       for (const key of Object.keys(value)) {
-        // Map keys are never replaced: they are looked up by other services.
-        if (
-          field.K === ScalarType.STRING &&
-          containsSearchedText(key, context.rules)
-        ) {
-          context.occurrences.push({
-            qualifiedField: `${qualifiedField}<key>`,
-            path: `${path}<key>`,
-            replaced: false,
-          });
+        if (field.K === ScalarType.STRING) {
+          reportMapKeyLeftUnchanged(key, qualifiedField, path, context);
         }
         const entryPath = `${path}<entry>`;
         if (field.V.kind === "scalar" && field.V.T === ScalarType.STRING) {
@@ -157,9 +137,24 @@ function walkField(
   }
 }
 
+function reportMapKeyLeftUnchanged(
+  key: string,
+  qualifiedField: QualifiedProtobufField,
+  path: string,
+  context: Context
+): void {
+  if (containsSearchedText(key, context.rules)) {
+    context.occurrences.push({
+      qualifiedField: `${qualifiedField}<key>`,
+      path: `${path}<key>`,
+      replaced: false,
+    });
+  }
+}
+
 function visitString(
   value: string,
-  qualifiedField: string,
+  qualifiedField: QualifiedProtobufField,
   path: string,
   replaceable: boolean,
   context: Context
@@ -173,11 +168,7 @@ function visitString(
 
 /* eslint-enable functional/immutable-data, @typescript-eslint/no-explicit-any */
 
-/**
- * Collects every message type reachable from the given ones, keyed by
- * type name. Used to check that the allowlist only names existing fields.
- */
-export function collectMessageTypes(
+export function collectReachableMessageTypes(
   roots: ReadonlyArray<IMessageType<object>>
 ): Map<string, IMessageType<object>> {
   const collected = new Map<string, IMessageType<object>>();

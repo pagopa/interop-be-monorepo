@@ -6,8 +6,7 @@ import {
   TEST_POSTGRES_DB_PORT,
 } from "pagopa-interop-commons-test";
 
-/** Starts only the event store: the job reads nothing else. */
-export default async function setup(
+export default async function startOnlyTheEventStore(
   project: TestProject
 ): Promise<() => Promise<void>> {
   const eventStoreConfig = EventStoreConfig.parse(process.env);
