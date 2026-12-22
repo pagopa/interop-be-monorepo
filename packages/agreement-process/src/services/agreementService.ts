@@ -1071,6 +1071,15 @@ export function agreementServiceBuilder(
         activeConsumerDelegation
       );
 
+      await assertPersonalDataAllowed(
+        [
+          { fieldId: "prettyName", text: documentSeed.prettyName },
+          { fieldId: "name", text: documentSeed.name },
+        ],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
+
       const newDocument = apiAgreementDocumentToAgreementDocument(documentSeed);
 
       const updatedAgreement = {

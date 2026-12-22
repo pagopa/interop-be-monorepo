@@ -92,6 +92,7 @@ export const addConsumerDocumentErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
   match(error.code)
+    .with("personalDataRejected", () => HTTP_STATUS_BAD_REQUEST)
     .with("agreementNotFound", () => HTTP_STATUS_NOT_FOUND)
     .with(
       "tenantIsNotTheConsumer",

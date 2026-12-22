@@ -1,9 +1,10 @@
+import { agreementApi } from "pagopa-interop-api-clients";
 import {
   getMockAuthData,
   getMockContext,
   getMockEServiceAttribute,
 } from "pagopa-interop-commons-test";
-import { agreementState } from "pagopa-interop-models";
+import { AgreementId, agreementState } from "pagopa-interop-models";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { config } from "../../src/config/config.js";
@@ -14,6 +15,7 @@ import {
   postgresDB,
   prevention,
 } from "../integrationUtils.js";
+import { getMockConsumerDocument, getMockDocumentSeed } from "../mockUtils.js";
 
 const eventCount = async (): Promise<number> => {
   const { count } = await postgresDB.one<{ count: string }>(
@@ -30,6 +32,8 @@ const detectEmailIn = (fieldId: string): void => {
 
 const consumerNotes = "Access needed for the yearly reporting";
 const rejectionReason = "The consumer does not meet the requirements";
+const documentPrettyName = "Registration certificate";
+const documentFileName = "registration-certificate.pdf";
 
 describe("agreement personal data prevention", () => {
   const originalFlag = config.featureFlagPersonalDataPrevention;
@@ -249,6 +253,75 @@ describe("agreement personal data prevention", () => {
           getMockContext({ authData: getMockAuthData(producer.id) })
         )
       ).rejects.toMatchObject({ code: "agreementNotInExpectedState" });
+
+      expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("addConsumerDocument", () => {
+    const documentSeed = (
+      agreementId: AgreementId
+    ): agreementApi.DocumentSeed => ({
+      ...getMockDocumentSeed(
+        getMockConsumerDocument(agreementId, documentFileName)
+      ),
+      prettyName: documentPrettyName,
+    });
+
+    it("checks the document name and the file name before persisting", async () => {
+      const { agreement, consumer } = await addAgreementBetweenNewTenants(
+        agreementState.draft
+      );
+      const before = await eventCount();
+
+      await agreementService.addConsumerDocument(
+        agreement.id,
+        documentSeed(agreement.id),
+        getMockContext({ authData: getMockAuthData(consumer.id) })
+      );
+
+      expect(prevention.assertAllowed).toHaveBeenCalledExactlyOnceWith(
+        {
+          fields: [
+            { fieldId: "prettyName", text: documentPrettyName },
+            { fieldId: "name", text: documentFileName },
+          ],
+        },
+        expect.anything()
+      );
+      expect(await eventCount()).toBeGreaterThan(before);
+    });
+
+    it("writes no events when personal data is detected", async () => {
+      const { agreement, consumer } = await addAgreementBetweenNewTenants(
+        agreementState.draft
+      );
+      detectEmailIn("name");
+      const before = await eventCount();
+
+      await expect(
+        agreementService.addConsumerDocument(
+          agreement.id,
+          documentSeed(agreement.id),
+          getMockContext({ authData: getMockAuthData(consumer.id) })
+        )
+      ).rejects.toMatchObject({ code: "personalDataRejected" });
+
+      expect(await eventCount()).toBe(before);
+    });
+
+    it("does not check the document of an agreement that is no longer a draft", async () => {
+      const { agreement, consumer } = await addAgreementBetweenNewTenants(
+        agreementState.pending
+      );
+
+      await expect(
+        agreementService.addConsumerDocument(
+          agreement.id,
+          documentSeed(agreement.id),
+          getMockContext({ authData: getMockAuthData(consumer.id) })
+        )
+      ).rejects.toMatchObject({ code: "documentsChangeNotAllowed" });
 
       expect(prevention.assertAllowed).not.toHaveBeenCalled();
     });

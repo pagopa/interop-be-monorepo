@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { agreementApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockAgreement,
@@ -92,6 +96,7 @@ describe("API POST /agreements/{agreementId}/consumer-documents test", () => {
       error: agreementDocumentAlreadyExists(mockAgreement.id),
       expectedStatus: 409,
     },
+    { error: personalDataRejectedApiError(), expectedStatus: 400 },
   ])(
     "Should return $expectedStatus for $error.code",
     async ({ error, expectedStatus }) => {

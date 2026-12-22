@@ -45,6 +45,8 @@ afterAll(() => {
 const api = await createApp(agreementService);
 
 const sentinel = "private-text-sentinel";
+const sentinelText = `Write to ${sentinel}`;
+const sentinelFileName = `${sentinel}.pdf`;
 
 describe.each([
   {
@@ -52,20 +54,36 @@ describe.each([
     state: agreementState.draft,
     requester: "consumer",
     fieldId: "consumerNotes",
+    body: { consumerNotes: sentinelText },
   },
   {
     route: "update",
     state: agreementState.draft,
     requester: "consumer",
     fieldId: "consumerNotes",
+    body: { consumerNotes: sentinelText },
   },
   {
     route: "reject",
     state: agreementState.pending,
     requester: "producer",
     fieldId: "reason",
+    body: { reason: sentinelText },
   },
-] as const)("$route through HTTP", ({ route, state, requester, fieldId }) => {
+  {
+    route: "consumer-documents",
+    state: agreementState.draft,
+    requester: "consumer",
+    fieldId: "name",
+    body: {
+      id: generateId(),
+      name: sentinelFileName,
+      prettyName: sentinelText,
+      contentType: "application/pdf",
+      path: `consumer-documents/${sentinelFileName}`,
+    },
+  },
+] as const)("$route via HTTP", ({ route, state, requester, fieldId, body }) => {
   const originalFlag = config.featureFlagPersonalDataPrevention;
   beforeEach(() => {
     config.featureFlagPersonalDataPrevention = true;
@@ -89,7 +107,7 @@ describe.each([
         `Bearer ${signPayload({ ...createUserPayload(authRole.ADMIN_ROLE), organizationId: parties[requester].id })}`
       )
       .set("X-Correlation-Id", generateId())
-      .send({ [fieldId]: `Write to ${sentinel}` });
+      .send(body);
 
     expect(res.status).toBe(400);
     // BFF and M2M read fieldId and detectedCategories from these errors.
