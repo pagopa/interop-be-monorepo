@@ -759,12 +759,15 @@ const catalogRouter = (
           );
           return res.status(200).send(bffApi.CreatedResource.parse(resp));
         } catch (error) {
-          const errorRes = makeApiProblem(
-            error,
-            createEServiceDocumentErrorMapper,
-            ctx,
-            `Error creating eService document of kind ${req.body.kind} and name ${req.body.prettyName} for eService ${req.params.eServiceId} and descriptor ${req.params.descriptorId}`
-          );
+          const logMessage = `Error creating eService document of kind ${req.body.kind} for eService ${req.params.eServiceId} and descriptor ${req.params.descriptorId}`;
+          const errorRes =
+            (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+            makeApiProblem(
+              error,
+              createEServiceDocumentErrorMapper,
+              ctx,
+              logMessage
+            );
           return res.status(errorRes.status).send(errorRes);
         }
       }
@@ -872,12 +875,10 @@ const catalogRouter = (
             .status(200)
             .send(bffApi.EServiceDoc.parse(toBffCatalogApiDescriptorDoc(doc)));
         } catch (error) {
-          const errorRes = makeApiProblem(
-            error,
-            bffGetCatalogErrorMapper,
-            ctx,
-            `Error updating document ${documentId} on eService ${eServiceId} for descriptor ${descriptorId}`
-          );
+          const logMessage = `Error updating document ${documentId} on eService ${eServiceId} for descriptor ${descriptorId}`;
+          const errorRes =
+            (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+            makeApiProblem(error, bffGetCatalogErrorMapper, ctx, logMessage);
           return res.status(errorRes.status).send(errorRes);
         }
       }

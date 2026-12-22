@@ -57,6 +57,14 @@ const instanceLabel: PersonalDataFieldLabel = {
   it: "Etichetta dell’istanza",
   en: "Instance label",
 };
+const documentName: PersonalDataFieldLabel = {
+  it: "Nome documento",
+  en: "Document name",
+};
+const documentFileName: PersonalDataFieldLabel = {
+  it: "Nome del file",
+  en: "File name",
+};
 
 const riskAnalysisFields = {
   name: riskAnalysisName,
@@ -87,6 +95,8 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
       "descriptor.description": descriptorDescription,
       "riskAnalysis.name": riskAnalysisName,
       "riskAnalysis.riskAnalysisForm.answers.*": riskAnalysisAnswers,
+      prettyName: documentName,
+      fileName: documentFileName,
     },
     "POST /eservices/:eServiceId/name/update": { name: eserviceName },
     "POST /eservices/:eServiceId/description/update": {
@@ -98,6 +108,12 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
     "PUT /eservices/:eServiceId/descriptors/:descriptorId": {
       description: descriptorDescription,
     },
+    "POST /eservices/:eServiceId/descriptors/:descriptorId/documents": {
+      prettyName: documentName,
+      fileName: documentFileName,
+    },
+    "POST /eservices/:eServiceId/descriptors/:descriptorId/documents/:documentId/update":
+      { prettyName: documentName },
     "POST /eservices/:eServiceId/riskAnalysis": riskAnalysisFields,
     "POST /eservices/:eServiceId/riskAnalysis/:riskAnalysisId":
       riskAnalysisFields,

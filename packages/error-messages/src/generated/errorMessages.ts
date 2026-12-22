@@ -2276,6 +2276,26 @@ export const errorMessages = [
     "process": "Catalog Process",
     "error": "personalDataRejected",
     "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/descriptors/:descriptorId/documents",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il nome del documento o rinomina il file e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the document name or rename the file and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
+    "bffEndpoint": "POST /eservices/:eServiceId/descriptors/:descriptorId/documents/:documentId/update",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Catalog Process",
+    "error": "personalDataRejected",
+    "errorCode": "001-0079",
     "bffEndpoint": "POST /eservices/:eServiceId/riskAnalysis",
     "copy": {
       "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
