@@ -63,7 +63,6 @@ describe("API /internal/certifiedDiscreteAttributes authorization test", () => {
       .fn()
       .mockRejectedValue(
         attributeDuplicateByCodeOriginOrName(
-          mockInternalCertifiedDiscreteAttributeSeed.name,
           mockInternalCertifiedDiscreteAttributeSeed.code,
           mockInternalCertifiedDiscreteAttributeSeed.origin
         )

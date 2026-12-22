@@ -4,4 +4,5 @@ export const attributeRegistryErrorCodes = {
   originNotCompliant: "0003",
   tenantNotFound: "0004",
   tenantIsNotACertifier: "0005",
+  personalDataRejected: "0006",
 };

@@ -177,7 +177,6 @@ describe("certified attribute creation", () => {
       )
     ).rejects.toThrowError(
       attributeDuplicateByCodeOriginOrName(
-        attribute.name,
         attributeCode,
         getTenantOneCertifierFeature(tenant).certifierId
       )
@@ -193,7 +192,6 @@ describe("certified attribute creation", () => {
       )
     ).rejects.toThrowError(
       attributeDuplicateByCodeOriginOrName(
-        attributeName,
         attribute.code,
         getTenantOneCertifierFeature(tenant).certifierId
       )

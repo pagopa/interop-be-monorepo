@@ -1,6 +1,9 @@
 import { ZodiosEndpointDefinitions } from "@zodios/core";
 import { ZodiosRouter } from "@zodios/express";
-import { attributeRegistryApi } from "pagopa-interop-api-clients";
+import {
+  attributeRegistryApi,
+  piiValidatorApi,
+} from "pagopa-interop-api-clients";
 import {
   ExpressContext,
   ZodiosContext,
@@ -10,6 +13,9 @@ import {
   validateAuthorization,
   authRole,
   setMetadataVersionHeader,
+  RefreshableInteropToken,
+  InteropTokenGenerator,
+  createPersonalDataPrevention,
 } from "pagopa-interop-commons";
 import { emptyErrorMapper, unsafeBrandId } from "pagopa-interop-models";
 import {
@@ -61,7 +67,15 @@ const defaultAttributeRegistryService = attributeRegistryServiceBuilder(
     schema: config.eventStoreDbSchema,
     useSSL: config.eventStoreDbUseSSL,
   }),
-  readModelServiceSQL
+  readModelServiceSQL,
+  createPersonalDataPrevention({
+    interopToken: new RefreshableInteropToken(
+      new InteropTokenGenerator(config)
+    ),
+    transport: piiValidatorApi.createPiiValidatorTransport({
+      baseUrl: config.piiValidatorUrl,
+    }),
+  })
 );
 
 const attributeRouter = (

@@ -127,9 +127,7 @@ describe("declared attribute creation", () => {
         },
         getMockContext({})
       )
-    ).rejects.toThrowError(
-      attributeDuplicateByName(attribute.name.toLowerCase())
-    );
+    ).rejects.toThrowError(attributeDuplicateByName());
   });
   it("should throw tenantNotFound if the m2m tenant is not found", async () => {
     const notExistingTenantId = generateId<TenantId>();

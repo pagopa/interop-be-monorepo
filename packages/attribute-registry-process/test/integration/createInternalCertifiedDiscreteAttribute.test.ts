@@ -168,7 +168,6 @@ describe("certified discrete attribute internal creation", () => {
       )
     ).rejects.toThrowError(
       attributeDuplicateByCodeOriginOrName(
-        attribute.name,
         attribute2.code,
         getTenantOneCertifierFeature(tenant).certifierId
       )
@@ -186,7 +185,6 @@ describe("certified discrete attribute internal creation", () => {
       )
     ).rejects.toThrowError(
       attributeDuplicateByCodeOriginOrName(
-        attribute2.name,
         attribute.code,
         getTenantOneCertifierFeature(tenant).certifierId
       )
