@@ -14,6 +14,7 @@
     "lint:openapi": "spectral lint ./open-api/!\\(selfcareV2ClientApi.yml\\|authorizationManagementApi.yaml\\|notifierApi.yml\\|apiGatewayApi.yml\\) --ruleset ../../.spectral.yaml",
     "check:openapi-existing-definitions": "tsx ./scripts/openApiExistingDefinitionsCheck.ts",
     "lint:autofix": "eslint . --fix",
+    "test": "vitest",
     "start": "tsx -r 'dotenv-flow/config' --watch ./src/index.ts",
     "build": "tsc",
     "generate-model": "tsx ./generate.ts",
