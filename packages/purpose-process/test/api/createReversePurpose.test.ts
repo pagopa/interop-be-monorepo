@@ -95,14 +95,14 @@ describe("API POST /reverse/purposes test", () => {
       ),
       expectedStatus: 403,
     },
-    { error: eserviceNotFound(mockEService.id), expectedStatus: 400 },
+    { error: eserviceNotFound(mockEService.id), expectedStatus: 404 },
     {
       error: eServiceModeNotAllowed(mockEService.id, eserviceMode.receive),
       expectedStatus: 400,
     },
     {
       error: eserviceRiskAnalysisNotFound(mockEService.id, generateId()),
-      expectedStatus: 400,
+      expectedStatus: 404,
     },
     { error: missingFreeOfChargeReason(), expectedStatus: 400 },
     {
