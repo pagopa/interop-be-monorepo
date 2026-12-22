@@ -25,6 +25,20 @@ export function invalidDetectionResponse(): InternalError<"invalidDetectionRespo
   });
 }
 
+export function bardsAiInitializationFailed(): InternalError<"bardsAiInitializationFailed"> {
+  return new InternalError({
+    code: "bardsAiInitializationFailed",
+    detail: "BardsAI initialization failed",
+  });
+}
+
+export function bardsAiInferenceFailed(): InternalError<"bardsAiInferenceFailed"> {
+  return new InternalError({
+    code: "bardsAiInferenceFailed",
+    detail: "BardsAI inference failed",
+  });
+}
+
 const errorCodes = {
   detectionFailed: "0002",
 } as const;

@@ -8,6 +8,7 @@
   "scripts": {
     "test:api": "vitest --config vitest.api.config.ts",
     "test:auth": "vitest --config vitest.auth.config.ts",
+    "test:smoke": "vitest run --config vitest.bardsai.config.ts",
     "test": "pnpm test:api && pnpm test:auth",
     "lint": "eslint .",
     "lint:autofix": "eslint . --fix",
@@ -32,6 +33,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@huggingface/transformers": "catalog:",
     "@zodios/core": "catalog:",
     "@zodios/express": "catalog:",
     "axios": "catalog:",
