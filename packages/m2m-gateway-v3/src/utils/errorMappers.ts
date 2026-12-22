@@ -38,6 +38,7 @@ const {
   HTTP_STATUS_NOT_FOUND,
   HTTP_STATUS_CONFLICT,
   HTTP_STATUS_FORBIDDEN,
+  HTTP_STATUS_SERVICE_UNAVAILABLE,
 } = constants;
 
 export const approveAgreementErrorMapper = (
@@ -200,6 +201,7 @@ export function downloadAgreementConsumerContractErrorMapper(
 ): number {
   return match(error.code)
     .with("agreementContractNotFound", () => HTTP_STATUS_NOT_FOUND)
+    .with("agreementContractNotReady", () => HTTP_STATUS_SERVICE_UNAVAILABLE)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 }
 

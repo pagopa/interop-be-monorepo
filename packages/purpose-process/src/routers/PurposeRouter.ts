@@ -1249,7 +1249,13 @@ const purposeRouter = (
         const ctx = fromAppContext(req.ctx);
 
         try {
-          validateAuthorization(ctx, [ADMIN_ROLE, SUPPORT_ROLE, VIEWER_ROLE]);
+          validateAuthorization(ctx, [
+            ADMIN_ROLE,
+            SUPPORT_ROLE,
+            VIEWER_ROLE,
+            M2M_ROLE,
+            M2M_ADMIN_ROLE,
+          ]);
 
           const document = await purposeService.getRiskAnalysisSignedDocument({
             purposeId: unsafeBrandId(req.params.purposeId),

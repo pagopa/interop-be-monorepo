@@ -2593,7 +2593,7 @@ export function purposeServiceBuilder(
       purposeId: PurposeId;
       versionId: PurposeVersionId;
       documentId: PurposeVersionDocumentId;
-      ctx: WithLogger<AppContext<UIAuthData>>;
+      ctx: WithLogger<AppContext<UIAuthData | M2MAuthData | M2MAdminAuthData>>;
     }): Promise<PurposeVersionDocument> {
       logger.info(
         `Retrieving Risk Analysis signed document ${documentId} in version ${versionId} of Purpose ${purposeId}`
