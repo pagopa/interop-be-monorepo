@@ -398,7 +398,7 @@ export function agreementServiceBuilder(
       { headers, logger }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApi.Document> {
       logger.info(
-        `Adding consumer document ${fileUpload.file.name} to agreement with id ${agreementId}`
+        `Adding consumer document to agreement with id ${agreementId}`
       );
 
       if (!(await isValidFile(fileUpload.file))) {

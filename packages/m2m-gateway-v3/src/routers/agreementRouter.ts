@@ -350,11 +350,28 @@ const agreementRouter = (
 
         return res.status(201).send(m2mGatewayApiV3.Document.parse(document));
       } catch (error) {
+        const logMessage = `Error adding consumer document to agreement with id ${req.params.agreementId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: agreementPersonalDataRejectedCode,
+            // The process checks the uploaded file name as "name".
+            publicFields: new Map([
+              ["prettyName", "prettyName"],
+              ["name", "file"],
+            ]),
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error adding consumer document to agreement with id ${req.params.agreementId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }

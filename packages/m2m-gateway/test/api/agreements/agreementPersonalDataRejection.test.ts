@@ -6,6 +6,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
 import { appBasePath } from "../../../src/config/appBasePath.js";
+import { addMultipartFileToSupertestRequest } from "../../multipartTestUtils.js";
 import { api, mockAgreementService } from "../../vitest.api.setup.js";
 
 const routes = [
@@ -71,6 +72,36 @@ describe.each(routes)("$operation personal data rejection", (route) => {
       {
         code: "002-0032",
         detail: `The field "${route.fieldId}" contains personal data: EMAIL_ADDRESS. Edit the text and try again.`,
+      },
+    ]);
+  });
+});
+
+describe("uploadAgreementConsumerDocument personal data rejection", () => {
+  it.each([
+    { fieldId: "prettyName", publicField: "prettyName" },
+    { fieldId: "name", publicField: "file" },
+  ])("returns the rejected $publicField", async ({ fieldId, publicField }) => {
+    mockAgreementService.uploadAgreementConsumerDocument = vi
+      .fn()
+      .mockRejectedValue(rejection(fieldId));
+    const token = generateToken(authRole.M2M_ADMIN_ROLE);
+
+    const req = request(api)
+      .post(`${appBasePath}/agreements/${generateId()}/consumerDocuments`)
+      .set("Authorization", `Bearer ${token}`);
+    const res = await addMultipartFileToSupertestRequest(req, {
+      fileContent: Buffer.from("content"),
+      filename: "registration-certificate.pdf",
+      contentType: "application/pdf",
+      prettyName: "Registration certificate",
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toEqual([
+      {
+        code: "002-0032",
+        detail: `The field "${publicField}" contains personal data: EMAIL_ADDRESS. Edit the text and try again.`,
       },
     ]);
   });
