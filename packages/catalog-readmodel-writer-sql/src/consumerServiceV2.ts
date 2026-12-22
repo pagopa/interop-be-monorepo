@@ -101,5 +101,18 @@ export async function handleMessageV2(
         );
       }
     )
+    .with({ type: "MaintenanceEServiceRemediated" }, async (message) => {
+      if (message.data.deleted) {
+        return;
+      }
+      const eservice = message.data.eservice;
+      if (!eservice) {
+        throw missingKafkaMessageDataError("eservice", message.type);
+      }
+      await catalogWriterService.upsertEService(
+        fromEServiceV2(eservice),
+        message.version
+      );
+    })
     .exhaustive();
 }

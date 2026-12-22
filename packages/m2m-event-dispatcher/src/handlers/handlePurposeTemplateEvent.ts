@@ -33,6 +33,9 @@ export async function handlePurposeTemplateEvent(
       {
         type: "PurposeTemplateEServiceTemplateUnlinked",
       },
+      {
+        type: "MaintenancePurposeTemplateRemediated",
+      },
       () => Promise.resolve(void 0)
     )
     .with(

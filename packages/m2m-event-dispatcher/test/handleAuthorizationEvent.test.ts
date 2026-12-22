@@ -701,7 +701,9 @@ function buildTestCaseData(
           "ProducerKeychainUserDeleted",
           "ClientAdminSet",
           "ClientAdminRoleRevoked",
-          "ClientAdminRemoved"
+          "ClientAdminRemoved",
+          "MaintenanceClientRemediated",
+          "MaintenanceProducerKeychainRemediated"
         ),
         () => ({
           type: "not-handled",

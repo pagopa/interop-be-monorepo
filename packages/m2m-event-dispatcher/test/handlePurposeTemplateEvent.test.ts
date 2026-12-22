@@ -89,7 +89,8 @@ describe("handlePurposeTemplateEvent test", async () => {
             P.union(
               "RiskAnalysisTemplateDocumentGenerated",
               "PurposeTemplateEServiceTemplateLinked",
-              "PurposeTemplateEServiceTemplateUnlinked"
+              "PurposeTemplateEServiceTemplateUnlinked",
+              "MaintenancePurposeTemplateRemediated"
             ),
             async () => []
           )

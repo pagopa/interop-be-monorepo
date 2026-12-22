@@ -13,6 +13,7 @@ import { z } from "zod";
 import { DBContext } from "../../db/db.js";
 import { EserviceDeletingSchema } from "../../model/catalog/eservice.js";
 import { catalogServiceBuilder } from "../../service/catalogService.js";
+import { markItemsAsDeleted } from "../../utils/remediationHelper.js";
 import { distinctByKeys } from "../../utils/sqlQueryHelper.js";
 
 export async function handleCatalogMessageV2(
@@ -101,7 +102,8 @@ export async function handleCatalogMessageV2(
             "EServiceDescriptorArchivingRequestCanceledByRevokedDelegation",
             "MaintenanceEServicePersonalDataFlagReset",
             "MaintenanceEServiceDescriptorUnarchived",
-            "EServiceDescriptorRestoredToDraftByRevokedDelegation"
+            "EServiceDescriptorRestoredToDraftByRevokedDelegation",
+            "MaintenanceEServiceRemediated"
           ),
         },
         (msg) => {
@@ -116,20 +118,23 @@ export async function handleCatalogMessageV2(
           );
 
           upsertEServiceBatch.push(
-            EserviceItemsSchema.parse({
-              eserviceSQL: splitResult.eserviceSQL,
-              riskAnalysesSQL: splitResult.riskAnalysesSQL,
-              riskAnalysisAnswersSQL: splitResult.riskAnalysisAnswersSQL,
-              descriptorsSQL: splitResult.descriptorsSQL,
-              attributesSQL: splitResult.attributesSQL,
-              interfacesSQL: splitResult.interfacesSQL,
-              documentsSQL: splitResult.documentsSQL,
-              rejectionReasonsSQL: splitResult.rejectionReasonsSQL,
-              templateVersionRefsSQL: splitResult.templateVersionRefsSQL,
-              archivingSchedulesSQL: splitResult.archivingSchedulesSQL,
-              asyncExchangePropertiesSQL:
-                splitResult.asyncExchangePropertiesSQL,
-            } satisfies z.input<typeof EserviceItemsSchema>)
+            markItemsAsDeleted(
+              EserviceItemsSchema.parse({
+                eserviceSQL: splitResult.eserviceSQL,
+                riskAnalysesSQL: splitResult.riskAnalysesSQL,
+                riskAnalysisAnswersSQL: splitResult.riskAnalysisAnswersSQL,
+                descriptorsSQL: splitResult.descriptorsSQL,
+                attributesSQL: splitResult.attributesSQL,
+                interfacesSQL: splitResult.interfacesSQL,
+                documentsSQL: splitResult.documentsSQL,
+                rejectionReasonsSQL: splitResult.rejectionReasonsSQL,
+                templateVersionRefsSQL: splitResult.templateVersionRefsSQL,
+                archivingSchedulesSQL: splitResult.archivingSchedulesSQL,
+                asyncExchangePropertiesSQL:
+                  splitResult.asyncExchangePropertiesSQL,
+              } satisfies z.input<typeof EserviceItemsSchema>),
+              msg.type === "MaintenanceEServiceRemediated" && msg.data.deleted
+            )
           );
         }
       )

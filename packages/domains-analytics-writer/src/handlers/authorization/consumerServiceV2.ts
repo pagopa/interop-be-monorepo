@@ -20,6 +20,7 @@ import { DBContext } from "../../db/db.js";
 import { ClientDeletingSchema } from "../../model/authorization/client.js";
 import { ProducerKeychainDeletingSchema } from "../../model/authorization/producerKeychain.js";
 import { authorizationServiceBuilder } from "../../service/authorizationService.js";
+import { markItemsAsDeleted } from "../../utils/remediationHelper.js";
 import { distinctByKeys } from "../../utils/sqlQueryHelper.js";
 
 export async function handleAuthorizationEventMessageV2(
@@ -49,7 +50,8 @@ export async function handleAuthorizationEventMessageV2(
             "ClientAdminRoleRevoked",
             "ClientAdminRemoved",
             "ClientPurposeAdded",
-            "ClientPurposeRemoved"
+            "ClientPurposeRemoved",
+            "MaintenanceClientRemediated"
           ),
         },
         async (msg) => {
@@ -66,12 +68,15 @@ export async function handleAuthorizationEventMessageV2(
           );
 
           upsertClientBatch.push(
-            ClientItemsSchema.parse({
-              clientSQL: splitResult.clientSQL,
-              usersSQL: splitResult.usersSQL,
-              purposesSQL: splitResult.purposesSQL,
-              keysSQL: splitResult.keysSQL,
-            } satisfies z.input<typeof ClientItemsSchema>)
+            markItemsAsDeleted(
+              ClientItemsSchema.parse({
+                clientSQL: splitResult.clientSQL,
+                usersSQL: splitResult.usersSQL,
+                purposesSQL: splitResult.purposesSQL,
+                keysSQL: splitResult.keysSQL,
+              } satisfies z.input<typeof ClientItemsSchema>),
+              msg.type === "MaintenanceClientRemediated" && msg.data.deleted
+            )
           );
         }
       )
@@ -102,7 +107,8 @@ export async function handleAuthorizationEventMessageV2(
             "ProducerKeychainUserAdded",
             "ProducerKeychainUserDeleted",
             "ProducerKeychainEServiceAdded",
-            "ProducerKeychainEServiceRemoved"
+            "ProducerKeychainEServiceRemoved",
+            "MaintenanceProducerKeychainRemediated"
           ),
         },
         async (msg) => {
@@ -119,12 +125,16 @@ export async function handleAuthorizationEventMessageV2(
           );
 
           upsertProducerKeychainBatch.push(
-            ProducerKeychainItemsSchema.parse({
-              producerKeychainSQL: splitResult.producerKeychainSQL,
-              usersSQL: splitResult.usersSQL,
-              eservicesSQL: splitResult.eservicesSQL,
-              keysSQL: splitResult.keysSQL,
-            } satisfies z.input<typeof ProducerKeychainItemsSchema>)
+            markItemsAsDeleted(
+              ProducerKeychainItemsSchema.parse({
+                producerKeychainSQL: splitResult.producerKeychainSQL,
+                usersSQL: splitResult.usersSQL,
+                eservicesSQL: splitResult.eservicesSQL,
+                keysSQL: splitResult.keysSQL,
+              } satisfies z.input<typeof ProducerKeychainItemsSchema>),
+              msg.type === "MaintenanceProducerKeychainRemediated" &&
+                msg.data.deleted
+            )
           );
         }
       )

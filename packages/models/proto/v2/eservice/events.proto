@@ -327,3 +327,9 @@ message EServiceDescriptorUpdatedByRevokedDelegationV2 {
   string descriptorId = 1;
   EServiceV2 eservice = 2;
 }
+
+message MaintenanceEServiceRemediatedV2 {
+  string remediationId = 1;
+  EServiceV2 eservice = 2;
+  bool deleted = 3;
+}

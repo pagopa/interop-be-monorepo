@@ -113,6 +113,28 @@ export const handleAuthorizationMessageV2 = async (
           );
         }
       )
+      .with({ type: "MaintenanceClientRemediated" }, (event) => {
+        if (!event.data.client?.id) {
+          throw missingKafkaMessageDataError("clientId", event.type);
+        }
+        allAuthorizationDataToStore.push({
+          event_name: event.type,
+          id: event.data.client.id,
+          eventTimestamp: timestamp,
+          correlationId,
+        });
+      })
+      .with({ type: "MaintenanceProducerKeychainRemediated" }, (event) => {
+        if (!event.data.producerKeychain?.id) {
+          throw missingKafkaMessageDataError("producerKeychainId", event.type);
+        }
+        allAuthorizationDataToStore.push({
+          event_name: event.type,
+          id: event.data.producerKeychain.id,
+          eventTimestamp: timestamp,
+          correlationId,
+        });
+      })
       .exhaustive();
   }
 

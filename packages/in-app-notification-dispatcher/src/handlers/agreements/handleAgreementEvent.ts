@@ -92,7 +92,8 @@ export async function handleAgreementEvent(
           "AgreementDeletedByRevokedDelegation",
           "AgreementArchivedByRevokedDelegation",
           "AgreementContractGenerated",
-          "AgreementSignedContractGenerated"
+          "AgreementSignedContractGenerated",
+          "MaintenanceAgreementRemediated"
         ),
       },
       () => {

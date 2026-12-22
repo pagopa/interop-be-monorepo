@@ -106,7 +106,8 @@ export async function processMessage({
           "AgreementArchivedByRevokedDelegation",
           "AgreementDeletedByRevokedDelegation",
           "AgreementContractGenerated",
-          "AgreementSignedContractGenerated"
+          "AgreementSignedContractGenerated",
+          "MaintenanceAgreementRemediated"
         ),
       },
       handleMessageToSkip

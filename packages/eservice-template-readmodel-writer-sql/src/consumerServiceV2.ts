@@ -60,5 +60,17 @@ export async function handleMessageV2(
         );
       }
     )
+    .with(
+      { type: "MaintenanceEServiceTemplateRemediated" },
+      async (message) => {
+        if (message.data.deleted) {
+          return;
+        }
+        await eserviceTemplateWriterService.upsertEServiceTemplate(
+          fromEServiceTemplateV2(eserviceTemplate),
+          message.version
+        );
+      }
+    )
     .exhaustive();
 }

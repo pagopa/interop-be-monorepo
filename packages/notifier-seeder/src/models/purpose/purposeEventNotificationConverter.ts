@@ -83,6 +83,7 @@ export const toPurposeEventNotification = (
       { type: "PurposeRiskAnalysisRejected" },
       { type: "PurposeRiskAnalysisFormEdited" },
       { type: "MaintenancePurposeRiskAnalysisFixReviewerWorkflow" },
+      { type: "MaintenancePurposeRemediated" },
       () => undefined
     )
     .exhaustive();

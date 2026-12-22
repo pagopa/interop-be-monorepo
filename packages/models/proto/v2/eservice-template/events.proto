@@ -135,3 +135,9 @@ message EServiceTemplateVersionAsyncExchangeCallbackInterfaceDeletedV2 {
   string documentId = 2;
   EServiceTemplateV2 eserviceTemplate = 3;
 }
+
+message MaintenanceEServiceTemplateRemediatedV2 {
+  string remediationId = 1;
+  EServiceTemplateV2 eserviceTemplate = 2;
+  bool deleted = 3;
+}

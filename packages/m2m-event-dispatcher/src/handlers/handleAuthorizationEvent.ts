@@ -220,7 +220,9 @@ async function handleAuthorizationEventV2(
             "ProducerKeychainUserDeleted",
             "ClientAdminSet",
             "ClientAdminRoleRevoked",
-            "ClientAdminRemoved"
+            "ClientAdminRemoved",
+            "MaintenanceClientRemediated",
+            "MaintenanceProducerKeychainRemediated"
           ),
         },
         () => Promise.resolve(void 0)

@@ -114,3 +114,15 @@ message ClientAdminRemovedV2 {
   ClientV2 client = 1;
   string adminId = 2;
 }
+
+message MaintenanceClientRemediatedV2 {
+  string remediationId = 1;
+  ClientV2 client = 2;
+  bool deleted = 3;
+}
+
+message MaintenanceProducerKeychainRemediatedV2 {
+  string remediationId = 1;
+  ProducerKeychainV2 producerKeychain = 2;
+  bool deleted = 3;
+}

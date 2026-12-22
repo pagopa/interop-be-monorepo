@@ -117,6 +117,67 @@ describe("handleDelegationMessageV2 - Integration Test", () => {
     });
   });
 
+  it("should process a MaintenanceDelegationRemediated event and save a reference in DynamoDB", async () => {
+    const mockDelegation = getMockDelegation({
+      delegatorId: unsafeBrandId<TenantId>(generateId()),
+      kind: "DelegatedProducer",
+      state: "Active",
+      eserviceId: unsafeBrandId<EServiceId>(generateId()),
+    });
+
+    const message: DelegationEventEnvelopeV2 = {
+      sequence_num: 1,
+      stream_id: mockDelegation.id,
+      version: 1,
+      event_version: 2,
+      type: "MaintenanceDelegationRemediated",
+      data: {
+        remediationId: generateId(),
+        delegation: toDelegationV2(mockDelegation as any),
+        deleted: false,
+      },
+      log_date: new Date(),
+    };
+
+    const eventsWithTimestamp = [
+      {
+        delegationV2: message,
+        timestamp: new Date(),
+      },
+    ];
+
+    vi.spyOn(safeStorageService, "createFile").mockResolvedValue({
+      uploadMethod: "POST",
+      uploadUrl: "mock-upload-url",
+      secret: "mock-secret",
+      key: mockSafeStorageId,
+    });
+    vi.spyOn(safeStorageService, "uploadFileContent").mockResolvedValue(
+      undefined
+    );
+
+    await handleDelegationMessageV2(
+      eventsWithTimestamp,
+      fileManager,
+      signatureService,
+      safeStorageService
+    );
+
+    const retrievedReference = await signatureService.readSignatureReference(
+      mockSafeStorageId,
+      genericLogger
+    );
+
+    expect(retrievedReference).toEqual({
+      safeStorageId: mockSafeStorageId,
+      fileKind: "EVENT_JOURNAL",
+      fileName: expect.stringMatching(/.ndjson.gz$/),
+      correlationId: expect.any(String),
+      creationTimestamp: expect.any(Number),
+      path: "path/to",
+    });
+  });
+
   it("should not process a ProducerDelegationSubmitted event", async () => {
     const mockDelegation = getMockDelegation({
       delegatorId: unsafeBrandId<TenantId>(generateId()),

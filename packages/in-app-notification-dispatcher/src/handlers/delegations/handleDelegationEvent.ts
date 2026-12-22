@@ -53,7 +53,8 @@ export async function handleDelegationEvent(
       {
         type: P.union(
           "DelegationContractGenerated",
-          "DelegationSignedContractGenerated"
+          "DelegationSignedContractGenerated",
+          "MaintenanceDelegationRemediated"
         ),
       },
       () => {

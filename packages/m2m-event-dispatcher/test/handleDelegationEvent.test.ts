@@ -86,7 +86,8 @@ describe("handleDelegationEvent test", async () => {
                   "ConsumerDelegationSubmitted",
                   "ConsumerDelegationApproved",
                   "ConsumerDelegationRejected",
-                  "ConsumerDelegationRevoked"
+                  "ConsumerDelegationRevoked",
+                  "MaintenanceDelegationRemediated"
                 ),
                 () => undefined
               )
@@ -116,7 +117,8 @@ describe("handleDelegationEvent test", async () => {
                   "ProducerDelegationSubmitted",
                   "ProducerDelegationApproved",
                   "ProducerDelegationRejected",
-                  "ProducerDelegationRevoked"
+                  "ProducerDelegationRevoked",
+                  "MaintenanceDelegationRemediated"
                 ),
                 () => undefined
               )

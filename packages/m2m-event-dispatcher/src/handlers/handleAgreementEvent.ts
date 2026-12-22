@@ -96,7 +96,10 @@ async function handleAgreementEventV2(
          * We avoid exposing the unsigned document generation.
          * The user will only be able to see only the signed one.
          */
-        type: P.union("AgreementContractGenerated"),
+        type: P.union(
+          "AgreementContractGenerated",
+          "MaintenanceAgreementRemediated"
+        ),
       },
       () => Promise.resolve(void 0)
     )

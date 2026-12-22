@@ -38,6 +38,7 @@ import {
   AgreementDeletedByRevokedDelegationV2,
   AgreementContractGeneratedV2,
   AgreementSignedContractGeneratedV2,
+  MaintenanceAgreementRemediatedV2,
 } from "../gen/v2/agreement/events.js";
 import { protobufDecoder } from "../protobuf/protobuf.js";
 
@@ -159,6 +160,9 @@ export function agreementEventToBinaryDataV2(
     )
     .with({ type: "AgreementSignedContractGenerated" }, ({ data }) =>
       AgreementSignedContractGeneratedV2.toBinary(data)
+    )
+    .with({ type: "MaintenanceAgreementRemediated" }, ({ data }) =>
+      MaintenanceAgreementRemediatedV2.toBinary(data)
     )
     .exhaustive();
 }
@@ -332,6 +336,11 @@ export const AgreementEventV2 = z.discriminatedUnion("type", [
     event_version: z.literal(2),
     type: z.literal("AgreementSignedContractGenerated"),
     data: protobufDecoder(AgreementSignedContractGeneratedV2),
+  }),
+  z.object({
+    event_version: z.literal(2),
+    type: z.literal("MaintenanceAgreementRemediated"),
+    data: protobufDecoder(MaintenanceAgreementRemediatedV2),
   }),
 ]);
 export type AgreementEventV2 = z.infer<typeof AgreementEventV2>;

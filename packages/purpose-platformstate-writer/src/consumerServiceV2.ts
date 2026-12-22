@@ -187,6 +187,7 @@ export async function handleMessageV2(
       { type: "PurposeRiskAnalysisRejected" },
       { type: "PurposeRiskAnalysisFormEdited" },
       { type: "MaintenancePurposeRiskAnalysisFixReviewerWorkflow" },
+      { type: "MaintenancePurposeRemediated" },
       () => Promise.resolve()
     )
     .exhaustive();

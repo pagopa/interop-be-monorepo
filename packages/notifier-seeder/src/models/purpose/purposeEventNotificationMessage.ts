@@ -61,6 +61,7 @@ const eventV2TypeMapper = (eventType: PurposeEventEnvelopeV2["type"]): string =>
       "PurposeRiskAnalysisRejected",
       "PurposeRiskAnalysisFormEdited",
       "MaintenancePurposeRiskAnalysisFixReviewerWorkflow",
+      "MaintenancePurposeRemediated",
       () => "purpose_updated"
     )
     .exhaustive();

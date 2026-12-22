@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { DBContext } from "../../db/db.js";
 import { delegationServiceBuilder } from "../../service/delegationService.js";
+import { markItemsAsDeleted } from "../../utils/remediationHelper.js";
 
 export async function handleDelegationMessageV2(
   messages: DelegationEventEnvelopeV2[],
@@ -34,7 +35,8 @@ export async function handleDelegationMessageV2(
             "ConsumerDelegationRejected",
             "ConsumerDelegationRevoked",
             "DelegationContractGenerated",
-            "DelegationSignedContractGenerated"
+            "DelegationSignedContractGenerated",
+            "MaintenanceDelegationRemediated"
           ),
         },
         async (msg) => {
@@ -50,13 +52,16 @@ export async function handleDelegationMessageV2(
           );
 
           upsertDelegationBatch.push(
-            DelegationItemsSchema.parse({
-              delegationSQL: splitResult.delegationSQL,
-              stampsSQL: splitResult.stampsSQL,
-              contractDocumentsSQL: splitResult.contractDocumentsSQL,
-              contractSignedDocumentsSQL:
-                splitResult.contractSignedDocumentsSQL,
-            } as z.input<typeof DelegationItemsSchema>)
+            markItemsAsDeleted(
+              DelegationItemsSchema.parse({
+                delegationSQL: splitResult.delegationSQL,
+                stampsSQL: splitResult.stampsSQL,
+                contractDocumentsSQL: splitResult.contractDocumentsSQL,
+                contractSignedDocumentsSQL:
+                  splitResult.contractSignedDocumentsSQL,
+              } as z.input<typeof DelegationItemsSchema>),
+              msg.type === "MaintenanceDelegationRemediated" && msg.data.deleted
+            )
           );
         }
       )

@@ -11,3 +11,9 @@ message AttributeAddedV1 {
 message AttributeSubunitPropagationUpdatedV1 {
   required AttributeV1 attribute = 1;
 }
+
+message MaintenanceAttributeRemediatedV1 {
+  required string remediationId = 1;
+  required AttributeV1 attribute = 2;
+  required bool deleted = 3;
+}

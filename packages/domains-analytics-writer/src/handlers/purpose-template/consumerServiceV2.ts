@@ -18,6 +18,7 @@ import { DBContext } from "../../db/db.js";
 import { PurposeTemplateDeletingSchema } from "../../model/purposeTemplate/purposeTemplate.js";
 import { PurposeTemplateEServiceDescriptorDeletingSchema } from "../../model/purposeTemplate/purposeTemplateEserviceDescriptor.js";
 import { purposeTemplateServiceBuilder } from "../../service/purposeTemplateService.js";
+import { markItemsAsDeleted } from "../../utils/remediationHelper.js";
 
 export async function handlePurposeTemplateMessageV2(
   messages: PurposeTemplateEventEnvelope[],
@@ -50,7 +51,8 @@ export async function handlePurposeTemplateMessageV2(
             "PurposeTemplateAnnotationDocumentDeleted",
             "PurposeTemplateAnnotationDocumentUpdated",
             "RiskAnalysisTemplateDocumentGenerated",
-            "RiskAnalysisTemplateSignedDocumentGenerated"
+            "RiskAnalysisTemplateSignedDocumentGenerated",
+            "MaintenancePurposeTemplateRemediated"
           ),
         },
         (msg) => {
@@ -65,17 +67,21 @@ export async function handlePurposeTemplateMessageV2(
           );
 
           upsertPurposeTemplateBatch.push(
-            PurposeTemplateItemsSchema.parse({
-              purposeTemplateSQL: splitResult.purposeTemplateSQL,
-              riskAnalysisFormTemplateSQL:
-                splitResult.riskAnalysisFormTemplateSQL,
-              riskAnalysisTemplateAnswersSQL:
-                splitResult.riskAnalysisTemplateAnswersSQL,
-              riskAnalysisTemplateAnswersAnnotationsSQL:
-                splitResult.riskAnalysisTemplateAnswersAnnotationsSQL,
-              riskAnalysisTemplateAnswersAnnotationsDocumentsSQL:
-                splitResult.riskAnalysisTemplateAnswersAnnotationsDocumentsSQL,
-            } satisfies z.input<typeof PurposeTemplateItemsSchema>)
+            markItemsAsDeleted(
+              PurposeTemplateItemsSchema.parse({
+                purposeTemplateSQL: splitResult.purposeTemplateSQL,
+                riskAnalysisFormTemplateSQL:
+                  splitResult.riskAnalysisFormTemplateSQL,
+                riskAnalysisTemplateAnswersSQL:
+                  splitResult.riskAnalysisTemplateAnswersSQL,
+                riskAnalysisTemplateAnswersAnnotationsSQL:
+                  splitResult.riskAnalysisTemplateAnswersAnnotationsSQL,
+                riskAnalysisTemplateAnswersAnnotationsDocumentsSQL:
+                  splitResult.riskAnalysisTemplateAnswersAnnotationsDocumentsSQL,
+              } satisfies z.input<typeof PurposeTemplateItemsSchema>),
+              msg.type === "MaintenancePurposeTemplateRemediated" &&
+                msg.data.deleted
+            )
           );
         }
       )

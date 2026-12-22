@@ -161,6 +161,17 @@ export const handleCatalogMessageV2 = async (
           );
         }
       )
+      .with({ type: "MaintenanceEServiceRemediated" }, (event) => {
+        if (!event.data.eservice?.id) {
+          throw missingKafkaMessageDataError("eserviceId", event.type);
+        }
+        allCatalogDataToStore.push({
+          event_name: event.type,
+          id: event.data.eservice.id,
+          eventTimestamp: timestamp,
+          correlationId,
+        });
+      })
       .exhaustive();
   }
 

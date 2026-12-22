@@ -61,10 +61,24 @@ export async function handleMessageV2(
           "ProducerKeychainUserAdded",
           "ProducerKeychainUserDeleted",
           "ProducerKeychainEServiceAdded",
-          "ProducerKeychainEServiceRemoved"
+          "ProducerKeychainEServiceRemoved",
+          "MaintenanceProducerKeychainRemediated"
         ),
       },
       () => Promise.resolve
     )
+    .with({ type: "MaintenanceClientRemediated" }, async (message) => {
+      if (message.data.deleted) {
+        return;
+      }
+      const clientV2 = message.data.client;
+      if (!clientV2) {
+        throw missingKafkaMessageDataError("client", message.type);
+      }
+      await clientWriterService.upsertClient(
+        fromClientV2(clientV2),
+        message.version
+      );
+    })
     .exhaustive();
 }

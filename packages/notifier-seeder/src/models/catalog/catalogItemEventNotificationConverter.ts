@@ -123,7 +123,7 @@ const getAsyncExchangeCallbackInterface = (
 
 export const toCatalogItemEventNotification = (
   event: EServiceEventEnvelopeV2
-): CatalogItemEventNotification =>
+): CatalogItemEventNotification | undefined =>
   match(event)
     .with(
       { type: "EServiceAdded" }, // CatalogItemV1AddedV1
@@ -326,4 +326,5 @@ export const toCatalogItemEventNotification = (
         catalogRiskAnalysisId: e.data.riskAnalysisId,
       })
     )
+    .with({ type: "MaintenanceEServiceRemediated" }, () => undefined)
     .exhaustive();

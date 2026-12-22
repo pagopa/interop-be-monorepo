@@ -115,3 +115,9 @@ message AgreementContractGeneratedV2 {
 message AgreementSignedContractGeneratedV2 {
   AgreementV2 agreement = 1;
 }
+
+message MaintenanceAgreementRemediatedV2 {
+  string remediationId = 1;
+  AgreementV2 agreement = 2;
+  bool deleted = 3;
+}

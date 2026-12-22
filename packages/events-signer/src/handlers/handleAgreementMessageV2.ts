@@ -93,6 +93,17 @@ export const handleAgreementMessageV2 = async (
           );
         }
       )
+      .with({ type: "MaintenanceAgreementRemediated" }, (event) => {
+        if (!event.data.agreement?.id) {
+          throw missingKafkaMessageDataError("agreementId", event.type);
+        }
+        allAgreementDataToStore.push({
+          event_name: event.type,
+          id: event.data.agreement.id,
+          eventTimestamp: timestamp,
+          correlationId,
+        });
+      })
       .exhaustive();
   }
 

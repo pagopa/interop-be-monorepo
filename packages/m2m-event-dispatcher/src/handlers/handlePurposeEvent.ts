@@ -158,7 +158,11 @@ async function handlePurposeEventV2(
       )
       .with(
         {
-          type: P.union("PurposeTitleUpdated", "PurposeDescriptionUpdated"),
+          type: P.union(
+            "PurposeTitleUpdated",
+            "PurposeDescriptionUpdated",
+            "MaintenancePurposeRemediated"
+          ),
         },
         () => Promise.resolve(void 0)
       )

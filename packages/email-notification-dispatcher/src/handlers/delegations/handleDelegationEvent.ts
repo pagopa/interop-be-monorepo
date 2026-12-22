@@ -74,7 +74,8 @@ export async function handleDelegationEvent(
           "ConsumerDelegationSubmitted",
           "ConsumerDelegationRevoked",
           "DelegationContractGenerated",
-          "DelegationSignedContractGenerated"
+          "DelegationSignedContractGenerated",
+          "MaintenanceDelegationRemediated"
         ),
       },
       () => {

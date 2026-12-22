@@ -231,7 +231,8 @@ export async function handleEServiceEvent(
           "MaintenanceEServiceDescriptorUnarchived",
           "EServiceArchivingRequestCanceledByRevokedDelegation",
           "EServiceDescriptorArchivingRequestCanceledByRevokedDelegation",
-          "EServiceDescriptorRestoredToDraftByRevokedDelegation"
+          "EServiceDescriptorRestoredToDraftByRevokedDelegation",
+          "MaintenanceEServiceRemediated"
         ),
       },
       () => {
