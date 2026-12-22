@@ -7,11 +7,19 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
 import { appBasePath } from "../../../src/config/appBasePath.js";
-import { getMockBffApiUpdateEServiceDescriptorSeed } from "../../mockUtils.js";
+import {
+  getMockBffApiRejectDelegatedDescriptorArchivingSeed,
+  getMockBffApiRejectDelegatedEServiceDescriptorSeed,
+  getMockBffApiUpdateEServiceDescriptorSeed,
+} from "../../mockUtils.js";
 import { api, services } from "../../vitest.api.setup.js";
 
 const eserviceId = generateId();
 const descriptorPath = `/eservices/${eserviceId}/descriptors/${generateId()}`;
+const archivingSeed = {
+  archivingReason: "Archiving reason",
+  gracePeriodDays: 60,
+};
 
 // Real router with a mocked service: each catalog route whose fields are in
 // the personal data rejection registry must go through the converter.
@@ -31,6 +39,46 @@ const routes = [
     body: getMockBffApiUpdateEServiceDescriptorSeed(),
     fieldId: "description",
     label: "Descrizione della versione",
+  },
+  {
+    method: "post",
+    path: `/eservices/${eserviceId}/scheduleArchive`,
+    service: "scheduleArchiveEService",
+    body: archivingSeed,
+    fieldId: "archivingReason",
+    label: "Motivazione dell’archiviazione",
+  },
+  {
+    method: "post",
+    path: `/eservices/${eserviceId}/submitDelegatedArchiving`,
+    service: "submitDelegatedEServiceArchiving",
+    body: archivingSeed,
+    fieldId: "archivingReason",
+    label: "Motivazione dell’archiviazione",
+  },
+  {
+    method: "post",
+    path: `/eservices/${eserviceId}/rejectDelegatedArchiving`,
+    service: "rejectDelegatedEServiceArchiving",
+    body: { rejectionReason: "Rejection reason" },
+    fieldId: "rejectionReason",
+    label: "Motivazione del rifiuto",
+  },
+  {
+    method: "post",
+    path: `${descriptorPath}/rejectDelegatedArchiving`,
+    service: "rejectDelegatedDescriptorArchiving",
+    body: getMockBffApiRejectDelegatedDescriptorArchivingSeed(),
+    fieldId: "rejectionReason",
+    label: "Motivazione del rifiuto",
+  },
+  {
+    method: "post",
+    path: `${descriptorPath}/reject`,
+    service: "rejectDelegatedEServiceDescriptor",
+    body: getMockBffApiRejectDelegatedEServiceDescriptorSeed(),
+    fieldId: "rejectionReason",
+    label: "Motivazione del rifiuto",
   },
 ] as const;
 

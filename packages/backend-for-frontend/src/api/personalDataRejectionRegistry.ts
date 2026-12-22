@@ -36,6 +36,14 @@ const descriptorDescription: PersonalDataFieldLabel = {
   it: "Descrizione della versione",
   en: "Version description",
 };
+const archivingReason: PersonalDataFieldLabel = {
+  it: "Motivazione dell’archiviazione",
+  en: "Archiving reason",
+};
+const rejectionReason: PersonalDataFieldLabel = {
+  it: "Motivazione del rifiuto",
+  en: "Rejection reason",
+};
 
 // Endpoint message templates stay in the error-messages CSV.
 export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
@@ -67,6 +75,14 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
     },
     "PUT /eservices/:eServiceId/descriptors/:descriptorId": {
       description: descriptorDescription,
+    },
+    "POST /eservices/:eServiceId/scheduleArchive": { archivingReason },
+    "POST /eservices/:eServiceId/submitDelegatedArchiving": { archivingReason },
+    "POST /eservices/:eServiceId/rejectDelegatedArchiving": { rejectionReason },
+    "POST /eservices/:eServiceId/descriptors/:descriptorId/rejectDelegatedArchiving":
+      { rejectionReason },
+    "POST /eservices/:eServiceId/descriptors/:descriptorId/reject": {
+      rejectionReason,
     },
   },
 };

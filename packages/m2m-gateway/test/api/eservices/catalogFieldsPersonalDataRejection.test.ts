@@ -52,6 +52,13 @@ const routes = [
     body: { description: "Version description" },
     fieldId: "description",
   },
+  {
+    operation: "rejectDelegatedEServiceDescriptor",
+    method: "post",
+    path: `${descriptorPath}/reject`,
+    body: { rejectionReason: "Rejection reason" },
+    fieldId: "rejectionReason",
+  },
 ] as const;
 
 const rejection = (fieldId: string): AxiosError => {
