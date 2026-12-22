@@ -7,7 +7,10 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../src/app.js";
-import { DetectionService } from "../../src/services/detectionService.js";
+import {
+  DetectionService,
+  detectionServiceBuilder,
+} from "../../src/services/detectionService.js";
 
 const correlationId = generateId<CorrelationId>();
 const token = generateToken(authRole.INTERNAL_ROLE);
@@ -159,7 +162,7 @@ describe("post-response detection sample persistence", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it("does not upload when the client closes before response finish", async () => {
+  it("stops a disconnected NLP batch, retaining its slot until the active field settles", async () => {
     let releaseDetection: () => void = () => undefined;
     let signalDetection: () => void = () => undefined;
     const enteredDetection = new Promise<void>((resolve) => {
@@ -169,15 +172,20 @@ describe("post-response detection sample persistence", () => {
       releaseDetection = resolve;
     });
     const save = vi.fn(async () => undefined);
+    const nlpFields = [
+      { fieldId: "name", text: "Ada" },
+      { fieldId: "later", text: "Testo neutro" },
+    ];
+    const analyzeText = vi.fn(async () => {
+      signalDetection();
+      await blockedDetection;
+      return [{ label: "PERSON_NAME" as const, start: 0, end: 3 }];
+    });
+    const detectionEventSink = vi.fn();
     const app = await createApp(
-      {
-        detect: async () => {
-          signalDetection();
-          await blockedDetection;
-          return service.detect({ fields });
-        },
-      },
-      { save }
+      detectionServiceBuilder({ analyzeText }),
+      { save },
+      { detectionEventSink }
     );
     let signalServerClose: () => void = () => undefined;
     const serverClosed = new Promise<void>((resolve) => {
@@ -193,7 +201,7 @@ describe("post-response detection sample persistence", () => {
     if (!address || typeof address === "string")
       throw new Error("No test port");
     try {
-      const body = JSON.stringify({ fields });
+      const body = JSON.stringify({ fields: nlpFields });
       const outgoing = httpRequest({
         host: "127.0.0.1",
         port: address.port,
@@ -211,9 +219,28 @@ describe("post-response detection sample persistence", () => {
       await enteredDetection;
       outgoing.destroy();
       await serverClosed;
+      const next = () =>
+        request(app)
+          .post("/detect")
+          .set("X-Correlation-Id", correlationId)
+          .set("Authorization", `Bearer ${token}`)
+          .send({ fields: [nlpFields[0]] });
+      const busy = await next();
+      expect(busy.status).toBe(503);
+      expect(busy.headers["content-type"]).toMatch(
+        /^application\/problem\+json\b/
+      );
+      expect(busy.body).not.toHaveProperty("results");
+      expect(JSON.stringify(busy.body)).not.toContain("Ada");
+      expect(detectionEventSink).toHaveBeenCalledWith(
+        correlationId,
+        "NLP_UNAVAILABLE"
+      );
       releaseDetection();
       await settledFinish();
+      expect(analyzeText.mock.calls).toEqual([["Ada"]]);
       expect(save).not.toHaveBeenCalled();
+      expect((await next()).status).toBe(200);
     } finally {
       releaseDetection();
       server.closeAllConnections();

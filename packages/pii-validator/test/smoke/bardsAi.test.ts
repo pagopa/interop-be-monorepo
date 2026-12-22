@@ -12,6 +12,7 @@ import { expect, it, vi } from "vitest";
 
 import manifest from "../../src/config/bardsAi-model-manifest.json" with { type: "json" };
 import { bardsAiAdapterBuilder } from "../../src/services/bardsAi/model.js";
+import { detectionServiceBuilder } from "../../src/services/detectionService.js";
 
 it("runs the pinned real model offline on one reused adapter, with no diagnostics", async () => {
   const modelRoot = process.env.BARDSAI_MODEL_ROOT;
@@ -60,6 +61,40 @@ it("runs the pinned real model offline on one reused adapter, with no diagnostic
         "Servizio digitale per la consultazione dei dati pubblici."
       )
     ).toEqual([]);
+    const service = detectionServiceBuilder(adapter);
+    await expect(
+      service.detect({
+        fields: [
+          { fieldId: "name", text: "Contattare Ada Verdi per informazioni." },
+          {
+            fieldId: "neutral",
+            text: "Servizio digitale per la consultazione dei dati pubblici.",
+          },
+          { fieldId: "empty", text: "" },
+        ],
+      })
+    ).resolves.toEqual({
+      results: [
+        { fieldId: "name", detectedCategories: ["PERSON_NAME"] },
+        { fieldId: "neutral", detectedCategories: [] },
+        { fieldId: "empty", detectedCategories: [] },
+      ],
+    });
+    const analyzeText = vi.spyOn(adapter, "analyzeText");
+    await expect(
+      service.detect({
+        fields: [
+          { fieldId: "long", text: "SYNTHETIC_SECRET ".repeat(600) },
+          { fieldId: "email", text: "qa@example.com" },
+        ],
+      })
+    ).resolves.toEqual({
+      results: [
+        { fieldId: "long", detectedCategories: [] },
+        { fieldId: "email", detectedCategories: ["EMAIL_ADDRESS"] },
+      ],
+    });
+    expect(analyzeText).not.toHaveBeenCalled();
     expect(tokenizerLoads).toHaveBeenCalledTimes(1);
     expect(modelLoads).toHaveBeenCalledTimes(1);
     const inferenceError = await adapter

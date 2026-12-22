@@ -11,6 +11,7 @@ import {
   validateAuthorization,
 } from "pagopa-interop-commons";
 import {
+  ApiError,
   badRequestError,
   CorrelationId,
   InternalError,
@@ -21,7 +22,11 @@ import {
   DetectionRequest,
   parseDetectionResponse,
 } from "../model/contracts.js";
-import { detectionFailed, makeApiProblem } from "../model/errors.js";
+import {
+  bardsAiUnavailable,
+  detectionFailed,
+  makeApiProblem,
+} from "../model/errors.js";
 import { DetectionService } from "../services/detectionService.js";
 import { makePiiSuspects } from "../services/piiSuspects.js";
 import { PiiSuspectsStore } from "../services/piiSuspectsStore.js";
@@ -80,17 +85,27 @@ const detectionRouter = (
     if (!parsedRequest.success) {
       return res.status(400).send(invalidRequestProblem(req.ctx));
     }
-    let closedBeforeFinish = false;
+    const caller = new AbortController();
     res.once("close", () => {
-      if (!res.writableFinished) closedBeforeFinish = true;
+      if (!res.writableFinished) caller.abort();
     });
     let response;
     try {
       response = parseDetectionResponse(
         parsedRequest.data,
-        await detectionService.detect(parsedRequest.data)
+        await detectionService.detect(parsedRequest.data, caller.signal)
       );
     } catch (error) {
+      if (caller.signal.aborted || res.destroyed) return;
+      if (error instanceof ApiError && error.code === "bardsAiUnavailable") {
+        safeEmitEvent(appContext.correlationId, "NLP_UNAVAILABLE");
+        const problem = makeApiProblem(
+          bardsAiUnavailable(),
+          detectionErrorMapper,
+          appContext
+        );
+        return res.status(problem.status).send(problem);
+      }
       // Only allowlisted codes are diagnostic data; error details and causes may contain input.
       if (
         error instanceof InternalError &&
@@ -109,6 +124,7 @@ const detectionRouter = (
       return res.status(problem.status).send(problem);
     }
 
+    if (caller.signal.aborted || res.destroyed) return;
     const piiSuspects = makePiiSuspects(
       parsedRequest.data,
       response,
@@ -116,7 +132,7 @@ const detectionRouter = (
     );
     if (piiSuspects) {
       res.once("finish", () => {
-        if (closedBeforeFinish) return;
+        if (caller.signal.aborted) return;
         void Promise.resolve()
           .then(() => piiSuspectsStore.save(piiSuspects))
           .catch(() => {

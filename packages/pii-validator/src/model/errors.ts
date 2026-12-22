@@ -41,9 +41,18 @@ export function bardsAiInferenceFailed(): InternalError<"bardsAiInferenceFailed"
 
 const errorCodes = {
   detectionFailed: "0002",
+  bardsAiUnavailable: "0003",
 } as const;
 
 type ErrorCodes = keyof typeof errorCodes;
+
+export function bardsAiUnavailable(): ApiError<"bardsAiUnavailable"> {
+  return new ApiError({
+    code: "bardsAiUnavailable",
+    title: "NLP temporarily unavailable",
+    detail: "PII detection temporarily unavailable",
+  });
+}
 
 export const makeApiProblem = makeApiProblemBuilder(errorCodes, {
   forceGenericProblemOn500: true,

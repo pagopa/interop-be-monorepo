@@ -48,6 +48,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /status:
     get:
       security: []
@@ -97,6 +99,12 @@ components:
             $ref: "#/components/schemas/Problem"
     InternalServerError:
       description: Internal Server Error
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ServiceUnavailable:
+      description: NLP is busy or the batch exceeded its NLP processing budget
       content:
         application/problem+json:
           schema:
