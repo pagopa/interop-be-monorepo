@@ -7,10 +7,16 @@ import {
   zodiosValidationErrorToApiProblem,
   validateAuthorization,
   authRole,
+  catalogErrorCodes,
+  personalDataRejectedCode,
 } from "pagopa-interop-commons";
-import { emptyErrorMapper, unsafeBrandId } from "pagopa-interop-models";
+import {
+  emptyErrorMapper,
+  serviceName,
+  unsafeBrandId,
+} from "pagopa-interop-models";
 
-import { toM2MPersonalDataRejectionProblem } from "../api/eserviceApiConverter.js";
+import { toM2MPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { EserviceService } from "../services/eserviceService.js";
 import { fromM2MGatewayAppContext } from "../utils/context.js";
@@ -30,6 +36,11 @@ import {
 import { sendDownloadedDocumentAsFormData } from "../utils/fileDownload.js";
 
 const { M2M_ADMIN_ROLE, M2M_ROLE } = authRole;
+
+const catalogPersonalDataRejectedCode = personalDataRejectedCode(
+  serviceName.CATALOG_PROCESS,
+  catalogErrorCodes
+);
 
 const eserviceRouter = (
   ctx: ZodiosContext,
@@ -74,10 +85,13 @@ const eserviceRouter = (
           error,
           ctx,
           logMessage,
-          new Map([
-            ["name", "name"],
-            ["description", "description"],
-          ])
+          {
+            rejectionCode: catalogPersonalDataRejectedCode,
+            publicFields: new Map([
+              ["name", "name"],
+              ["description", "description"],
+            ]),
+          }
         );
         if (projectedProblem) {
           return res.status(projectedProblem.status).send(projectedProblem);
@@ -132,10 +146,13 @@ const eserviceRouter = (
           error,
           ctx,
           logMessage,
-          new Map([
-            ["name", "name"],
-            ["description", "description"],
-          ])
+          {
+            rejectionCode: catalogPersonalDataRejectedCode,
+            publicFields: new Map([
+              ["name", "name"],
+              ["description", "description"],
+            ]),
+          }
         );
         if (projectedProblem) {
           return res.status(projectedProblem.status).send(projectedProblem);
@@ -212,7 +229,11 @@ const eserviceRouter = (
         const projectedProblem = toM2MPersonalDataRejectionProblem(
           error,
           ctx,
-          logMessage
+          logMessage,
+          {
+            rejectionCode: catalogPersonalDataRejectedCode,
+            publicFields: new Map([["description", "description"]]),
+          }
         );
         if (projectedProblem) {
           return res.status(projectedProblem.status).send(projectedProblem);
@@ -245,7 +266,10 @@ const eserviceRouter = (
           error,
           ctx,
           logMessage,
-          new Map([["name", "name"]])
+          {
+            rejectionCode: catalogPersonalDataRejectedCode,
+            publicFields: new Map([["name", "name"]]),
+          }
         );
         if (projectedProblem) {
           return res.status(projectedProblem.status).send(projectedProblem);
