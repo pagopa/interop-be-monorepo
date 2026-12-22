@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { appBasePath } from "../../../src/config/appBasePath.js";
 import { buildRiskAnalysisSeed } from "../../mockUtils.js";
+import { addMultipartFileToSupertestRequest } from "../../multipartTestUtils.js";
 import { api, mockEserviceService } from "../../vitest.api.setup.js";
 
 const eservice = getMockedApiEservice();
@@ -119,6 +120,47 @@ describe.each(routes)("$operation personal data rejection", (route) => {
       {
         code: "001-0079",
         detail: `The field "${route.fieldId}" contains personal data: EMAIL_ADDRESS. Edit the text and try again.`,
+      },
+    ]);
+  });
+});
+
+const uploads = [
+  {
+    operation: "uploadEServiceDescriptorDocument",
+    path: `${descriptorPath}/documents`,
+  },
+  {
+    operation: "uploadEServiceDescriptorInterface",
+    path: `${descriptorPath}/interface`,
+  },
+] as const;
+
+describe.each(uploads)("$operation personal data rejection", (upload) => {
+  it.each([
+    { fieldId: "prettyName", publicField: "prettyName" },
+    { fieldId: "fileName", publicField: "file" },
+  ])("returns the rejected $publicField", async ({ fieldId, publicField }) => {
+    mockEserviceService[upload.operation] = vi
+      .fn()
+      .mockRejectedValue(rejection(fieldId));
+    const token = generateToken(authRole.M2M_ADMIN_ROLE);
+
+    const req = request(api)
+      .post(`${appBasePath}${upload.path}`)
+      .set("Authorization", `Bearer ${token}`);
+    const res = await addMultipartFileToSupertestRequest(req, {
+      fileContent: Buffer.from("content"),
+      filename: "service-manual.pdf",
+      contentType: "application/pdf",
+      prettyName: "Service manual",
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toEqual([
+      {
+        code: "001-0079",
+        detail: `The field "${publicField}" contains personal data: EMAIL_ADDRESS. Edit the text and try again.`,
       },
     ]);
   });

@@ -647,7 +647,7 @@ export function eserviceServiceBuilder(
       { headers, logger }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApiV3.Document> {
       logger.info(
-        `Adding document ${fileUpload.file.name} to descriptor with id ${descriptorId} for eservice with id ${eserviceId}`
+        `Adding document to descriptor with id ${descriptorId} for eservice with id ${eserviceId}`
       );
 
       const { data: eservice } = await retrieveEServiceById(
@@ -1424,7 +1424,7 @@ export function eserviceServiceBuilder(
       { headers, logger }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApiV3.Document> {
       logger.info(
-        `Adding interface document ${fileUpload.file.name} to eservice ${eserviceId} descriptor ${descriptorId}`
+        `Adding interface document to eservice ${eserviceId} descriptor ${descriptorId}`
       );
 
       const { data: eservice } = await retrieveEServiceById(
@@ -1455,7 +1455,7 @@ export function eserviceServiceBuilder(
       { headers, logger }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApiV3.Document> {
       logger.info(
-        `Adding async exchange callback interface document ${fileUpload.file.name} to eservice ${eserviceId} descriptor ${descriptorId}`
+        `Adding async exchange callback interface document to eservice ${eserviceId} descriptor ${descriptorId}`
       );
 
       const { data: eservice } = await retrieveEServiceById(

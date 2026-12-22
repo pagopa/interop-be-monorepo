@@ -48,6 +48,11 @@ const catalogPersonalDataRejectedCode = personalDataRejectedCode(
   serviceName.CATALOG_PROCESS,
   catalogErrorCodes
 );
+// The process checks the name of the uploaded file as "fileName".
+const documentPublicFields = new Map([
+  ["prettyName", "prettyName"],
+  ["fileName", "file"],
+]);
 
 const eserviceRouter = (
   ctx: ZodiosContext,
@@ -832,11 +837,24 @@ const eserviceRouter = (
 
           return res.status(201).send(m2mGatewayApiV3.Document.parse(document));
         } catch (error) {
+          const logMessage = `Error uploading document for eservice ${req.params.eserviceId} descriptor with id ${req.params.descriptorId}`;
+          const projectedProblem = toM2MPersonalDataRejectionProblem(
+            error,
+            ctx,
+            logMessage,
+            {
+              rejectionCode: catalogPersonalDataRejectedCode,
+              publicFields: documentPublicFields,
+            }
+          );
+          if (projectedProblem) {
+            return res.status(projectedProblem.status).send(projectedProblem);
+          }
           const errorRes = makeApiProblem(
             error,
             emptyErrorMapper,
             ctx,
-            `Error uploading document for eservice ${req.params.eserviceId} descriptor with id ${req.params.descriptorId}`
+            logMessage
           );
           return res.status(errorRes.status).send(errorRes);
         }
@@ -1005,11 +1023,24 @@ const eserviceRouter = (
 
           return res.status(201).send(m2mGatewayApiV3.Document.parse(document));
         } catch (error) {
+          const logMessage = `Error uploading async exchange callback interface for eservice ${req.params.eserviceId} descriptor with id ${req.params.descriptorId}`;
+          const projectedProblem = toM2MPersonalDataRejectionProblem(
+            error,
+            ctx,
+            logMessage,
+            {
+              rejectionCode: catalogPersonalDataRejectedCode,
+              publicFields: documentPublicFields,
+            }
+          );
+          if (projectedProblem) {
+            return res.status(projectedProblem.status).send(projectedProblem);
+          }
           const errorRes = makeApiProblem(
             error,
             uploadEServiceDescriptorAsyncExchangeCallbackInterfaceErrorMapper,
             ctx,
-            `Error uploading async exchange callback interface for eservice ${req.params.eserviceId} descriptor with id ${req.params.descriptorId}`
+            logMessage
           );
           return res.status(errorRes.status).send(errorRes);
         }
@@ -1059,11 +1090,24 @@ const eserviceRouter = (
 
           return res.status(201).send(m2mGatewayApiV3.Document.parse(document));
         } catch (error) {
+          const logMessage = `Error uploading interface for eservice ${req.params.eserviceId} descriptor with id ${req.params.descriptorId}`;
+          const projectedProblem = toM2MPersonalDataRejectionProblem(
+            error,
+            ctx,
+            logMessage,
+            {
+              rejectionCode: catalogPersonalDataRejectedCode,
+              publicFields: documentPublicFields,
+            }
+          );
+          if (projectedProblem) {
+            return res.status(projectedProblem.status).send(projectedProblem);
+          }
           const errorRes = makeApiProblem(
             error,
             uploadEServiceDescriptorInterfaceErrorMapper,
             ctx,
-            `Error uploading interface for eservice ${req.params.eserviceId} descriptor with id ${req.params.descriptorId}`
+            logMessage
           );
           return res.status(errorRes.status).send(errorRes);
         }
