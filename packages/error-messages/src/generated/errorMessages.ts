@@ -1043,6 +1043,46 @@ export const errorMessages = [
     }
   },
   {
+    "process": "Attribute Registry Process",
+    "error": "personalDataRejected",
+    "errorCode": "003-0006",
+    "bffEndpoint": "POST /certifiedAttributes",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Attribute Registry Process",
+    "error": "personalDataRejected",
+    "errorCode": "003-0006",
+    "bffEndpoint": "POST /certifiedDiscreteAttributes",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Attribute Registry Process",
+    "error": "personalDataRejected",
+    "errorCode": "003-0006",
+    "bffEndpoint": "POST /declaredAttributes",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Attribute Registry Process",
+    "error": "personalDataRejected",
+    "errorCode": "003-0006",
+    "bffEndpoint": "POST /verifiedAttributes",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
     "process": "Authorization Process",
     "error": "notAllowedPrivateKeyException",
     "errorCode": "006-10001",
