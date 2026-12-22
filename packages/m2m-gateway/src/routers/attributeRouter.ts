@@ -7,15 +7,29 @@ import {
   zodiosValidationErrorToApiProblem,
   authRole,
   validateAuthorization,
+  attributeRegistryErrorCodes,
+  personalDataRejectedCode,
 } from "pagopa-interop-commons";
-import { emptyErrorMapper } from "pagopa-interop-models";
+import { emptyErrorMapper, serviceName } from "pagopa-interop-models";
 
+import { toM2MPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { AttributeService } from "../services/attributeService.js";
 import { fromM2MGatewayAppContext } from "../utils/context.js";
 import { getAttributeErrorMapper } from "../utils/errorMappers.js";
 
 const { M2M_ADMIN_ROLE, M2M_ROLE } = authRole;
+
+const attributePersonalDataRejection = {
+  rejectionCode: personalDataRejectedCode(
+    serviceName.ATTRIBUTE_REGISTRY_PROCESS,
+    attributeRegistryErrorCodes
+  ),
+  publicFields: new Map([
+    ["name", "name"],
+    ["description", "description"],
+  ]),
+};
 
 const attributeRouter = (
   ctx: ZodiosContext,
@@ -112,11 +126,21 @@ const attributeRouter = (
           .status(201)
           .send(m2mGatewayApi.CertifiedAttribute.parse(attribute));
       } catch (error) {
+        const logMessage = "Error creating certified attribute";
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          attributePersonalDataRejection
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          "Error creating certified attribute"
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -204,11 +228,21 @@ const attributeRouter = (
           .status(201)
           .send(m2mGatewayApi.VerifiedAttribute.parse(attribute));
       } catch (error) {
+        const logMessage = "Error creating verified attribute";
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          attributePersonalDataRejection
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          "Error creating verified attribute"
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -227,11 +261,21 @@ const attributeRouter = (
           .status(201)
           .send(m2mGatewayApi.DeclaredAttribute.parse(attribute));
       } catch (error) {
+        const logMessage = "Error creating declared attribute";
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          attributePersonalDataRejection
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          "Error creating declared attribute"
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }

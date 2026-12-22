@@ -122,9 +122,7 @@ export function attributeServiceBuilder(clients: PagoPAInteropBeClients) {
       seed: m2mGatewayApiV3.CertifiedAttributeSeed,
       { headers, logger }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApiV3.CertifiedAttribute> {
-      logger.info(
-        `Creating certified attribute with code ${seed.code} and name ${seed.name}`
-      );
+      logger.info(`Creating certified attribute with code ${seed.code}`);
 
       const response =
         await clients.attributeProcessClient.createCertifiedAttribute(seed, {
@@ -143,7 +141,7 @@ export function attributeServiceBuilder(clients: PagoPAInteropBeClients) {
       { headers, logger }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApiV3.CertifiedDiscreteAttribute> {
       logger.info(
-        `Creating certified discrete attribute with code ${seed.code} and name ${seed.name}`
+        `Creating certified discrete attribute with code ${seed.code}`
       );
 
       const response =
@@ -165,7 +163,7 @@ export function attributeServiceBuilder(clients: PagoPAInteropBeClients) {
       seed: m2mGatewayApiV3.VerifiedAttributeSeed,
       { headers, logger }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApiV3.VerifiedAttribute> {
-      logger.info(`Creating verified attribute with name ${seed.name}`);
+      logger.info("Creating verified attribute");
 
       const response =
         await clients.attributeProcessClient.createVerifiedAttribute(seed, {
@@ -283,7 +281,7 @@ export function attributeServiceBuilder(clients: PagoPAInteropBeClients) {
       seed: m2mGatewayApiV3.DeclaredAttributeSeed,
       { headers, logger }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApiV3.DeclaredAttribute> {
-      logger.info(`Creating declared attribute with name ${seed.name}`);
+      logger.info("Creating declared attribute");
 
       const response =
         await clients.attributeProcessClient.createDeclaredAttribute(seed, {
