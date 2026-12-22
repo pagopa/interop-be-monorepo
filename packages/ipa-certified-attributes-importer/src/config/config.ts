@@ -1,5 +1,7 @@
 import {
   APIEndpoint,
+  AttributeRegistryProcessServerConfig,
+  TenantProcessServerConfig,
   FeatureFlagAooUoAttributesConfig,
   FeatureFlagAttributeCertifiedDiscreteConfig,
   LoggerConfig,
@@ -7,26 +9,6 @@ import {
   TokenGenerationConfig,
 } from "pagopa-interop-commons";
 import { z } from "zod";
-
-const TenantProcessServerConfig = z
-  .object({
-    TENANT_PROCESS_URL: APIEndpoint,
-  })
-  .transform((c) => ({
-    tenantProcessUrl: c.TENANT_PROCESS_URL,
-  }));
-type TenantProcessServerConfig = z.infer<typeof TenantProcessServerConfig>;
-
-const AttributeRegistryProcessServerConfig = z
-  .object({
-    ATTRIBUTE_REGISTRY_PROCESS_URL: APIEndpoint,
-  })
-  .transform((c) => ({
-    attributeRegistryUrl: c.ATTRIBUTE_REGISTRY_PROCESS_URL,
-  }));
-type AttributeRegistryProcessServerConfig = z.infer<
-  typeof AttributeRegistryProcessServerConfig
->;
 
 const IPACertifiedAttributesImporterConfig = LoggerConfig.and(
   ReadModelSQLDbConfig

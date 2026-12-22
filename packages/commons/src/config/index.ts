@@ -30,3 +30,4 @@ export * from "./notificationTypeBlocklist.js";
 export * from "./integrityRest02Config.js";
 export * from "./tenantKindHistoryDBConfig.js";
 export * from "./contactDataDBConfig.js";
+export * from "./processServerConfig.js";
