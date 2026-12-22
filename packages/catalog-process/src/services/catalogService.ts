@@ -1679,6 +1679,22 @@ export function catalogServiceBuilder(
           .exhaustive(),
       };
 
+      // The label is sent again when only the delegation or Signal Hub
+      // settings change: only a changed label is checked.
+      await assertPersonalDataAllowed(
+        [
+          {
+            fieldId: "instanceLabel",
+            text:
+              parsedInstanceLabel !== eservice.data.instanceLabel
+                ? parsedInstanceLabel
+                : undefined,
+          },
+        ],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
+
       const event = toCreateEventEServiceUpdated(
         eserviceId,
         eservice.metadata.version,
@@ -5304,6 +5320,12 @@ export function catalogServiceBuilder(
         ctx
       );
 
+      await assertPersonalDataAllowed(
+        [{ fieldId: "instanceLabel", text: parsedInstanceLabel }],
+        { personalDataPrevention, config },
+        ctx
+      );
+
       const docEvents = [];
       // eslint-disable-next-line functional/no-let
       let lastEService = createdEService;
@@ -5672,9 +5694,7 @@ export function catalogServiceBuilder(
       instanceLabel: string | undefined,
       { authData, correlationId, logger }: WithLogger<AppContext<UIAuthData>>
     ): Promise<EService> {
-      logger.info(
-        `Updating instance label for E-Service ${eserviceId} to ${instanceLabel}`
-      );
+      logger.info(`Updating instance label for E-Service ${eserviceId}`);
 
       validateNoHyperlinksSafe(instanceLabel);
 
@@ -5715,6 +5735,20 @@ export function catalogServiceBuilder(
         name: updatedInstanceName,
         instanceLabel: parsedInstanceLabel,
       };
+
+      await assertPersonalDataAllowed(
+        [
+          {
+            fieldId: "instanceLabel",
+            text:
+              parsedInstanceLabel !== eservice.data.instanceLabel
+                ? parsedInstanceLabel
+                : undefined,
+          },
+        ],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
 
       const event = toCreateEventEServiceInstanceLabelUpdated(
         eservice.metadata.version,

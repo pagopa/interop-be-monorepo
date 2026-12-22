@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { catalogApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockEServiceTemplate,
@@ -121,6 +125,10 @@ describe("API /templates/eservices/{eServiceId} authorization test", () => {
     },
     {
       error: invalidDelegationFlags(false, true),
+      expectedStatus: 400,
+    },
+    {
+      error: personalDataRejectedApiError(),
       expectedStatus: 400,
     },
   ])(
