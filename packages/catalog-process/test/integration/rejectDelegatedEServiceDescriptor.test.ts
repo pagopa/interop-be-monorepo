@@ -227,6 +227,6 @@ describe("reject descriptor", () => {
         { rejectionReason },
         getMockContext({ authData: getMockAuthData(eservice.producerId) })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(rejectionReason));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });

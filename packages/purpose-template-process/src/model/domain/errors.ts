@@ -314,9 +314,10 @@ export function conflictDuplicatedDocument(
   });
 }
 
-export function hyperlinkDetectionError(text: string): ApiError<ErrorCodes> {
+// The text is left out: it can hold personal data and the detail is logged.
+export function hyperlinkDetectionError(): ApiError<ErrorCodes> {
   return new ApiError({
-    detail: `Hyperlink detection error for text ${text}`,
+    detail: "Hyperlink detection error",
     code: "hyperlinkDetectionError",
     title: "Hyperlink detection error",
   });

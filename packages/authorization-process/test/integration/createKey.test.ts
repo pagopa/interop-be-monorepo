@@ -511,7 +511,7 @@ describe("createKey", () => {
         },
         getMockContext({ authData: mockAuthData })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(nameWithHyperlink));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 
   it("should throw hyperlinkDetectionError when the key alg contains a hyperlink", async () => {
@@ -528,6 +528,6 @@ describe("createKey", () => {
         },
         getMockContext({ authData: mockAuthData })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(algWithHyperlink));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });

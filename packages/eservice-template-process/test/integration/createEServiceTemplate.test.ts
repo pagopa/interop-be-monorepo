@@ -219,21 +219,18 @@ describe("create eservice template", () => {
     {
       label: "name",
       override: { name: "Template https://evil.example.com" },
-      text: "Template https://evil.example.com",
     },
     {
       label: "description",
       override: { description: "details at www.evil.example.com" },
-      text: "details at www.evil.example.com",
     },
     {
       label: "intendedTarget",
       override: { intendedTarget: "target: http://evil.example.com" },
-      text: "target: http://evil.example.com",
     },
   ])(
     "should throw hyperlinkDetectionError when template $label contains a hyperlink",
-    async ({ override, text }) => {
+    async ({ override }) => {
       await expect(
         eserviceTemplateService.createEServiceTemplate(
           eserviceTemplateToApiEServiceTemplateSeed({
@@ -244,7 +241,7 @@ describe("create eservice template", () => {
             authData: getMockAuthData(mockEServiceTemplate.creatorId),
           })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError(text));
+      ).rejects.toThrowError(hyperlinkDetectionError());
     }
   );
 });

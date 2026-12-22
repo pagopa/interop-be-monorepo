@@ -108,7 +108,7 @@ describe("API /producerKeychains/{producerKeychainId}/keys authorization test", 
       expectedStatus: 403,
     },
     {
-      error: hyperlinkDetectionError("RS256 https://example.com"),
+      error: hyperlinkDetectionError(),
       expectedStatus: 400,
     },
   ])(

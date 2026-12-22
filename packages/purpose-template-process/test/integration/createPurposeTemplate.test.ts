@@ -286,7 +286,7 @@ describe("createPurposeTemplate", () => {
             authData: getMockAuthData(mockPurposeTemplate.creatorId),
           })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError(hyperlinkText));
+      ).rejects.toThrowError(hyperlinkDetectionError());
     }
   );
 

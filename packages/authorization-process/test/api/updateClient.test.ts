@@ -127,7 +127,7 @@ describe("API PATCH /clients/{clientId}", () => {
       error: tenantNotAllowedOnClient(generateId(), client.data.id),
       status: 403,
     },
-    { error: hyperlinkDetectionError("https://example.com"), status: 400 },
+    { error: hyperlinkDetectionError(), status: 400 },
     {
       error: eventConflictError(generateId(), client.data.id, 0),
       status: 409,

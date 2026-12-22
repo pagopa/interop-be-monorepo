@@ -216,7 +216,7 @@ describe("addRiskAnalysisAnswerAnnotation", () => {
           authData: getMockAuthData(mockPurposeTemplate.creatorId),
         })
       )
-    ).rejects.toThrow(hyperlinkDetectionError(textWithHyperlink).message);
+    ).rejects.toThrow(hyperlinkDetectionError().message);
 
     vi.useRealTimers();
   });

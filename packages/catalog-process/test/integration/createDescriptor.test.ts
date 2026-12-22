@@ -1090,6 +1090,6 @@ describe("create descriptor", async () => {
         descriptorSeed,
         getMockContext({ authData: getMockAuthData(eservice.producerId) })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(descriptionWithHyperlink));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });

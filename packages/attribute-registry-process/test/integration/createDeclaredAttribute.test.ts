@@ -150,7 +150,6 @@ describe("declared attribute creation", () => {
         name: "Foo https://evil.example.com",
         description: mockAttribute.description,
       }),
-      text: "Foo https://evil.example.com",
     },
     {
       label: "description",
@@ -158,18 +157,17 @@ describe("declared attribute creation", () => {
         name: mockAttribute.name,
         description: "See www.evil.example.com for details",
       }),
-      text: "See www.evil.example.com for details",
     },
   ])(
     "should throw hyperlinkDetectionError if $label contains a hyperlink",
-    async ({ seed, text }) => {
+    async ({ seed }) => {
       await addOneTenant(mockTenant);
       await expect(
         attributeRegistryService.createDeclaredAttribute(
           seed(),
           getMockContext({ authData: getMockAuthData(mockTenant.id) })
         )
-      ).rejects.toThrowError(hyperlinkDetectionError(text));
+      ).rejects.toThrowError(hyperlinkDetectionError());
     }
   );
   it("should NOT throw hyperlinkDetectionError when a field contains a bare domain", async () => {

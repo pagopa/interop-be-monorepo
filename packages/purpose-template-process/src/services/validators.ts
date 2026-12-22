@@ -265,7 +265,7 @@ export function validateAndTransformRiskAnalysisTemplate(
 export function validateRiskAnalysisAnswerAnnotationOrThrow(
   text: string
 ): void {
-  validateNoHyperlinksSafe(text, hyperlinkDetectionError(text));
+  validateNoHyperlinksSafe(text, hyperlinkDetectionError());
 }
 
 export function validatePurposeTemplateFreeTextFields(fields: {

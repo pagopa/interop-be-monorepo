@@ -164,7 +164,7 @@ describe("createPurposeTemplateRiskAnalysisAnswer", () => {
           authData: getMockAuthData(mockPurposeTemplate.creatorId),
         })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(textWithHyperlink));
+    ).rejects.toThrowError(hyperlinkDetectionError());
 
     vi.useRealTimers();
   });
@@ -198,7 +198,7 @@ describe("createPurposeTemplateRiskAnalysisAnswer", () => {
           authData: getMockAuthData(mockPurposeTemplate.creatorId),
         })
       )
-    ).not.rejects.toThrowError(hyperlinkDetectionError(textWithHyperlink));
+    ).not.rejects.toThrowError(hyperlinkDetectionError());
 
     vi.useRealTimers();
   });

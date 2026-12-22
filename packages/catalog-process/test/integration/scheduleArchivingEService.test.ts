@@ -752,6 +752,6 @@ describe("schedule archiving of an EService", () => {
         },
         getMockContext({ authData: getMockAuthData(eservice.producerId) })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(archivingReason));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });

@@ -148,9 +148,7 @@ describe("API PUT /purposeTemplates/:purposeTemplateId/riskAnalysis/answers/:ans
       expectedStatus: HTTP_STATUS_BAD_REQUEST,
     },
     {
-      error: hyperlinkDetectionError(
-        "This text contains a hyperlink: https://example.com"
-      ),
+      error: hyperlinkDetectionError(),
       expectedStatus: HTTP_STATUS_BAD_REQUEST,
     },
     {

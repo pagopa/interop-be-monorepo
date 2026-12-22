@@ -247,6 +247,6 @@ describe("certified attribute creation", () => {
         },
         getMockContext({ authData: getMockAuthData(tenant.id) })
       )
-    ).rejects.toThrowError(hyperlinkDetectionError(codeWithHyperlink));
+    ).rejects.toThrowError(hyperlinkDetectionError());
   });
 });
