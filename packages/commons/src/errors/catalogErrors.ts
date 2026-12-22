@@ -77,4 +77,5 @@ export const catalogErrorCodes = {
   interfaceDocumentNotUpdatable: "0077",
   templateInstanceAttributesCannotBeChanged: "0078",
   personalDataRejected: "0079",
+  templateInstanceInterfaceDataMissing: "0080",
 };
