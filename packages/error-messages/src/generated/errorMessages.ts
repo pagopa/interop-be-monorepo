@@ -1764,6 +1764,16 @@ export const errorMessages = [
   },
   {
     "process": "Agreement Process",
+    "error": "personalDataRejected",
+    "errorCode": "002-0032",
+    "bffEndpoint": "POST /agreements/:agreementId/consumer-documents",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il nome del documento o rinomina il file e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the document name or rename the file and try again."
+    }
+  },
+  {
+    "process": "Agreement Process",
     "error": "documentNotFound",
     "errorCode": "002-0017",
     "bffEndpoint": "GET /agreements/:agreementId/consumer-documents/:documentId",

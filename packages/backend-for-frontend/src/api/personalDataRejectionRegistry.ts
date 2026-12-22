@@ -33,6 +33,14 @@ const agreementRejectionReason: PersonalDataFieldLabel = {
   it: "Motivazione del rifiuto",
   en: "Rejection reason",
 };
+const agreementDocumentName: PersonalDataFieldLabel = {
+  it: "Nome documento",
+  en: "Document name",
+};
+const agreementDocumentFileName: PersonalDataFieldLabel = {
+  it: "Nome del file",
+  en: "File name",
+};
 
 const catalogRejectionCode = personalDataRejectedCode(
   serviceName.CATALOG_PROCESS,
@@ -59,6 +67,10 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
     },
     "POST /agreements/:agreementId/reject": {
       reason: agreementRejectionReason,
+    },
+    "POST /agreements/:agreementId/consumer-documents": {
+      prettyName: agreementDocumentName,
+      name: agreementDocumentFileName,
     },
   },
   [catalogRejectionCode]: {

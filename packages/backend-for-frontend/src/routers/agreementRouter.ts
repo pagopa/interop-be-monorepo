@@ -269,12 +269,10 @@ const agreementRouter = (
 
         return res.status(200).send(result);
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error adding consumer document to agreement ${req.params.agreementId}`
-        );
+        const logMessage = `Error adding consumer document to agreement ${req.params.agreementId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })

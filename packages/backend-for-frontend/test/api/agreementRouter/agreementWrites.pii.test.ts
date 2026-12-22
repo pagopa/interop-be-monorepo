@@ -14,6 +14,42 @@ import {
 } from "../../mockUtils.js";
 import { api, services } from "../../vitest.api.setup.js";
 
+const detail = "The field contains personal data";
+const problem = (fieldId: string) => ({
+  type: "about:blank",
+  status: 400,
+  title: "Personal data rejected",
+  detail,
+  correlationId: "agreement-correlation",
+  errors: [
+    {
+      code: "002-0032",
+      detail,
+      fieldId,
+      detectedCategories: ["EMAIL_ADDRESS"],
+    },
+  ],
+});
+const personalDataRejection = (fieldId: string) => {
+  const config = { headers: new AxiosHeaders() };
+  return new AxiosError("Bad request", undefined, config, undefined, {
+    data: problem(fieldId),
+    status: 400,
+    statusText: "Bad Request",
+    headers: {},
+    config,
+  });
+};
+const expectedBody = (userMessage: string) => ({
+  type: "about:blank",
+  status: 400,
+  title: "Personal data rejected",
+  detail,
+  correlationId: "agreement-correlation",
+  errors: [{ code: "002-0032", detail }],
+  userMessage,
+});
+
 // Real routers with a mocked service: the agreement writes that send free text
 // must go through the personal data rejection converter.
 const routes = [
@@ -44,32 +80,9 @@ describe.each(routes)(
   "PII presentation POST /agreements/:agreementId/$action",
   ({ action, service, fieldId, body, label }) => {
     it(`localizes the rejected ${fieldId}`, async () => {
-      const detail = "The field contains personal data";
-      const problem = {
-        type: "about:blank",
-        status: 400,
-        title: "Personal data rejected",
-        detail,
-        correlationId: "agreement-correlation",
-        errors: [
-          {
-            code: "002-0032",
-            detail,
-            fieldId,
-            detectedCategories: ["EMAIL_ADDRESS"],
-          },
-        ],
-      };
-      const config = { headers: new AxiosHeaders() };
-      services.agreementService[service] = vi.fn().mockRejectedValue(
-        new AxiosError("Bad request", undefined, config, undefined, {
-          data: problem,
-          status: 400,
-          statusText: "Bad Request",
-          headers: {},
-          config,
-        })
-      );
+      services.agreementService[service] = vi
+        .fn()
+        .mockRejectedValue(personalDataRejection(fieldId));
 
       const res = await request(api)
         .post(`${appBasePath}/agreements/${generateId()}/${action}`)
@@ -78,16 +91,35 @@ describe.each(routes)(
         .set("Accept-Language", "it")
         .send(body);
 
+      const userMessage = `Non puoi inserire un indirizzo email nel campo “${label}”. Modifica il testo e riprova.`;
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({
-        type: problem.type,
-        status: 400,
-        title: problem.title,
-        detail,
-        correlationId: "agreement-correlation",
-        errors: [{ code: "002-0032", detail }],
-        userMessage: `Non puoi inserire un indirizzo email nel campo “${label}”. Modifica il testo e riprova.`,
-      });
+      expect(res.body).toEqual(expectedBody(userMessage));
     });
   }
 );
+
+describe("PII presentation POST /agreements/:agreementId/consumer-documents", () => {
+  it.each([
+    { fieldId: "prettyName", label: "Nome documento" },
+    { fieldId: "name", label: "Nome del file" },
+  ])("localizes the rejected $fieldId", async ({ fieldId, label }) => {
+    services.agreementService.addAgreementConsumerDocument = vi
+      .fn()
+      .mockRejectedValue(personalDataRejection(fieldId));
+
+    const res = await request(api)
+      .post(`${appBasePath}/agreements/${generateId()}/consumer-documents`)
+      .set("Authorization", `Bearer ${generateToken(authRole.ADMIN_ROLE)}`)
+      .set("X-Correlation-Id", generateId())
+      .set("Accept-Language", "it")
+      .field("name", "registration-certificate.pdf")
+      .field("prettyName", "Registration certificate")
+      .attach("doc", Buffer.from("content"), {
+        filename: "registration-certificate.pdf",
+      });
+
+    const userMessage = `Non puoi inserire un indirizzo email nel campo “${label}”. Modifica il nome del documento o rinomina il file e riprova.`;
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(expectedBody(userMessage));
+  });
+});
