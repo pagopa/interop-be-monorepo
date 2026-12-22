@@ -544,12 +544,7 @@ describe("upload Document", () => {
         },
         getMockContext({ authData: getMockAuthData(eservice.producerId) })
       )
-    ).rejects.toThrowError(
-      documentPrettyNameDuplicate(
-        document.prettyName.toLowerCase(),
-        descriptor.id
-      )
-    );
+    ).rejects.toThrowError(documentPrettyNameDuplicate(descriptor.id));
   });
   it("should throw templateInstanceNotAllowed if the templateId is defined", async () => {
     const templateId = unsafeBrandId<EServiceTemplateId>(generateId());

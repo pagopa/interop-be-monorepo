@@ -45,6 +45,8 @@ import {
 import {
   buildCreateDescriptorSeed,
   buildDescriptorSeedForEserviceCreation,
+  buildDocumentSeed,
+  buildInterfaceSeed,
   buildRiskAnalysisSeed,
   buildUpdateDescriptorSeed,
 } from "../mockUtils.js";
@@ -476,6 +478,75 @@ const cases: Case[] = [
       };
     },
   },
+  {
+    operation: "uploadDocument",
+    prepare: async () => {
+      const descriptor = getMockDescriptor(descriptorState.draft);
+      const eservice = eserviceWith(descriptor);
+      await addOneEService(eservice);
+      return {
+        invoke: () =>
+          catalogService.uploadDocument(
+            eservice.id,
+            descriptor.id,
+            {
+              ...buildDocumentSeed(),
+              prettyName: "Service manual",
+              fileName: "service-manual.pdf",
+            },
+            contextOf(producer.id)
+          ),
+        fields: [
+          { fieldId: "prettyName", text: "Service manual" },
+          { fieldId: "fileName", text: "service-manual.pdf" },
+        ],
+      };
+    },
+  },
+  {
+    operation: "uploadDocument (interface)",
+    prepare: async () => {
+      const descriptor = getMockDescriptor(descriptorState.draft);
+      const eservice = eserviceWith(descriptor);
+      await addOneEService(eservice);
+      return {
+        invoke: () =>
+          catalogService.uploadDocument(
+            eservice.id,
+            descriptor.id,
+            { ...buildInterfaceSeed(), fileName: "service-api.yaml" },
+            contextOf(producer.id)
+          ),
+        fields: [
+          { fieldId: "prettyName", text: "prettyName" },
+          { fieldId: "fileName", text: "service-api.yaml" },
+        ],
+      };
+    },
+  },
+  {
+    operation: "updateDocument",
+    prepare: async () => {
+      const document = getMockDocument();
+      const descriptor: Descriptor = {
+        ...getMockDescriptor(descriptorState.draft),
+        docs: [document],
+      };
+      const eservice = eserviceWith(descriptor);
+      await addOneEService(eservice);
+      return {
+        invoke: () =>
+          catalogService.updateDocument(
+            eservice.id,
+            descriptor.id,
+            document.id,
+            { prettyName: "Service manual" },
+            contextOf(producer.id)
+          ),
+        fields: [{ fieldId: "prettyName", text: "Service manual" }],
+      };
+    },
+  },
 ];
 
 const eventCount = async (): Promise<number> => {
@@ -762,6 +833,44 @@ describe("catalog fields personal data prevention", () => {
       eservice.id,
       riskAnalysis.id,
       buildRiskAnalysisSeed(riskAnalysis),
+      contextOf(producer.id)
+    );
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+    expect(await eventCount()).toBeGreaterThan(before);
+  });
+
+  it("uploadDocument does not check the names of a document with a duplicated name", async () => {
+    const descriptor: Descriptor = {
+      ...getMockDescriptor(descriptorState.draft),
+      docs: [{ ...getMockDocument(), prettyName: "Service manual" }],
+    };
+    const eservice = eserviceWith(descriptor);
+    await addOneEService(eservice);
+    await expect(
+      catalogService.uploadDocument(
+        eservice.id,
+        descriptor.id,
+        { ...buildDocumentSeed(), prettyName: "service manual" },
+        contextOf(producer.id)
+      )
+    ).rejects.toMatchObject({ code: "documentPrettyNameDuplicate" });
+    expect(prevention.assertAllowed).not.toHaveBeenCalled();
+  });
+
+  it("updateDocument does not check an unchanged name", async () => {
+    const document = { ...getMockDocument(), prettyName: "Service manual" };
+    const descriptor: Descriptor = {
+      ...getMockDescriptor(descriptorState.draft),
+      docs: [document],
+    };
+    const eservice = eserviceWith(descriptor);
+    await addOneEService(eservice);
+    const before = await eventCount();
+    await catalogService.updateDocument(
+      eservice.id,
+      descriptor.id,
+      document.id,
+      { prettyName: "Service manual" },
       contextOf(producer.id)
     );
     expect(prevention.assertAllowed).not.toHaveBeenCalled();

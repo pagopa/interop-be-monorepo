@@ -288,4 +288,49 @@ describe("PII rejection through real Catalog HTTP, service and event store", () 
       });
     }
   );
+
+  it("keeps document names with personal data out of the response and the logs", async () => {
+    const descriptor = getMockDescriptor(descriptorState.draft);
+    const eservice = { ...getMockEService(), descriptors: [descriptor] };
+    await addOneEService(eservice);
+    detectionTransport.mockResolvedValueOnce({
+      results: [
+        { fieldId: "prettyName", detectedCategories: [] },
+        { fieldId: "fileName", detectedCategories: ["EMAIL_ADDRESS"] },
+      ],
+    });
+    logs.forEach((log) => log.mockClear());
+    const res = await request(api)
+      .post(`/eservices/${eservice.id}/descriptors/${descriptor.id}/documents`)
+      .set(
+        "Authorization",
+        `Bearer ${signPayload({ ...createUserPayload(authRole.ADMIN_ROLE), organizationId: eservice.producerId })}`
+      )
+      .set("X-Correlation-Id", generateId())
+      .send({
+        documentId: generateId(),
+        kind: "DOCUMENT",
+        prettyName: "Manual for document-private-sentinel",
+        filePath: "documents/document-private-sentinel.pdf",
+        fileName: "document-private-sentinel.pdf",
+        contentType: "application/pdf",
+        checksum: "checksum",
+        serverUrls: [],
+      });
+    expect(res.status).toBe(400);
+    expect(catalogApi.Problem.parse(res.body).errors).toEqual([
+      {
+        code: "001-0079",
+        detail: "The submitted text contains personal data",
+        fieldId: "fileName",
+        detectedCategories: ["EMAIL_ADDRESS"],
+      },
+    ]);
+    expect(JSON.stringify(res.body)).not.toContain("document-private-sentinel");
+    const diagnostics = JSON.stringify(logs.flatMap((log) => log.mock.calls));
+    expect(diagnostics).toContain("The submitted text contains personal data");
+    expect(diagnostics).not.toContain("document-private-sentinel");
+    expect(await countEserviceEvents(eservice.id)).toBe(1);
+    logs.forEach((log) => log.mockClear());
+  });
 });

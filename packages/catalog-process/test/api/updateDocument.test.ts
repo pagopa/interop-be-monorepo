@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { catalogApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockDescriptor,
@@ -102,7 +106,7 @@ describe("API /eservices/{eServiceId}/descriptors/{descriptorId}/documents/{docu
 
   it.each([
     {
-      error: documentPrettyNameDuplicate("pretty name", descriptor.id),
+      error: documentPrettyNameDuplicate(descriptor.id),
       expectedStatus: 409,
     },
     {
@@ -141,6 +145,7 @@ describe("API /eservices/{eServiceId}/descriptors/{descriptorId}/documents/{docu
       error: interfaceDocumentNotUpdatable(descriptor.id, mockDocument.id),
       expectedStatus: 400,
     },
+    { error: personalDataRejectedApiError(), expectedStatus: 400 },
   ])(
     "Should return $expectedStatus for $error.code",
     async ({ error, expectedStatus }) => {

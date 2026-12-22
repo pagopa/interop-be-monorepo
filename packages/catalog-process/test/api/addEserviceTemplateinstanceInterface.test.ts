@@ -204,7 +204,7 @@ describe("addEServiceTemplateInstanceInterface", () => {
           expectedStatus: 400,
         },
         {
-          error: documentPrettyNameDuplicate("test", descriptor.id),
+          error: documentPrettyNameDuplicate(descriptor.id),
           expectedStatus: 400,
         },
         {

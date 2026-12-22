@@ -845,7 +845,7 @@ async function innerAddDocumentToEserviceEvent(
         d.prettyName.toLowerCase() === documentSeed.prettyName.toLowerCase()
     )
   ) {
-    throw documentPrettyNameDuplicate(documentSeed.prettyName, descriptor.id);
+    throw documentPrettyNameDuplicate(descriptor.id);
   }
 
   if (
@@ -1980,11 +1980,7 @@ export function catalogServiceBuilder(
       ctx: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<Document>> {
       ctx.logger.info(
-        `Creating EService Document ${document.documentId.toString()} of kind ${
-          document.kind
-        }, name ${document.fileName}, path ${
-          document.filePath
-        } for EService ${eserviceId} and Descriptor ${descriptorId}`
+        `Creating EService Document ${document.documentId} of kind ${document.kind} for EService ${eserviceId} and Descriptor ${descriptorId}`
       );
 
       validateNoHyperlinksSafe(document.fileName);
@@ -2008,6 +2004,15 @@ export function catalogServiceBuilder(
         eservice,
         descriptorId,
         document,
+        ctx
+      );
+
+      await assertPersonalDataAllowed(
+        [
+          { fieldId: "prettyName", text: document.prettyName },
+          { fieldId: "fileName", text: document.fileName },
+        ],
+        { personalDataPrevention, config },
         ctx
       );
 
@@ -2180,11 +2185,26 @@ export function catalogServiceBuilder(
               apiEServiceDescriptorDocumentUpdateSeed.prettyName.toLowerCase()
         )
       ) {
-        throw documentPrettyNameDuplicate(
-          apiEServiceDescriptorDocumentUpdateSeed.prettyName,
-          descriptor.id
-        );
+        throw documentPrettyNameDuplicate(descriptor.id);
       }
+
+      // Only a changed name is checked, so a name saved before the check does
+      // not block a rename that keeps it.
+      const prettyNameChanged =
+        apiEServiceDescriptorDocumentUpdateSeed.prettyName !==
+        document.prettyName;
+      await assertPersonalDataAllowed(
+        [
+          {
+            fieldId: "prettyName",
+            text: prettyNameChanged
+              ? apiEServiceDescriptorDocumentUpdateSeed.prettyName
+              : undefined,
+          },
+        ],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
 
       const updatedDocument = {
         ...document,

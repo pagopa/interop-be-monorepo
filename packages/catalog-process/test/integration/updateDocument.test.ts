@@ -420,12 +420,7 @@ describe("update Document", () => {
         { prettyName: document1.prettyName.toLowerCase() },
         getMockContext({ authData: getMockAuthData(eservice.producerId) })
       )
-    ).rejects.toThrowError(
-      documentPrettyNameDuplicate(
-        document1.prettyName.toLowerCase(),
-        descriptor.id
-      )
-    );
+    ).rejects.toThrowError(documentPrettyNameDuplicate(descriptor.id));
   });
   it("should throw templateInstanceNotAllowed if the templateId is defined", async () => {
     const templateId = unsafeBrandId<EServiceTemplateId>(generateId());
