@@ -167,6 +167,7 @@ components:
         - IT_PHONE_NUMBER
         - IT_CIE
         - IT_DRIVER_LICENSE
+        - PERSON_NAME
     Problem:
       type: object
       additionalProperties: false

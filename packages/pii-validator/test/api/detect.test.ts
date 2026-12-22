@@ -42,6 +42,17 @@ const fakeService = (returned: unknown = { results }): DetectionService => ({
 });
 
 describe("API POST /detect batch contract", () => {
+  it("does not emit PERSON_NAME through the real service before NLP integration", async () => {
+    const response = await postDetect(
+      await createApp(detectionServiceBuilder(), piiSuspectsStore),
+      { fields: [{ fieldId: "name", text: "Mario Rossi" }] }
+    );
+    expect(response.status).toBe(constants.HTTP_STATUS_OK);
+    expect(response.body).toEqual({
+      results: [{ fieldId: "name", detectedCategories: [] }],
+    });
+  });
+
   it("recognizes numeric categories inside surrounding text through the real service", async () => {
     const response = await postDetect(
       await createApp(detectionServiceBuilder(), piiSuspectsStore),
