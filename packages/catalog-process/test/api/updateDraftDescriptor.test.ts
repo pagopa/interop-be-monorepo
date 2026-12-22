@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { catalogApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockAttribute,
@@ -148,6 +152,10 @@ describe("PUT /eservices/{eServiceId}/descriptors/{descriptorId} router test", (
     },
     {
       error: attributeDiscreteConfigNotAllowed(generateId()),
+      expectedStatus: 400,
+    },
+    {
+      error: personalDataRejectedApiError(),
       expectedStatus: 400,
     },
   ])(

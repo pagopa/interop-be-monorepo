@@ -181,4 +181,40 @@ describe("personal data rejection registry", () => {
       "You can't enter personal data in the “Title”, “Summary” and “Body” fields. Edit the text and try again."
     );
   });
+
+  describe("e-service import", () => {
+    const importContext = {
+      ...context("it"),
+      endpoint: "POST /import/eservices",
+    };
+    const rejected = (fieldId: string) =>
+      axiosError(
+        problem([
+          item("001-0079", {
+            fieldId,
+            detectedCategories: ["EMAIL_ADDRESS"],
+          }),
+        ])
+      );
+
+    it("labels the version description of the created e-service", async () => {
+      const result = await toPersonalDataRejectionProblem(
+        rejected("descriptor.description"),
+        importContext
+      );
+      expect(result?.userMessage).toBe(
+        "Non puoi inserire un indirizzo email nel campo “Descrizione della versione”. Modifica il testo e riprova."
+      );
+    });
+
+    it("labels the description as the e-service description", async () => {
+      const result = await toPersonalDataRejectionProblem(
+        rejected("description"),
+        importContext
+      );
+      expect(result?.userMessage).toBe(
+        "Non puoi inserire un indirizzo email nel campo “Descrizione dell’e-service”. Modifica il testo e riprova."
+      );
+    });
+  });
 });
