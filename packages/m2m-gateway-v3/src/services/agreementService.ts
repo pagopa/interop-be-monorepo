@@ -427,12 +427,13 @@ export function agreementServiceBuilder(
       }
 
       const documentId = generateId();
+      // The key leaves out the original file name: the process checks it
+      // for personal data after this upload, and the file manager logs the key.
       const storagePath = await fileManager.storeBytes(
         {
           bucket: config.agreementConsumerDocumentsContainer,
           path: `${config.agreementConsumerDocumentsPath}/${agreementId}`,
-          resourceId: documentId,
-          name: fileUpload.file.name,
+          name: documentId,
           content: Buffer.from(await fileUpload.file.arrayBuffer()),
         },
         logger
