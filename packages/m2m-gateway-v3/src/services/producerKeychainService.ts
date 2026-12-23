@@ -403,7 +403,7 @@ export function producerKeychainServiceBuilder(
       seed: m2mGatewayApiV3.ProducerKeychainSeed,
       { logger, headers }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApiV3.ProducerKeychain> {
-      logger.info(`Creating producer keychain with name ${seed.name}`);
+      logger.info("Creating producer keychain");
 
       const result =
         await clients.authorizationClient.producerKeychain.createProducerKeychain(
