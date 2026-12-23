@@ -1172,6 +1172,20 @@ export function authorizationServiceBuilder(
         producerKeychain.data
       );
 
+      // Only changed texts are checked, so a text saved before the check does
+      // not block an update that sends it again.
+      await assertNameAndDescriptionAllowed(
+        {
+          name:
+            seed.name !== producerKeychain.data.name ? seed.name : undefined,
+          description:
+            seed.description !== producerKeychain.data.description
+              ? seed.description
+              : undefined,
+        },
+        { correlationId, logger }
+      );
+
       const nameUpdatedProducerKeychain: ProducerKeychain = {
         ...producerKeychain.data,
         name: seed.name ?? producerKeychain.data.name,
@@ -1228,7 +1242,7 @@ export function authorizationServiceBuilder(
       }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<ProducerKeychain>> {
       logger.info(
-        `Creating producer keychain ${producerKeychainSeed.name} for producer ${authData.organizationId}"`
+        `Creating producer keychain for producer ${authData.organizationId}`
       );
 
       validateNoHyperlinksSafe(producerKeychainSeed.name);
@@ -1240,6 +1254,10 @@ export function authorizationServiceBuilder(
         authData,
         correlationId
       );
+      await assertNameAndDescriptionAllowed(producerKeychainSeed, {
+        correlationId,
+        logger,
+      });
 
       const producerKeychain: ProducerKeychain = {
         id: generateId(),
