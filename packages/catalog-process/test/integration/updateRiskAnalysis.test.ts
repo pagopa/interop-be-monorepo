@@ -580,7 +580,7 @@ describe("update risk analysis", () => {
           "purpose",
           new Set(["INSTITUTIONAL", "OTHER"])
         ),
-        unexpectedFieldError("unexpectedField"),
+        unexpectedFieldError(),
       ])
     );
   });

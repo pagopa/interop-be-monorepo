@@ -117,9 +117,7 @@ describe("API POST /purposes/{purposeId}/riskAnalysis/sign test", () => {
       expectedStatus: 400,
     },
     {
-      error: riskAnalysisValidationFailed([
-        unexpectedFieldError("unexpectedField"),
-      ]),
+      error: riskAnalysisValidationFailed([unexpectedFieldError()]),
       expectedStatus: 400,
     },
   ])(

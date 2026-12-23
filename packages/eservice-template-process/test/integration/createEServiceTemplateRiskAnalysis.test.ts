@@ -383,7 +383,7 @@ describe("createEServiceTemplateRiskAnalysis", () => {
           "purpose",
           new Set(["INSTITUTIONAL", "OTHER"])
         ),
-        unexpectedFieldError("unexpectedField"),
+        unexpectedFieldError(),
       ])
     );
   });

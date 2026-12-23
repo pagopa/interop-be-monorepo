@@ -700,12 +700,7 @@ describe("createPurpose", () => {
         })
       )
     ).rejects.toThrowError(
-      riskAnalysisValidationFailed([
-        rulesVersionNotFoundError(
-          tenant.kind!,
-          mockInvalidRiskAnalysisForm.version
-        ),
-      ])
+      riskAnalysisValidationFailed([rulesVersionNotFoundError(tenant.kind!)])
     );
   });
   it("should throw riskAnalysisValidationFailed if the purpose has an expired risk analysis ", async () => {

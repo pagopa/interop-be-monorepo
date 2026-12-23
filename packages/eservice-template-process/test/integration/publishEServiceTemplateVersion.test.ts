@@ -342,9 +342,7 @@ describe("publishEServiceTemplateVersion", () => {
         })
       )
     ).rejects.toThrowError(
-      riskAnalysisValidationFailed([
-        rulesVersionNotFoundError(tenantKind.PA, "0"),
-      ])
+      riskAnalysisValidationFailed([rulesVersionNotFoundError(tenantKind.PA)])
     );
   });
 
