@@ -194,14 +194,10 @@ const producerKeychainRouter = (
 
         return res.status(204).send();
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error creating producer key in producer keychain ${
-            req.params.producerKeychainId
-          } with seed: ${JSON.stringify(req.body)}`
-        );
+        const logMessage = `Error creating producer key in producer keychain ${req.params.producerKeychainId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })

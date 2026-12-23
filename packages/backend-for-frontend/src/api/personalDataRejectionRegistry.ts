@@ -52,6 +52,10 @@ const producerKeychainFields: PersonalDataFieldLabels = {
   },
 };
 
+const keyFields: PersonalDataFieldLabels = {
+  name: { it: "Nome della chiave", en: "Key name" },
+};
+
 // Endpoint message templates stay in the error-messages CSV.
 export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
   [catalogRejectionCode]: {
@@ -79,5 +83,7 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
     "PATCH /clients/:clientId": clientFields,
     "POST /producerKeychains": producerKeychainFields,
     "PATCH /producerKeychains/:producerKeychainId": producerKeychainFields,
+    "POST /clients/:clientId/keys": keyFields,
+    "POST /producerKeychains/:producerKeychainId/keys": keyFields,
   },
 };
