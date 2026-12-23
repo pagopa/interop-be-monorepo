@@ -116,15 +116,14 @@ servers:
     const uuidSimpleRegex = "[a-zA-Z0-9-]+";
     const matchUUID = expect.stringMatching(`^${uuidSimpleRegex}$`);
     const matchExpectedPath = expect.stringMatching(
-      `^${config.eserviceDocumentsPath}/${uuidSimpleRegex}/${mockFileUpload.file.name}$`
+      `^${config.eserviceDocumentsPath}/${uuidSimpleRegex}$`
     );
 
     expect(fileManager.storeBytes).toHaveBeenCalledWith(
       {
         bucket: config.eserviceDocumentsContainer,
         path: config.eserviceDocumentsPath,
-        resourceId: matchUUID,
-        name: mockFileUpload.file.name,
+        name: matchUUID,
         content: mockFileBuffer,
       },
       expect.any(Object) // Logger instance

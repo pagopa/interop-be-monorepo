@@ -86,7 +86,7 @@ describe("verifyAndCreateDocument", async () => {
     expect(mockCreateDocumentHandler).toHaveBeenCalledWith(
       documentId,
       fileName,
-      `document-path/${documentId}/${interfaceFileInfo.name}`,
+      `document-path/${documentId}`,
       prettyName,
       kind,
       serverUrls.map((server) => server.url),
@@ -141,7 +141,7 @@ describe("verifyAndCreateDocument", async () => {
       expect(mockCreateDocumentHandler).toHaveBeenCalledWith(
         documentId,
         name,
-        `document-path/${documentId}/${name}`,
+        `document-path/${documentId}`,
         name,
         "DOCUMENT",
         [],
@@ -378,8 +378,60 @@ describe("verifyAndCreateDocument", async () => {
 
     expect(deleteFileSpy).toHaveBeenCalledWith(
       s3Bucket.toString(),
-      `document-path/${documentId}/${interfaceFileInfo.name}`,
+      `document-path/${documentId}`,
       genericLogger
     );
+  });
+  it("should keep the file name out of the storage key and the logs", async () => {
+    const sentinel = "document-private-sentinel";
+    const rejectedDocumentId = generateId();
+    const rejectedFile = new File(['"good string"'], `${sentinel}.json`, {
+      type: "application/json",
+    });
+    const rejection = new Error("Personal data rejected");
+    const mockCreateDocumentHandler = vi.fn().mockRejectedValue(rejection);
+    const storeBytesSpy = vi.spyOn(fileManager, "storeBytes");
+    const deleteFileSpy = vi.spyOn(fileManager, "delete");
+    const infoSpy = vi.spyOn(genericLogger, "info");
+
+    await expect(
+      verifyAndCreateDocument(
+        fileManager,
+        resource,
+        technology.rest,
+        "DOCUMENT",
+        rejectedFile,
+        rejectedDocumentId,
+        s3Bucket.toString(),
+        filePath,
+        prettyName,
+        mockCreateDocumentHandler,
+        noLimitFileSizePolicy,
+        genericLogger
+      )
+    ).rejects.toBe(rejection);
+
+    const expectedKey = `document-path/${rejectedDocumentId}`;
+    expect(mockCreateDocumentHandler).toHaveBeenCalledWith(
+      rejectedDocumentId,
+      `${sentinel}.json`,
+      expectedKey,
+      prettyName,
+      "DOCUMENT",
+      [],
+      "application/json",
+      expect.any(String)
+    );
+    expect(storeBytesSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ name: rejectedDocumentId }),
+      genericLogger
+    );
+    expect(deleteFileSpy).toHaveBeenCalledWith(
+      s3Bucket.toString(),
+      expectedKey,
+      genericLogger
+    );
+    const messages = infoSpy.mock.calls.map(([message]) => String(message));
+    expect(messages.join("\n")).not.toContain(sentinel);
   });
 });

@@ -417,12 +417,13 @@ export async function verifyAndCreateDocument<T>(
     resource
   );
 
+  // The key leaves out the original file name: the process checks it for
+  // personal data after this upload, and the file manager logs the key.
   const filePath = await fileManager.storeBytes(
     {
       bucket: documentContainer,
       path: documentPath,
-      resourceId: documentId,
-      name: doc.name,
+      name: documentId,
       content: Buffer.from(await doc.arrayBuffer()),
     },
     logger
