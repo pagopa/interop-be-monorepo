@@ -1066,6 +1066,11 @@ export function authorizationServiceBuilder(
       };
 
       await assertKeyDoesNotAlreadyExist(newKey.kid, readModelService);
+      await assertPersonalDataAllowed(
+        [{ fieldId: "name", text: keySeed.name }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
 
       const updatedClient: Client = {
         ...client.data,
@@ -1630,6 +1635,11 @@ export function authorizationServiceBuilder(
       };
 
       await assertKeyDoesNotAlreadyExist(newKey.kid, readModelService);
+      await assertPersonalDataAllowed(
+        [{ fieldId: "name", text: keySeed.name }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
 
       const updatedProducerKeychain: ProducerKeychain = {
         ...producerKeychain.data,

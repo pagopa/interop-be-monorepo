@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { authorizationApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockClient,
@@ -158,6 +162,7 @@ describe("API /clients/{clientId}/keys authorization test", () => {
       error: hyperlinkDetectionError("RS256 https://example.com"),
       expectedStatus: 400,
     },
+    { error: personalDataRejectedApiError(), expectedStatus: 400 },
   ])(
     "Should return $expectedStatus for $error.code",
     async ({ error, expectedStatus }) => {
