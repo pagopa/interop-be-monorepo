@@ -306,12 +306,10 @@ const clientRouter = (
 
         return res.status(204).send();
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error creating keys for client ${req.params.clientId}`
-        );
+        const logMessage = `Error creating keys for client ${req.params.clientId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })

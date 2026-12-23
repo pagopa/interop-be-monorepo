@@ -183,6 +183,7 @@ export const createKeyErrorMapper = (error: ApiError<ErrorCodes>): number =>
       "invalidPublicKey",
       "notAnRSAKey",
       "invalidKeyLength",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with("keyAlreadyExists", () => HTTP_STATUS_CONFLICT)

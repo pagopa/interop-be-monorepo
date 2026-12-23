@@ -1333,6 +1333,26 @@ export const errorMessages = [
     }
   },
   {
+    "process": "Authorization Process",
+    "error": "personalDataRejected",
+    "errorCode": "006-0041",
+    "bffEndpoint": "POST /clients/:clientId/keys",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Authorization Process",
+    "error": "personalDataRejected",
+    "errorCode": "006-0041",
+    "bffEndpoint": "POST /producerKeychains/:producerKeychainId/keys",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
     "process": "EService Template Process",
     "error": "eserviceTemplateDuplicate",
     "errorCode": "011-0004",

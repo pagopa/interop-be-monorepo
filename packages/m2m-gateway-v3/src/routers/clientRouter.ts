@@ -35,6 +35,7 @@ const clientPublicFields = new Map([
   ["name", "name"],
   ["description", "description"],
 ]);
+const keyPublicFields = new Map([["name", "name"]]);
 
 const clientRouter = (
   ctx: ZodiosContext,
@@ -267,11 +268,24 @@ const clientRouter = (
         );
         return res.status(200).send(m2mGatewayApiV3.Key.parse(key));
       } catch (error) {
+        const logMessage = `Error creating key for client with id ${req.params.clientId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: authorizationPersonalDataRejectedCode,
+            publicFields: keyPublicFields,
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error creating key for client with id ${req.params.clientId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }

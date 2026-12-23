@@ -32,6 +32,7 @@ const producerKeychainPublicFields = new Map([
   ["name", "name"],
   ["description", "description"],
 ]);
+const keyPublicFields = new Map([["name", "name"]]);
 
 const producerKeychainRouter = (
   ctx: ZodiosContext,
@@ -238,11 +239,24 @@ const producerKeychainRouter = (
         );
         return res.status(200).send(m2mGatewayApiV3.ProducerKey.parse(key));
       } catch (error) {
+        const logMessage = `Error creating key for producer keychain with id ${req.params.keychainId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: authorizationPersonalDataRejectedCode,
+            publicFields: keyPublicFields,
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error creating key for producer keychain with id ${req.params.keychainId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
