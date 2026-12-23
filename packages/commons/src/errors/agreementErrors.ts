@@ -28,4 +28,5 @@ export const agreementErrorCodes = {
   tenantIsNotTheProducer: "0029",
   tenantIsNotTheDelegateProducer: "0030",
   tenantIsNotTheDelegate: "0031",
+  personalDataRejected: "0032",
 };

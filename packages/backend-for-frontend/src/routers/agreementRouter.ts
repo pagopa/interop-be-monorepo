@@ -8,6 +8,7 @@ import {
 } from "pagopa-interop-commons";
 import { emptyErrorMapper } from "pagopa-interop-models";
 
+import { toPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { AgreementService } from "../services/agreementService.js";
 import { fromBffAppContext } from "../utilities/context.js";
@@ -268,12 +269,10 @@ const agreementRouter = (
 
         return res.status(200).send(result);
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error adding consumer document to agreement ${req.params.agreementId}`
-        );
+        const logMessage = `Error adding consumer document to agreement ${req.params.agreementId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -421,12 +420,10 @@ const agreementRouter = (
         );
         return res.status(200).send(bffApi.Agreement.parse(result));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error submitting agreement ${req.params.agreementId}`
-        );
+        const logMessage = `Error submitting agreement ${req.params.agreementId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -463,12 +460,10 @@ const agreementRouter = (
         );
         return res.status(200).send(bffApi.Agreement.parse(result));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error rejecting agreement ${req.params.agreementId}`
-        );
+        const logMessage = `Error rejecting agreement ${req.params.agreementId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -501,12 +496,10 @@ const agreementRouter = (
         );
         return res.status(200).send(bffApi.Agreement.parse(result));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error updating agreement ${req.params.agreementId}`
-        );
+        const logMessage = `Error updating agreement ${req.params.agreementId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })

@@ -398,7 +398,7 @@ export function agreementServiceBuilder(
       { headers, logger }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApi.Document> {
       logger.info(
-        `Adding consumer document ${fileUpload.file.name} to agreement with id ${agreementId}`
+        `Adding consumer document to agreement with id ${agreementId}`
       );
 
       if (!(await isValidFile(fileUpload.file))) {
@@ -406,12 +406,13 @@ export function agreementServiceBuilder(
       }
 
       const documentId = generateId();
+      // The key leaves out the original file name: the process checks it
+      // for personal data after this upload, and the file manager logs the key.
       const storagePath = await fileManager.storeBytes(
         {
           bucket: config.agreementConsumerDocumentsContainer,
           path: `${config.agreementConsumerDocumentsPath}/${agreementId}`,
-          resourceId: documentId,
-          name: fileUpload.file.name,
+          name: documentId,
           content: Buffer.from(await fileUpload.file.arrayBuffer()),
         },
         logger

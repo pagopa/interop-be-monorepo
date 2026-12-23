@@ -49,7 +49,11 @@ export const updateAgreementErrorMapper = (
 ): number =>
   match(error.code)
     .with("agreementNotFound", () => HTTP_STATUS_NOT_FOUND)
-    .with("agreementNotInExpectedState", () => HTTP_STATUS_BAD_REQUEST)
+    .with(
+      "agreementNotInExpectedState",
+      "personalDataRejected",
+      () => HTTP_STATUS_BAD_REQUEST
+    )
     .with(
       "tenantIsNotTheConsumer",
       "tenantIsNotTheDelegateConsumer",
@@ -68,6 +72,7 @@ export const submitAgreementErrorMapper = (
       "agreementSubmissionFailed",
       "missingCertifiedAttributesError",
       "descriptorNotInExpectedState",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with("agreementNotFound", () => HTTP_STATUS_NOT_FOUND)
@@ -87,6 +92,7 @@ export const addConsumerDocumentErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
   match(error.code)
+    .with("personalDataRejected", () => HTTP_STATUS_BAD_REQUEST)
     .with("agreementNotFound", () => HTTP_STATUS_NOT_FOUND)
     .with(
       "tenantIsNotTheConsumer",
@@ -175,7 +181,11 @@ export const rejectAgreementErrorMapper = (
 ): number =>
   match(error.code)
     .with("agreementNotFound", () => HTTP_STATUS_NOT_FOUND)
-    .with("agreementNotInExpectedState", () => HTTP_STATUS_BAD_REQUEST)
+    .with(
+      "agreementNotInExpectedState",
+      "personalDataRejected",
+      () => HTTP_STATUS_BAD_REQUEST
+    )
     .with(
       "tenantIsNotTheProducer",
       "tenantIsNotTheDelegateProducer",

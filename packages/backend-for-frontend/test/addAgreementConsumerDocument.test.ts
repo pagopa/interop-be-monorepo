@@ -51,8 +51,7 @@ describe("addAgreementConsumerDocument", () => {
       expect.objectContaining({
         bucket: config.consumerDocumentsContainer,
         path: `${config.consumerDocumentsPath}/${agreementId}`,
-        resourceId: expect.any(String),
-        name: "test.json",
+        name: expect.not.stringContaining(mockFile.name),
         content: expect.any(Buffer),
       }),
       bffMockContext.logger
@@ -100,8 +99,7 @@ describe("addAgreementConsumerDocument", () => {
       expect.objectContaining({
         bucket: config.consumerDocumentsContainer,
         path: `${config.consumerDocumentsPath}/${agreementId}`,
-        resourceId: expect.any(String),
-        name: mockFile.name,
+        name: expect.not.stringContaining(mockFile.name),
         content: expect.any(Buffer),
       }),
       bffMockContext.logger

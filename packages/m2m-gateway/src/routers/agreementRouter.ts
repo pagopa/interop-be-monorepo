@@ -7,9 +7,16 @@ import {
   zodiosValidationErrorToApiProblem,
   validateAuthorization,
   authRole,
+  agreementErrorCodes,
+  personalDataRejectedCode,
 } from "pagopa-interop-commons";
-import { emptyErrorMapper, unsafeBrandId } from "pagopa-interop-models";
+import {
+  emptyErrorMapper,
+  serviceName,
+  unsafeBrandId,
+} from "pagopa-interop-models";
 
+import { toM2MPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { AgreementService } from "../services/agreementService.js";
 import { fromM2MGatewayAppContext } from "../utils/context.js";
@@ -19,6 +26,11 @@ import {
   unsuspendAgreementErrorMapper,
 } from "../utils/errorMappers.js";
 import { sendDownloadedDocumentAsFormData } from "../utils/fileDownload.js";
+
+const agreementPersonalDataRejectedCode = personalDataRejectedCode(
+  serviceName.AGREEMENT_PROCESS,
+  agreementErrorCodes
+);
 
 const agreementRouter = (
   ctx: ZodiosContext,
@@ -160,11 +172,24 @@ const agreementRouter = (
 
         return res.status(200).send(m2mGatewayApi.Agreement.parse(agreement));
       } catch (error) {
+        const logMessage = `Error rejecting agreement with id ${req.params.agreementId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: agreementPersonalDataRejectedCode,
+            publicFields: new Map([["reason", "reason"]]),
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error rejecting agreement with id ${req.params.agreementId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -181,11 +206,24 @@ const agreementRouter = (
 
         return res.status(200).send(m2mGatewayApi.Agreement.parse(agreement));
       } catch (error) {
+        const logMessage = `Error submitting agreement with id ${req.params.agreementId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: agreementPersonalDataRejectedCode,
+            publicFields: new Map([["consumerNotes", "consumerNotes"]]),
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error submitting agreement with id ${req.params.agreementId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -287,11 +325,28 @@ const agreementRouter = (
 
         return res.status(201).send(m2mGatewayApi.Document.parse(document));
       } catch (error) {
+        const logMessage = `Error adding consumer document to agreement with id ${req.params.agreementId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: agreementPersonalDataRejectedCode,
+            // The process checks the uploaded file name as "name".
+            publicFields: new Map([
+              ["prettyName", "prettyName"],
+              ["name", "file"],
+            ]),
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error adding consumer document to agreement with id ${req.params.agreementId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }

@@ -1764,6 +1764,16 @@ export const errorMessages = [
   },
   {
     "process": "Agreement Process",
+    "error": "personalDataRejected",
+    "errorCode": "002-0032",
+    "bffEndpoint": "POST /agreements/:agreementId/consumer-documents",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il nome del documento o rinomina il file e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the document name or rename the file and try again."
+    }
+  },
+  {
+    "process": "Agreement Process",
     "error": "documentNotFound",
     "errorCode": "002-0017",
     "bffEndpoint": "GET /agreements/:agreementId/consumer-documents/:documentId",
@@ -1810,6 +1820,36 @@ export const errorMessages = [
     "copy": {
       "it": "Non puoi rifiutare questa richiesta di fruizione perché non è più in attesa di approvazione. Aggiorna la pagina per vedere il suo stato attuale.",
       "en": "You cannot reject this service request because it is no longer awaiting approval. Refresh the page to see its current status."
+    }
+  },
+  {
+    "process": "Agreement Process",
+    "error": "personalDataRejected",
+    "errorCode": "002-0032",
+    "bffEndpoint": "POST /agreements/:agreementId/submit",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Agreement Process",
+    "error": "personalDataRejected",
+    "errorCode": "002-0032",
+    "bffEndpoint": "POST /agreements/:agreementId/update",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
+    }
+  },
+  {
+    "process": "Agreement Process",
+    "error": "personalDataRejected",
+    "errorCode": "002-0032",
+    "bffEndpoint": "POST /agreements/:agreementId/reject",
+    "copy": {
+      "it": "Non puoi inserire {personalDataFieldsIt}. Modifica il testo e riprova.",
+      "en": "You can't enter {personalDataFieldsEn}. Edit the text and try again."
     }
   },
   {

@@ -6,6 +6,7 @@ import {
 import { agreementApi } from "pagopa-interop-api-clients";
 import {
   AppContext,
+  assertPersonalDataAllowed,
   AuthData,
   CreateEvent,
   DB,
@@ -15,6 +16,7 @@ import {
   M2MAdminAuthData,
   M2MAuthData,
   Ownership,
+  PersonalDataPrevention,
   UIAuthData,
   WithLogger,
   eventRepository,
@@ -235,7 +237,8 @@ const getActiveConsumerAndProducerDelegations = async (
 export function agreementServiceBuilder(
   dbInstance: DB,
   readModelService: ReadModelServiceSQL,
-  fileManager: FileManager
+  fileManager: FileManager,
+  personalDataPrevention: PersonalDataPrevention
 ) {
   const repository = eventRepository(dbInstance, agreementEventToBinaryData);
 
@@ -540,6 +543,21 @@ export function agreementServiceBuilder(
         activeConsumerDelegation
       );
 
+      // The draft page sends the stored notes again, and clone or upgrade copy
+      // notes written before the check: only changed notes are checked.
+      const notesChanged =
+        agreement.consumerNotes !== agreementToBeUpdated.data.consumerNotes;
+      await assertPersonalDataAllowed(
+        [
+          {
+            fieldId: "consumerNotes",
+            text: notesChanged ? agreement.consumerNotes : undefined,
+          },
+        ],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
+
       const updatedAgreement: Agreement = {
         ...agreementToBeUpdated.data,
         consumerNotes: agreement.consumerNotes,
@@ -733,6 +751,21 @@ export function agreementServiceBuilder(
       );
 
       validateActiveSuspendedOrPendingAgreement(agreement.data.id, newState);
+
+      // The draft page sends the stored notes again, and clone or upgrade copy
+      // notes written before the check: only changed notes are checked.
+      const notesChanged =
+        payload.consumerNotes !== agreement.data.consumerNotes;
+      await assertPersonalDataAllowed(
+        [
+          {
+            fieldId: "consumerNotes",
+            text: notesChanged ? payload.consumerNotes : undefined,
+          },
+        ],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
 
       const updateSeed = createSubmissionUpdateAgreementSeed(
         descriptor,
@@ -1038,6 +1071,15 @@ export function agreementServiceBuilder(
         activeConsumerDelegation
       );
 
+      await assertPersonalDataAllowed(
+        [
+          { fieldId: "prettyName", text: documentSeed.prettyName },
+          { fieldId: "name", text: documentSeed.name },
+        ],
+        { personalDataPrevention, config },
+        { correlationId, logger }
+      );
+
       const newDocument = apiAgreementDocumentToAgreementDocument(documentSeed);
 
       const updatedAgreement = {
@@ -1302,6 +1344,12 @@ export function agreementServiceBuilder(
       const consumer = await retrieveTenant(
         agreementToBeRejected.data.consumerId,
         readModelService
+      );
+
+      await assertPersonalDataAllowed(
+        [{ fieldId: "reason", text: rejectionReason }],
+        { personalDataPrevention, config },
+        { correlationId, logger }
       );
 
       const rejectedAgreement: Agreement = {

@@ -82,15 +82,14 @@ describe("addAgreementConsumerDocument", () => {
     const uuidSimpleRegex = "[a-zA-Z0-9-]+";
     const matchUUID = expect.stringMatching(`^${uuidSimpleRegex}$`);
     const matchExpectedPath = expect.stringMatching(
-      `^${config.agreementConsumerDocumentsPath}/${mockGetAgreementResponse.data.id}/${uuidSimpleRegex}/${mockFileUpload.file.name}$`
+      `^${config.agreementConsumerDocumentsPath}/${mockGetAgreementResponse.data.id}/${uuidSimpleRegex}$`
     );
 
     expect(fileManager.storeBytes).toHaveBeenCalledWith(
       {
         bucket: config.agreementConsumerDocumentsContainer,
         path: `${config.agreementConsumerDocumentsPath}/${mockGetAgreementResponse.data.id}`,
-        resourceId: matchUUID,
-        name: mockFileUpload.file.name,
+        name: matchUUID,
         content: mockFileBuffer,
       },
       expect.any(Object) // Logger instance
@@ -214,8 +213,7 @@ describe("addAgreementConsumerDocument", () => {
       {
         bucket: config.agreementConsumerDocumentsContainer,
         path: `${config.agreementConsumerDocumentsPath}/${mockGetAgreementResponse.data.id}`,
-        resourceId: matchUUID,
-        name: mockFileUpload.file.name,
+        name: matchUUID,
         content: mockFileBuffer,
       },
       expect.any(Object)
