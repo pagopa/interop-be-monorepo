@@ -423,7 +423,7 @@ describe("updateEServiceTemplateRiskAnalysis", () => {
           "purpose",
           new Set(["INSTITUTIONAL", "OTHER"])
         ),
-        unexpectedFieldError("unexpectedField"),
+        unexpectedFieldError(),
       ])
     );
   });

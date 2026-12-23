@@ -25,13 +25,13 @@ export class RiskAnalysisValidationIssue extends InternalError<RiskAnalysisValid
   }
 }
 
+// The unknown version comes from the request, so it stays out of the detail.
 export function rulesVersionNotFoundError(
-  kind: TenantKind,
-  version: string
+  kind: TenantKind
 ): RiskAnalysisValidationIssue {
   return new RiskAnalysisValidationIssue({
     code: "rulesVersionNotFoundError",
-    detail: `Ruleset version ${version} not found for tenant kind ${kind}`,
+    detail: `Ruleset version not found for tenant kind ${kind}`,
   });
 }
 
@@ -45,12 +45,11 @@ export function expiredRulesVersionError(
   });
 }
 
-export function unexpectedFieldError(
-  fieldName: string
-): RiskAnalysisValidationIssue {
+// The unknown field name comes from the request, so it stays out of the detail.
+export function unexpectedFieldError(): RiskAnalysisValidationIssue {
   return new RiskAnalysisValidationIssue({
     code: "unexpectedFieldError",
-    detail: `Unexpected field ${fieldName}`,
+    detail: "Unexpected field in the form",
   });
 }
 

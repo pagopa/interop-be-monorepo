@@ -1435,9 +1435,7 @@ describe("patchUpdatePurpose", () => {
         })
       )
     ).rejects.toThrowError(
-      riskAnalysisValidationFailed([
-        rulesVersionNotFoundError(consumer.kind!, "0"),
-      ])
+      riskAnalysisValidationFailed([rulesVersionNotFoundError(consumer.kind!)])
     );
   });
 });

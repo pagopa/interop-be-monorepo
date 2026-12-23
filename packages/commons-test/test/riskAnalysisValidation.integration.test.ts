@@ -291,7 +291,7 @@ describe("Risk Analysis Validation", () => {
       )
     ).toEqual({
       type: "invalid",
-      issues: [rulesVersionNotFoundError("PA", invalidVersionForPA)],
+      issues: [rulesVersionNotFoundError("PA")],
     });
 
     const invalidVersionForPrivate = "not a valid version";
@@ -310,7 +310,7 @@ describe("Risk Analysis Validation", () => {
       )
     ).toEqual({
       type: "invalid",
-      issues: [rulesVersionNotFoundError("PRIVATE", invalidVersionForPrivate)],
+      issues: [rulesVersionNotFoundError("PRIVATE")],
     });
   });
 
@@ -604,9 +604,9 @@ describe("Risk Analysis Validation", () => {
     ).toEqual({
       type: "invalid",
       issues: [
-        unexpectedFieldError("unexpectedFieldA"),
-        unexpectedFieldError("unexpectedFieldB"),
-        unexpectedFieldError("unexpectedFieldC"),
+        unexpectedFieldError(),
+        unexpectedFieldError(),
+        unexpectedFieldError(),
       ],
     });
   });
@@ -913,7 +913,7 @@ describe("Risk Analysis Validation", () => {
       )
     ).toEqual({
       type: "invalid",
-      issues: [unexpectedFieldError("dataProtectionMeasures")],
+      issues: [unexpectedFieldError()],
     });
   });
 

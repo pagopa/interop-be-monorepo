@@ -99,9 +99,7 @@ describe("API PUT /purposes/{purposeId}/riskAnalysis/form test", () => {
       expectedStatus: 404,
     },
     {
-      error: riskAnalysisValidationFailed([
-        unexpectedFieldError("unexpectedField"),
-      ]),
+      error: riskAnalysisValidationFailed([unexpectedFieldError()]),
       expectedStatus: 400,
     },
     { error: tenantIsNotTheConsumer(generateId()), expectedStatus: 403 },

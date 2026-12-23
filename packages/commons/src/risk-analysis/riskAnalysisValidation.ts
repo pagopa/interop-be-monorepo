@@ -54,9 +54,7 @@ export function validateRiskAnalysis(
   );
 
   if (formRulesForValidation === undefined) {
-    return invalidResult([
-      rulesVersionNotFoundError(tenantKind, riskAnalysisForm.version),
-    ]);
+    return invalidResult([rulesVersionNotFoundError(tenantKind)]);
   }
 
   if (
@@ -241,7 +239,7 @@ function validateFormAnswers(
       );
 
       return match(validationRule)
-        .with(P.nullish, () => invalidResult([unexpectedFieldError(answerKey)]))
+        .with(P.nullish, () => invalidResult([unexpectedFieldError()]))
         .with(P.not(P.nullish), (rule) => {
           const errors = validateFormField(
             answerValue,
