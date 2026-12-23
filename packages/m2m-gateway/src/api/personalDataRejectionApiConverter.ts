@@ -6,6 +6,17 @@ import { emptyErrorMapper } from "pagopa-interop-models";
 
 import { makeApiProblem } from "../model/errors.js";
 
+// Public field names of the risk analysis answers: M2M exposes them with the
+// same path the process uses as fieldId.
+export function riskAnalysisAnswerFields(
+  answers: Record<string, string[]>
+): Array<[string, string]> {
+  return Object.keys(answers).map((key) => {
+    const fieldId = `riskAnalysisForm.answers.${key}`;
+    return [fieldId, fieldId];
+  });
+}
+
 export function toM2MPersonalDataRejectionProblem(
   error: unknown,
   ctx: Parameters<typeof makeApiProblem>[2],

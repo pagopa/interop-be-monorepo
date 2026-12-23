@@ -517,9 +517,7 @@ describe("update risk analysis", () => {
         riskAnalysisSeed,
         getMockContext({ authData: getMockAuthData(producer.id) })
       )
-    ).rejects.toThrowError(
-      riskAnalysisDuplicated(riskAnalysis_2.name.toLowerCase(), eservice.id)
-    );
+    ).rejects.toThrowError(riskAnalysisDuplicated(eservice.id));
   });
   it("should throw riskAnalysisValidationFailed if the risk analysis is not valid", async () => {
     const producerTenantKind: TenantKind = randomArrayItem(
@@ -582,7 +580,7 @@ describe("update risk analysis", () => {
           "purpose",
           new Set(["INSTITUTIONAL", "OTHER"])
         ),
-        unexpectedFieldError("unexpectedField"),
+        unexpectedFieldError(),
       ])
     );
   });

@@ -371,7 +371,7 @@ describe("editRiskAnalysisForm", () => {
       )
     ).rejects.toThrowError(
       riskAnalysisValidationFailed([
-        rulesVersionNotFoundError(mockTenant.kind!, "0"),
+        rulesVersionNotFoundError(mockTenant.kind!),
       ])
     );
   });

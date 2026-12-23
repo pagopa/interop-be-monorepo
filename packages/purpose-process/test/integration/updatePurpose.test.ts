@@ -1081,9 +1081,7 @@ describe("updatePurpose and updateReversePurpose", () => {
         getMockContext({ authData: getMockAuthData(tenant.id) })
       )
     ).rejects.toThrowError(
-      riskAnalysisValidationFailed([
-        rulesVersionNotFoundError(tenant.kind!, "0"),
-      ])
+      riskAnalysisValidationFailed([rulesVersionNotFoundError(tenant.kind!)])
     );
   });
   it("should throw tenantIsNotTheDelegatedConsumer when the requester is the Consumer and is updating a purpose created by the delegate in updatePurpose", async () => {

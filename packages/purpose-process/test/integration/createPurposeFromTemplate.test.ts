@@ -1042,12 +1042,7 @@ describe("createPurposeFromTemplate", () => {
         })
       )
     ).rejects.toThrowError(
-      riskAnalysisValidationFailed([
-        rulesVersionNotFoundError(
-          tenant.kind!,
-          mockInvalidRiskAnalysisForm.version
-        ),
-      ])
+      riskAnalysisValidationFailed([rulesVersionNotFoundError(tenant.kind!)])
     );
   });
   it("should throw riskAnalysisVersionMismatch if the purpose has a risk analysis with a different version", async () => {

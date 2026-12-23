@@ -431,9 +431,7 @@ describe("create risk analysis", () => {
         riskAnalysisSeed,
         getMockContext({ authData: getMockAuthData(producer.id) })
       )
-    ).rejects.toThrowError(
-      riskAnalysisDuplicated(riskAnalysis.name.toLowerCase(), eservice.id)
-    );
+    ).rejects.toThrowError(riskAnalysisDuplicated(eservice.id));
   });
   it("should throw riskAnalysisValidationFailed if the risk analysis is not valid", async () => {
     const producerTenantKind: TenantKind = randomArrayItem(
@@ -494,7 +492,7 @@ describe("create risk analysis", () => {
           "purpose",
           new Set(["INSTITUTIONAL", "OTHER"])
         ),
-        unexpectedFieldError("unexpectedField"),
+        unexpectedFieldError(),
       ])
     );
   });
