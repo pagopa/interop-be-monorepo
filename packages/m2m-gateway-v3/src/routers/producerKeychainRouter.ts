@@ -7,15 +7,31 @@ import {
   zodiosValidationErrorToApiProblem,
   validateAuthorization,
   authRole,
+  authorizationErrorCodes,
+  personalDataRejectedCode,
 } from "pagopa-interop-commons";
-import { emptyErrorMapper, unsafeBrandId } from "pagopa-interop-models";
+import {
+  emptyErrorMapper,
+  serviceName,
+  unsafeBrandId,
+} from "pagopa-interop-models";
 
+import { toM2MPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { ProducerKeychainService } from "../services/producerKeychainService.js";
 import { fromM2MGatewayAppContext } from "../utils/context.js";
 import { getUserErrorMapper } from "../utils/errorMappers.js";
 
 const { M2M_ROLE, M2M_ADMIN_ROLE } = authRole;
+
+const authorizationPersonalDataRejectedCode = personalDataRejectedCode(
+  serviceName.AUTHORIZATION_PROCESS,
+  authorizationErrorCodes
+);
+const producerKeychainPublicFields = new Map([
+  ["name", "name"],
+  ["description", "description"],
+]);
 
 const producerKeychainRouter = (
   ctx: ZodiosContext,
@@ -62,13 +78,24 @@ const producerKeychainRouter = (
           .status(200)
           .send(m2mGatewayApiV3.ProducerKeychain.parse(producerKeychain));
       } catch (error) {
+        const logMessage = "Error creating producer keychain";
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: authorizationPersonalDataRejectedCode,
+            publicFields: producerKeychainPublicFields,
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error creating producer keychain with seed: ${JSON.stringify(
-            req.body
-          )}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -111,11 +138,24 @@ const producerKeychainRouter = (
           .status(200)
           .send(m2mGatewayApiV3.ProducerKeychain.parse(producerKeychain));
       } catch (error) {
+        const logMessage = `Error updating producer keychain with id ${req.params.keychainId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: authorizationPersonalDataRejectedCode,
+            publicFields: producerKeychainPublicFields,
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error updating producer keychain with id ${req.params.keychainId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }

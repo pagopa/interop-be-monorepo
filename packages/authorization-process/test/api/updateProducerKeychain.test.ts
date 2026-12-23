@@ -1,5 +1,9 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockProducerKeychain,
@@ -123,6 +127,7 @@ describe("API PATCH /producerKeychains/{producerKeychainId}", () => {
       status: 403,
     },
     { error: hyperlinkDetectionError("https://example.com"), status: 400 },
+    { error: personalDataRejectedApiError(), status: 400 },
     {
       error: eventConflictError(generateId(), producerKeychain.data.id, 0),
       status: 409,
