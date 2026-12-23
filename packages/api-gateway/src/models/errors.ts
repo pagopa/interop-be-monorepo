@@ -29,6 +29,7 @@ const errorCodes = {
   attributeByCodeNotFound: "0017",
   certifiedAttributeAlreadyAssigned: "0018",
   multipleActiveProducerDelegationsForEservice: "0019",
+  personalDataRejected: "0020",
 };
 
 export type ErrorCodes = keyof typeof errorCodes;
@@ -153,12 +154,10 @@ export function invalidAgreementState(
   return error;
 }
 
-export function attributeAlreadyExists(
-  name: attributeRegistryApi.Attribute["name"],
-  code: attributeRegistryApi.Attribute["code"]
-): ApiError<ErrorCodes> {
+// The detail is logged, so it does not include the submitted name and code.
+export function attributeAlreadyExists(): ApiError<ErrorCodes> {
   return new ApiError({
-    detail: `Attribute ${name} with code ${code} already exists`,
+    detail: "Attribute already exists",
     code: "attributeAlreadyExists",
     title: "Attribute already exists",
   });
@@ -277,5 +276,23 @@ export function multipleActiveProducerDelegationsForEservice(
     detail: `Unexpected multiple active producer delegations for EService ${eserviceId}`,
     code: "multipleActiveProducerDelegationsForEservice",
     title: "Multiple active producer delegation found",
+  });
+}
+
+export function personalDataRejected(
+  fieldDetails: string[] = []
+): ApiError<ErrorCodes> {
+  return new ApiError({
+    detail: "The submitted text contains personal data",
+    code: "personalDataRejected",
+    title: "Personal data rejected",
+    ...(fieldDetails.length > 0
+      ? {
+          problemErrors: fieldDetails.map((fieldDetail) => ({
+            code: "personalDataRejected" as const,
+            detail: fieldDetail,
+          })),
+        }
+      : {}),
   });
 }
