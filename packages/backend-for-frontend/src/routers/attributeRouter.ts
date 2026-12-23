@@ -8,6 +8,7 @@ import {
 } from "pagopa-interop-commons";
 import { emptyErrorMapper } from "pagopa-interop-models";
 
+import { toPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { AttributeService } from "../services/attributeService.js";
 import { fromBffAppContext } from "../utilities/context.js";
@@ -32,14 +33,10 @@ const attributeRouter = (
 
         return res.status(200).send(bffApi.Attribute.parse(result));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error creating certified attribute with seed ${JSON.stringify(
-            req.body
-          )}`
-        );
+        const logMessage = "Error creating certified attribute";
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -55,14 +52,10 @@ const attributeRouter = (
 
         return res.status(200).send(bffApi.Attribute.parse(result));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error creating certified discrete attribute with seed ${JSON.stringify(
-            req.body
-          )}`
-        );
+        const logMessage = "Error creating certified discrete attribute";
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -78,14 +71,10 @@ const attributeRouter = (
 
         return res.status(200).send(bffApi.Attribute.parse(result));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error creating verified attribute with seed ${JSON.stringify(
-            req.body
-          )}`
-        );
+        const logMessage = "Error creating verified attribute";
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -101,14 +90,10 @@ const attributeRouter = (
 
         return res.status(200).send(bffApi.Attribute.parse(result));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error creating declared attribute with seed ${JSON.stringify(
-            req.body
-          )}`
-        );
+        const logMessage = "Error creating declared attribute";
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })

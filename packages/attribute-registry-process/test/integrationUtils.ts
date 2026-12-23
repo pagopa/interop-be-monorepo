@@ -1,4 +1,9 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import {
+  createPersonalDataPrevention,
+  DetectionTransport,
+  RefreshableInteropToken,
+} from "pagopa-interop-commons";
 import { setupTestContainersVitest } from "pagopa-interop-commons-test";
 import {
   ReadEvent,
@@ -21,7 +26,7 @@ import {
   upsertAttribute,
   upsertTenant,
 } from "pagopa-interop-readmodel/testUtils";
-import { afterEach, inject } from "vitest";
+import { afterEach, beforeEach, inject, vi } from "vitest";
 
 import { attributeRegistryServiceBuilder } from "../src/services/attributeRegistryService.js";
 import { readModelServiceBuilderSQL } from "../src/services/readModelServiceSQL.js";
@@ -48,9 +53,32 @@ export const readModelService = readModelServiceBuilderSQL({
   tenantReadModelServiceSQL,
 });
 
+const tokenGet = vi.fn();
+export const detectionTransport = vi.fn<DetectionTransport>();
+const realPrevention = createPersonalDataPrevention({
+  transport: detectionTransport,
+  interopToken: { get: tokenGet } as unknown as RefreshableInteropToken,
+});
+export const prevention = {
+  assertAllowed: vi.fn(realPrevention.assertAllowed),
+};
+beforeEach(() => {
+  tokenGet.mockReset().mockResolvedValue({ serialized: "attribute-token" });
+  detectionTransport.mockReset().mockImplementation(async (request) => ({
+    results: request.fields.map(({ fieldId }) => ({
+      fieldId,
+      detectedCategories: [],
+    })),
+  }));
+  vi.mocked(prevention.assertAllowed)
+    .mockReset()
+    .mockImplementation(realPrevention.assertAllowed);
+});
+
 export const attributeRegistryService = attributeRegistryServiceBuilder(
   postgresDB,
-  readModelService
+  readModelService,
+  prevention
 );
 
 const writeAttributeInEventstore = async (

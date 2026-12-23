@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { attributeRegistryApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockAttribute,
@@ -72,13 +76,21 @@ describe("API /verifiedAttributes authorization test", () => {
   it("Should return 409 for conflict", async () => {
     attributeRegistryService.createVerifiedAttribute = vi
       .fn()
-      .mockRejectedValue(
-        attributeDuplicateByName(mockVerifiedAttributeSeed.name)
-      );
+      .mockRejectedValue(attributeDuplicateByName());
 
     const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
 
     expect(res.status).toBe(409);
+  });
+
+  it("Should return 400 for personalDataRejected", async () => {
+    attributeRegistryService.createVerifiedAttribute = vi
+      .fn()
+      .mockRejectedValue(personalDataRejectedApiError());
+
+    const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
+
+    expect(res.status).toBe(400);
   });
 
   it("Should return 400 if passed an invalid attribute seed", async () => {

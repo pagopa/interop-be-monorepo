@@ -9,6 +9,7 @@ type ErrorCodes = LocalErrorCodes | CommonErrorCodes;
 
 const {
   HTTP_STATUS_INTERNAL_SERVER_ERROR,
+  HTTP_STATUS_BAD_REQUEST,
   HTTP_STATUS_FORBIDDEN,
   HTTP_STATUS_NOT_FOUND,
   HTTP_STATUS_CONFLICT,
@@ -39,6 +40,7 @@ export const createDeclaredAttributesErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
   match(error.code)
+    .with("personalDataRejected", () => HTTP_STATUS_BAD_REQUEST)
     .with("originNotCompliant", () => HTTP_STATUS_FORBIDDEN)
     .with("attributeDuplicate", () => HTTP_STATUS_CONFLICT)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
@@ -47,6 +49,7 @@ export const createVerifiedAttributesErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
   match(error.code)
+    .with("personalDataRejected", () => HTTP_STATUS_BAD_REQUEST)
     .with("originNotCompliant", () => HTTP_STATUS_FORBIDDEN)
     .with("attributeDuplicate", () => HTTP_STATUS_CONFLICT)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
@@ -55,6 +58,7 @@ export const createCertifiedAttributesErrorMapper = (
   error: ApiError<ErrorCodes>
 ): number =>
   match(error.code)
+    .with("personalDataRejected", () => HTTP_STATUS_BAD_REQUEST)
     .with("tenantIsNotACertifier", () => HTTP_STATUS_FORBIDDEN)
     .with("attributeDuplicate", () => HTTP_STATUS_CONFLICT)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);

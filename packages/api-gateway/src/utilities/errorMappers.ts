@@ -29,6 +29,7 @@ export const createCertifiedAttributeErrorMapper = (
 ): number =>
   match(error.code)
     .with("attributeAlreadyExists", () => HTTP_STATUS_CONFLICT)
+    .with("personalDataRejected", () => HTTP_STATUS_BAD_REQUEST)
     .otherwise(() => HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
 export const getAttributeErrorMapper = (error: ApiError<ErrorCodes>): number =>

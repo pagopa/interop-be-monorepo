@@ -41,7 +41,7 @@ export function attributeServiceBuilder(
       seed: bffApi.AttributeSeed,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<bffApi.Attribute> {
-      logger.info(`Creating certified attribute with name ${seed.name}`);
+      logger.info("Creating certified attribute");
 
       return attributeClient.createCertifiedAttribute(
         toApiCertifiedAttributeProcessSeed(seed),
@@ -57,9 +57,7 @@ export function attributeServiceBuilder(
     ): Promise<bffApi.Attribute> {
       assertFeatureFlagEnabled(config, "featureFlagAttributeCertifiedDiscrete");
 
-      logger.info(
-        `Creating certified discrete attribute with name ${seed.name}`
-      );
+      logger.info("Creating certified discrete attribute");
 
       return attributeClient.createCertifiedDiscreteAttribute(
         toApiCertifiedDiscreteAttributeProcessSeed(seed),
@@ -73,7 +71,7 @@ export function attributeServiceBuilder(
       seed: bffApi.AttributeSeed,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<bffApi.Attribute> {
-      logger.info(`Creating verified attribute with name ${seed.name}`);
+      logger.info("Creating verified attribute");
 
       return attributeClient.createVerifiedAttribute(seed, {
         headers,
@@ -84,7 +82,7 @@ export function attributeServiceBuilder(
       seed: bffApi.AttributeSeed,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<bffApi.Attribute> {
-      logger.info(`Creating declared attribute with name ${seed.name}`);
+      logger.info("Creating declared attribute");
 
       return attributeClient.createDeclaredAttribute(seed, {
         headers,

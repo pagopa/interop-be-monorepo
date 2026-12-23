@@ -1,4 +1,5 @@
 import {
+  attributeRegistryErrorCodes,
   catalogErrorCodes,
   personalDataRejectedCode,
 } from "pagopa-interop-commons";
@@ -33,8 +34,32 @@ const eserviceDescription: PersonalDataFieldLabel = {
   en: "E-service description",
 };
 
+const attributeRejectionCode = personalDataRejectedCode(
+  serviceName.ATTRIBUTE_REGISTRY_PROCESS,
+  attributeRegistryErrorCodes
+);
+
+const attributeName: PersonalDataFieldLabel = {
+  it: "Nome dell’attributo",
+  en: "Attribute name",
+};
+const attributeDescription: PersonalDataFieldLabel = {
+  it: "Descrizione dell’attributo",
+  en: "Attribute description",
+};
+const attributeFields = {
+  name: attributeName,
+  description: attributeDescription,
+};
+
 // Endpoint message templates stay in the error-messages CSV.
 export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
+  [attributeRejectionCode]: {
+    "POST /certifiedAttributes": attributeFields,
+    "POST /certifiedDiscreteAttributes": attributeFields,
+    "POST /declaredAttributes": attributeFields,
+    "POST /verifiedAttributes": attributeFields,
+  },
   [catalogRejectionCode]: {
     "POST /eservices": { name: eserviceName, description: eserviceDescription },
     "PUT /eservices/:eServiceId": {

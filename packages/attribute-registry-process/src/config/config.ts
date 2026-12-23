@@ -3,6 +3,9 @@ import {
   EventStoreConfig,
   ApplicationAuditProducerConfig,
   ReadModelSQLDbConfig,
+  FeatureFlagPersonalDataPreventionConfig,
+  PiiValidatorConfig,
+  TokenGenerationConfig,
 } from "pagopa-interop-commons";
 import { z } from "zod";
 
@@ -17,7 +20,10 @@ const AttributeRegistryConfig = CommonHTTPServiceConfig.and(
         .filter(Boolean),
     }))
   )
-  .and(ApplicationAuditProducerConfig);
+  .and(ApplicationAuditProducerConfig)
+  .and(TokenGenerationConfig)
+  .and(FeatureFlagPersonalDataPreventionConfig)
+  .and(PiiValidatorConfig);
 type AttributeRegistryConfig = z.infer<typeof AttributeRegistryConfig>;
 
 export const config: AttributeRegistryConfig = AttributeRegistryConfig.parse(

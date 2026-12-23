@@ -5,6 +5,7 @@ import {
 import { getAllFromPaginated, WithLogger } from "pagopa-interop-commons";
 
 import { toApiGatewayAttribute } from "../api/attributeApiConverter.js";
+import { toAttributePersonalDataRejectedError } from "../api/personalDataRejectionApiConverter.js";
 import { clientStatusCodeToError } from "../clients/catchClientError.js";
 import { attributeAlreadyExists, attributeNotFound } from "../models/errors.js";
 import { ApiGatewayAppContext } from "../utilities/context.js";
@@ -72,9 +73,10 @@ export function attributeServiceBuilder(
           }
         )
         .catch((res) => {
-          throw clientStatusCodeToError(res, {
-            409: attributeAlreadyExists(attributeSeed.name, attributeSeed.code),
-          });
+          throw (
+            toAttributePersonalDataRejectedError(res) ??
+            clientStatusCodeToError(res, { 409: attributeAlreadyExists() })
+          );
         });
 
       return toApiGatewayAttribute(attribute);

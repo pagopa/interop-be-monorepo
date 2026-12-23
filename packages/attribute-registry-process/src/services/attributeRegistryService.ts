@@ -10,6 +10,8 @@ import {
   M2MAdminAuthData,
   retrieveOriginFromAuthData,
   validateNoHyperlinksSafe,
+  assertPersonalDataAllowed,
+  PersonalDataPrevention,
 } from "pagopa-interop-commons";
 import {
   Attribute,
@@ -65,10 +67,25 @@ const validateAttributeSeedFields = ({
   validateNoHyperlinksSafe(code);
 };
 
+const assertAttributeSeedHasNoPersonalData = async (
+  { name, description }: { name: string; description: string },
+  personalDataPrevention: PersonalDataPrevention,
+  { correlationId, logger }: WithLogger<Pick<AppContext, "correlationId">>
+): Promise<void> =>
+  await assertPersonalDataAllowed(
+    [
+      { fieldId: "name", text: name },
+      { fieldId: "description", text: description },
+    ],
+    { personalDataPrevention, config },
+    { correlationId, logger }
+  );
+
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 export function attributeRegistryServiceBuilder(
   dbInstance: DB,
-  readModelService: ReadModelServiceSQL
+  readModelService: ReadModelServiceSQL,
+  personalDataPrevention: PersonalDataPrevention
 ) {
   const repository = eventRepository(dbInstance, attributeEventToBinaryData);
 
@@ -170,9 +187,7 @@ export function attributeRegistryServiceBuilder(
         correlationId,
       }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<Attribute>> {
-      logger.info(
-        `Creating declared attribute with name ${apiDeclaredAttributeSeed.name}}`
-      );
+      logger.info("Creating declared attribute");
 
       validateAttributeSeedFields(apiDeclaredAttributeSeed);
 
@@ -189,8 +204,14 @@ export function attributeRegistryServiceBuilder(
         apiDeclaredAttributeSeed.name
       );
       if (attributeWithSameName) {
-        throw attributeDuplicateByName(apiDeclaredAttributeSeed.name);
+        throw attributeDuplicateByName();
       }
+
+      await assertAttributeSeedHasNoPersonalData(
+        apiDeclaredAttributeSeed,
+        personalDataPrevention,
+        { correlationId, logger }
+      );
 
       const newDeclaredAttribute: Attribute = {
         id: generateId(),
@@ -226,9 +247,7 @@ export function attributeRegistryServiceBuilder(
         correlationId,
       }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<Attribute>> {
-      logger.info(
-        `Creating verified attribute with name ${apiVerifiedAttributeSeed.name}`
-      );
+      logger.info("Creating verified attribute");
 
       validateAttributeSeedFields(apiVerifiedAttributeSeed);
 
@@ -245,8 +264,14 @@ export function attributeRegistryServiceBuilder(
         apiVerifiedAttributeSeed.name
       );
       if (attributeWithSameName) {
-        throw attributeDuplicateByName(apiVerifiedAttributeSeed.name);
+        throw attributeDuplicateByName();
       }
+
+      await assertAttributeSeedHasNoPersonalData(
+        apiVerifiedAttributeSeed,
+        personalDataPrevention,
+        { correlationId, logger }
+      );
 
       const newVerifiedAttribute: Attribute = {
         id: generateId(),
@@ -301,11 +326,16 @@ export function attributeRegistryServiceBuilder(
 
       if (duplicatedAttribute) {
         throw attributeDuplicateByCodeOriginOrName(
-          apiCertifiedAttributeSeed.name,
           apiCertifiedAttributeSeed.code,
           certifierId
         );
       }
+
+      await assertAttributeSeedHasNoPersonalData(
+        apiCertifiedAttributeSeed,
+        personalDataPrevention,
+        { correlationId, logger }
+      );
 
       const newCertifiedAttribute: Attribute = {
         id: generateId(),
@@ -359,11 +389,16 @@ export function attributeRegistryServiceBuilder(
 
       if (duplicatedAttribute) {
         throw attributeDuplicateByCodeOriginOrName(
-          apiCertifiedDiscreteAttributeSeed.name,
           apiCertifiedDiscreteAttributeSeed.code,
           certifierId
         );
       }
+
+      await assertAttributeSeedHasNoPersonalData(
+        apiCertifiedDiscreteAttributeSeed,
+        personalDataPrevention,
+        { correlationId, logger }
+      );
 
       const newCertifiedDiscreteAttribute: Attribute = {
         id: generateId(),
@@ -412,7 +447,6 @@ export function attributeRegistryServiceBuilder(
         );
       if (duplicatedAttribute) {
         throw attributeDuplicateByCodeOriginOrName(
-          apiInternalCertifiedAttributeSeed.name,
           apiInternalCertifiedAttributeSeed.code,
           apiInternalCertifiedAttributeSeed.origin
         );
@@ -458,7 +492,6 @@ export function attributeRegistryServiceBuilder(
 
       if (duplicatedAttribute) {
         throw attributeDuplicateByCodeOriginOrName(
-          apiInternalCertifiedDiscreteAttributeSeed.name,
           apiInternalCertifiedDiscreteAttributeSeed.code,
           apiInternalCertifiedDiscreteAttributeSeed.origin
         );

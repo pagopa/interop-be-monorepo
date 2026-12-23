@@ -19,23 +19,22 @@ export function attributeNotFound(identifier: string): ApiError<ErrorCodes> {
   });
 }
 
-export function attributeDuplicateByName(
-  attributeName: string
-): ApiError<ErrorCodes> {
+// The duplicate errors leave the name out: it is checked for personal data
+// only after them.
+export function attributeDuplicateByName(): ApiError<ErrorCodes> {
   return new ApiError({
-    detail: `An attribute with name ${attributeName} already exists`,
+    detail: "An attribute with the same name already exists",
     code: "attributeDuplicate",
     title: "Duplicate attribute name",
   });
 }
 
 export function attributeDuplicateByCodeOriginOrName(
-  attributeName: string,
   attributeCode: string,
   attributeOrigin: string
 ): ApiError<ErrorCodes> {
   return new ApiError({
-    detail: `An attribute with name ${attributeName} or code ${attributeCode} and origin ${attributeOrigin} already exists`,
+    detail: `An attribute with the same name or with code ${attributeCode} and origin ${attributeOrigin} already exists`,
     code: "attributeDuplicate",
     title: "Duplicate attribute name or code",
   });

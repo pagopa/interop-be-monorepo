@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { attributeRegistryApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import { generateToken, getMockAttribute } from "pagopa-interop-commons-test";
 import { attributeKind, generateId } from "pagopa-interop-models";
 import request from "supertest";
@@ -64,7 +68,6 @@ describe("API /certifiedDiscreteAttributes authorization test", () => {
       .fn()
       .mockRejectedValue(
         attributeDuplicateByCodeOriginOrName(
-          mockCertifiedAttributeSeed.name,
           mockCertifiedAttributeSeed.code,
           "origin"
         )
@@ -72,6 +75,16 @@ describe("API /certifiedDiscreteAttributes authorization test", () => {
     const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
 
     expect(res.status).toBe(409);
+  });
+
+  it("Should return 400 for personalDataRejected", async () => {
+    attributeRegistryService.createCertifiedDiscreteAttribute = vi
+      .fn()
+      .mockRejectedValue(personalDataRejectedApiError());
+
+    const res = await makeRequest(generateToken(authRole.ADMIN_ROLE));
+
+    expect(res.status).toBe(400);
   });
 
   it("Should return 400 if passed an invalid certified discrete attribute seed", async () => {
