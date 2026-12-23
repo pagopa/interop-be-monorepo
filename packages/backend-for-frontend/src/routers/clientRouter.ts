@@ -10,6 +10,7 @@ import {
 } from "pagopa-interop-commons";
 import { emptyErrorMapper } from "pagopa-interop-models";
 
+import { toPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import {
   placeholderMapperGenerator,
   applyPlaceholderToError,
@@ -85,12 +86,10 @@ const clientRouter = (
         await clientService.updateClient(req.params.clientId, req.body, ctx);
         return res.status(204).send();
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error updating client ${req.params.clientId}`
-        );
+        const logMessage = `Error updating client ${req.params.clientId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -371,12 +370,10 @@ const clientRouter = (
 
         return res.status(200).send(bffApi.CreatedResource.parse(result));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error creating consumer client with name ${req.body.name}`
-        );
+        const logMessage = "Error creating consumer client";
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -389,12 +386,10 @@ const clientRouter = (
 
         return res.status(200).send(bffApi.CreatedResource.parse(result));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error creating api client with name ${req.body.name}`
-        );
+        const logMessage = "Error creating api client";
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })

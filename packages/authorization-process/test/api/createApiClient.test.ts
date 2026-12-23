@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { authorizationApi } from "pagopa-interop-api-clients";
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockClient,
@@ -86,6 +90,17 @@ describe("API /clientsApi authorization test", () => {
 
     const token = generateToken(authRole.ADMIN_ROLE);
     const res = await makeRequest(token, seed);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("Should return 400 for 'personalDataRejected'", async () => {
+    authorizationService.createApiClient = vi
+      .fn()
+      .mockRejectedValue(personalDataRejectedApiError());
+
+    const token = generateToken(authRole.ADMIN_ROLE);
+    const res = await makeRequest(token, clientSeed);
 
     expect(res.status).toBe(400);
   });

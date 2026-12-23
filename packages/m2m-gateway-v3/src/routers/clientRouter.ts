@@ -7,9 +7,16 @@ import {
   zodiosValidationErrorToApiProblem,
   validateAuthorization,
   authRole,
+  authorizationErrorCodes,
+  personalDataRejectedCode,
 } from "pagopa-interop-commons";
-import { emptyErrorMapper, unsafeBrandId } from "pagopa-interop-models";
+import {
+  emptyErrorMapper,
+  serviceName,
+  unsafeBrandId,
+} from "pagopa-interop-models";
 
+import { toM2MPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { ClientService } from "../services/clientService.js";
 import { fromM2MGatewayAppContext } from "../utils/context.js";
@@ -19,6 +26,15 @@ import {
 } from "../utils/errorMappers.js";
 
 const { M2M_ROLE, M2M_ADMIN_ROLE } = authRole;
+
+const authorizationPersonalDataRejectedCode = personalDataRejectedCode(
+  serviceName.AUTHORIZATION_PROCESS,
+  authorizationErrorCodes
+);
+const clientPublicFields = new Map([
+  ["name", "name"],
+  ["description", "description"],
+]);
 
 const clientRouter = (
   ctx: ZodiosContext,
@@ -55,11 +71,24 @@ const clientRouter = (
         const client = await clientService.createClient(req.body, ctx);
         return res.status(200).send(m2mGatewayApiV3.Client.parse(client));
       } catch (error) {
+        const logMessage = "Error creating client";
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: authorizationPersonalDataRejectedCode,
+            publicFields: clientPublicFields,
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           emptyErrorMapper,
           ctx,
-          `Error creating client with name ${req.body.name}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }
@@ -96,11 +125,24 @@ const clientRouter = (
         );
         return res.status(200).send(m2mGatewayApiV3.Client.parse(client));
       } catch (error) {
+        const logMessage = `Error updating client with id ${req.params.clientId}`;
+        const projectedProblem = toM2MPersonalDataRejectionProblem(
+          error,
+          ctx,
+          logMessage,
+          {
+            rejectionCode: authorizationPersonalDataRejectedCode,
+            publicFields: clientPublicFields,
+          }
+        );
+        if (projectedProblem) {
+          return res.status(projectedProblem.status).send(projectedProblem);
+        }
         const errorRes = makeApiProblem(
           error,
           updateClientErrorMapper,
           ctx,
-          `Error updating client with id ${req.params.clientId}`
+          logMessage
         );
         return res.status(errorRes.status).send(errorRes);
       }

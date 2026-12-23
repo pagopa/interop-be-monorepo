@@ -1,4 +1,5 @@
 import {
+  authorizationErrorCodes,
   catalogErrorCodes,
   personalDataRejectedCode,
 } from "pagopa-interop-commons";
@@ -33,6 +34,16 @@ const eserviceDescription: PersonalDataFieldLabel = {
   en: "E-service description",
 };
 
+const authorizationRejectionCode = personalDataRejectedCode(
+  serviceName.AUTHORIZATION_PROCESS,
+  authorizationErrorCodes
+);
+
+const clientFields: PersonalDataFieldLabels = {
+  name: { it: "Nome del client", en: "Client name" },
+  description: { it: "Descrizione del client", en: "Client description" },
+};
+
 // Endpoint message templates stay in the error-messages CSV.
 export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
   [catalogRejectionCode]: {
@@ -53,5 +64,10 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
     "POST /eservices/:eServiceId/description/update": {
       description: eserviceDescription,
     },
+  },
+  [authorizationRejectionCode]: {
+    "POST /clientsConsumer": clientFields,
+    "POST /clientsApi": clientFields,
+    "PATCH /clients/:clientId": clientFields,
   },
 };

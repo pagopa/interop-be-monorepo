@@ -385,7 +385,7 @@ export function clientServiceBuilder(clients: PagoPAInteropBeClients) {
       seed: authorizationApi.ClientSeed,
       { logger, headers }: WithLogger<M2MGatewayAppContext>
     ): Promise<m2mGatewayApiV3.Client> {
-      logger.info(`Creating client with name ${seed.name}`);
+      logger.info("Creating client");
 
       const client =
         await clients.authorizationClient.client.createConsumerClient(seed, {

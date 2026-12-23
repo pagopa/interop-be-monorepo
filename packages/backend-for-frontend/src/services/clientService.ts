@@ -367,7 +367,7 @@ export function clientServiceBuilder(apiClients: PagoPAInteropBeClients) {
       seed: authorizationApi.ClientSeed,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<bffApi.CreatedResource> {
-      logger.info(`Creating consumer client with name ${seed.name}`);
+      logger.info("Creating consumer client");
 
       const { id } = await authorizationClient.client.createConsumerClient(
         seed,
@@ -383,7 +383,7 @@ export function clientServiceBuilder(apiClients: PagoPAInteropBeClients) {
       seed: authorizationApi.ClientSeed,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<bffApi.CreatedResource> {
-      logger.info(`Creating api client with name ${seed.name}`);
+      logger.info("Creating api client");
 
       const { id } = await authorizationClient.client.createApiClient(seed, {
         headers,

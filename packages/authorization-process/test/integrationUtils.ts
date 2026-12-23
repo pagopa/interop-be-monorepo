@@ -1,5 +1,10 @@
 import { SelfcareV2InstitutionClient } from "pagopa-interop-api-clients";
 import {
+  createPersonalDataPrevention,
+  DetectionTransport,
+  RefreshableInteropToken,
+} from "pagopa-interop-commons";
+import {
   ReadEvent,
   StoredEvent,
   setupTestContainersVitest,
@@ -42,7 +47,7 @@ import {
   upsertProducerKeychain,
   upsertPurpose,
 } from "pagopa-interop-readmodel/testUtils";
-import { afterEach, inject } from "vitest";
+import { afterEach, beforeEach, inject, vi } from "vitest";
 
 import { authorizationServiceBuilder } from "../src/services/authorizationService.js";
 import { readModelServiceBuilderSQL } from "../src/services/readModelServiceSQL.js";
@@ -90,10 +95,33 @@ export const readModelService = readModelServiceBuilderSQL({
 export const selfcareV2Client: SelfcareV2InstitutionClient =
   {} as SelfcareV2InstitutionClient;
 
+const tokenGet = vi.fn();
+export const detectionTransport = vi.fn<DetectionTransport>();
+const realPrevention = createPersonalDataPrevention({
+  transport: detectionTransport,
+  interopToken: { get: tokenGet } as unknown as RefreshableInteropToken,
+});
+export const prevention = {
+  assertAllowed: vi.fn(realPrevention.assertAllowed),
+};
+beforeEach(() => {
+  tokenGet.mockReset().mockResolvedValue({ serialized: "authorization-token" });
+  detectionTransport.mockReset().mockImplementation(async (request) => ({
+    results: request.fields.map(({ fieldId }) => ({
+      fieldId,
+      detectedCategories: [],
+    })),
+  }));
+  vi.mocked(prevention.assertAllowed)
+    .mockReset()
+    .mockImplementation(realPrevention.assertAllowed);
+});
+
 export const authorizationService = authorizationServiceBuilder(
   postgresDB,
   readModelService,
-  selfcareV2Client
+  selfcareV2Client,
+  prevention
 );
 
 const writeClientInEventstore = async (client: Client): Promise<void> => {

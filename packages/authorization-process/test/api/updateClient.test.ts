@@ -1,5 +1,9 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { AuthRole, authRole } from "pagopa-interop-commons";
+import {
+  AuthRole,
+  authRole,
+  personalDataRejectedApiError,
+} from "pagopa-interop-commons";
 import {
   generateToken,
   getMockClient,
@@ -128,6 +132,7 @@ describe("API PATCH /clients/{clientId}", () => {
       status: 403,
     },
     { error: hyperlinkDetectionError("https://example.com"), status: 400 },
+    { error: personalDataRejectedApiError(), status: 400 },
     {
       error: eventConflictError(generateId(), client.data.id, 0),
       status: 409,
