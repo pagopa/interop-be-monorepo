@@ -91,7 +91,7 @@ export function producerKeychainServiceBuilder(
       seed: authorizationApi.ProducerKeychainSeed,
       { logger, headers }: WithLogger<BffAppContext>
     ): Promise<bffApi.CreatedResource> {
-      logger.info(`Creating producer keychain with name ${seed.name}`);
+      logger.info("Creating producer keychain");
 
       const { id } =
         await authorizationClient.producerKeychain.createProducerKeychain(

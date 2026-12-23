@@ -10,6 +10,7 @@ import {
 } from "pagopa-interop-commons";
 import { emptyErrorMapper } from "pagopa-interop-models";
 
+import { toPersonalDataRejectionProblem } from "../api/personalDataRejectionApiConverter.js";
 import { makeApiProblem } from "../model/errors.js";
 import { ProducerKeychainService } from "../services/producerKeychainService.js";
 import { fromBffAppContext } from "../utilities/context.js";
@@ -35,12 +36,10 @@ const producerKeychainRouter = (
         );
         return res.status(204).send();
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error updating producer keychain with id = ${req.params.producerKeychainId}`
-        );
+        const logMessage = `Error updating producer keychain with id = ${req.params.producerKeychainId}`;
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })
@@ -89,14 +88,10 @@ const producerKeychainRouter = (
 
         return res.status(200).send(bffApi.CreatedResource.parse(result));
       } catch (error) {
-        const errorRes = makeApiProblem(
-          error,
-          emptyErrorMapper,
-          ctx,
-          `Error creating producer keychain with seed: ${JSON.stringify(
-            req.body
-          )}`
-        );
+        const logMessage = "Error creating producer keychain";
+        const errorRes =
+          (await toPersonalDataRejectionProblem(error, ctx, logMessage)) ??
+          makeApiProblem(error, emptyErrorMapper, ctx, logMessage);
         return res.status(errorRes.status).send(errorRes);
       }
     })

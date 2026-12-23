@@ -44,6 +44,14 @@ const clientFields: PersonalDataFieldLabels = {
   description: { it: "Descrizione del client", en: "Client description" },
 };
 
+const producerKeychainFields: PersonalDataFieldLabels = {
+  name: { it: "Nome del portachiavi", en: "Keychain name" },
+  description: {
+    it: "Descrizione del portachiavi",
+    en: "Keychain description",
+  },
+};
+
 // Endpoint message templates stay in the error-messages CSV.
 export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
   [catalogRejectionCode]: {
@@ -69,5 +77,7 @@ export const personalDataRejectionRegistry: PersonalDataRejectionRegistry = {
     "POST /clientsConsumer": clientFields,
     "POST /clientsApi": clientFields,
     "PATCH /clients/:clientId": clientFields,
+    "POST /producerKeychains": producerKeychainFields,
+    "PATCH /producerKeychains/:producerKeychainId": producerKeychainFields,
   },
 };
