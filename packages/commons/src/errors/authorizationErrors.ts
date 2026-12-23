@@ -39,4 +39,5 @@ export const authorizationErrorCodes = {
   missingSelfcareId: "0038",
   duplicatedMembersInSeed: "0039",
   eserviceInArchivedState: "0040",
+  personalDataRejected: "0041",
 };

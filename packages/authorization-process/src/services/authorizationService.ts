@@ -5,6 +5,7 @@ import {
 } from "pagopa-interop-api-clients";
 import {
   AppContext,
+  assertPersonalDataAllowed,
   calculateKid,
   createJWK,
   DB,
@@ -14,6 +15,7 @@ import {
   isUiAuthData,
   M2MAdminAuthData,
   M2MAuthData,
+  PersonalDataPrevention,
   UIAuthData,
   userRole,
   validateNoHyperlinksSafe,
@@ -47,6 +49,7 @@ import {
   WithMetadata,
 } from "pagopa-interop-models";
 
+import { config } from "../config/config.js";
 import {
   ApiKeyUseToKeyUse,
   clientJWKToApiClientJWK,
@@ -238,7 +241,8 @@ const getSelfcareIdFromAuthData = async (
 export function authorizationServiceBuilder(
   dbInstance: DB,
   readModelService: ReadModelServiceSQL,
-  selfcareV2InstitutionClient: SelfcareV2InstitutionClient
+  selfcareV2InstitutionClient: SelfcareV2InstitutionClient,
+  personalDataPrevention: PersonalDataPrevention
 ) {
   const repository = eventRepository(
     dbInstance,
@@ -265,6 +269,19 @@ export function authorizationServiceBuilder(
       selfcareV2InstitutionClient,
     });
   };
+
+  const assertNameAndDescriptionAllowed = async (
+    { name, description }: { name?: string; description?: string },
+    { correlationId, logger }: WithLogger<Pick<AppContext, "correlationId">>
+  ): Promise<void> =>
+    await assertPersonalDataAllowed(
+      [
+        { fieldId: "name", text: name },
+        { fieldId: "description", text: description },
+      ],
+      { personalDataPrevention, config },
+      { correlationId, logger }
+    );
 
   return {
     async getClientById(
@@ -294,7 +311,7 @@ export function authorizationServiceBuilder(
       }: WithLogger<AppContext<UIAuthData | M2MAdminAuthData>>
     ): Promise<WithMetadata<Client>> {
       logger.info(
-        `Creating CONSUMER client ${clientSeed.name} for consumer ${authData.organizationId}"`
+        `Creating CONSUMER client for consumer ${authData.organizationId}`
       );
 
       validateNoHyperlinksSafe(clientSeed.name);
@@ -306,6 +323,10 @@ export function authorizationServiceBuilder(
         authData,
         correlationId
       );
+      await assertNameAndDescriptionAllowed(clientSeed, {
+        correlationId,
+        logger,
+      });
 
       const client: Client = {
         id: generateId(),
@@ -339,7 +360,7 @@ export function authorizationServiceBuilder(
       { logger, correlationId, authData }: WithLogger<AppContext<UIAuthData>>
     ): Promise<Client> {
       logger.info(
-        `Creating API client ${clientSeed.name} for consumer ${authData.organizationId}"`
+        `Creating API client for consumer ${authData.organizationId}`
       );
 
       validateNoHyperlinksSafe(clientSeed.name);
@@ -351,6 +372,10 @@ export function authorizationServiceBuilder(
         authData,
         correlationId
       );
+      await assertNameAndDescriptionAllowed(clientSeed, {
+        correlationId,
+        logger,
+      });
 
       const client: Client = {
         id: generateId(),
@@ -453,6 +478,19 @@ export function authorizationServiceBuilder(
 
       const client = await retrieveClient(clientId, readModelService);
       assertOrganizationIsClientConsumer(authData, client.data);
+
+      // Only changed texts are checked, so a text saved before the check does
+      // not block an update that sends it again.
+      await assertNameAndDescriptionAllowed(
+        {
+          name: seed.name !== client.data.name ? seed.name : undefined,
+          description:
+            seed.description !== client.data.description
+              ? seed.description
+              : undefined,
+        },
+        { correlationId, logger }
+      );
 
       const nameUpdatedClient: Client = {
         ...client.data,

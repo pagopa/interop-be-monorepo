@@ -73,6 +73,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FullClient"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -99,6 +101,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FullClient"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -2241,6 +2245,16 @@ components:
         - title
     ProblemError:
       properties:
+        fieldId:
+          description: Identifier of the field associated with the error.
+          example: name
+          type: string
+        detectedCategories:
+          description: Categories of personal data detected in the field.
+          example: [EMAIL_ADDRESS]
+          type: array
+          items:
+            type: string
         code:
           description: Internal code of the error
           example: 123-4567

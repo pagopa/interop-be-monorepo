@@ -1,5 +1,14 @@
-import { selfcareV2InstitutionClientBuilder } from "pagopa-interop-api-clients";
-import { initDB, startServer } from "pagopa-interop-commons";
+import {
+  piiValidatorApi,
+  selfcareV2InstitutionClientBuilder,
+} from "pagopa-interop-api-clients";
+import {
+  initDB,
+  startServer,
+  RefreshableInteropToken,
+  InteropTokenGenerator,
+  createPersonalDataPrevention,
+} from "pagopa-interop-commons";
 import {
   agreementReadModelServiceBuilder,
   catalogReadModelServiceBuilder,
@@ -58,7 +67,15 @@ const authorizationService = authorizationServiceBuilder(
     useSSL: config.eventStoreDbUseSSL,
   }),
   readModelServiceSQL,
-  selfcareV2InstitutionClientBuilder(config)
+  selfcareV2InstitutionClientBuilder(config),
+  createPersonalDataPrevention({
+    interopToken: new RefreshableInteropToken(
+      new InteropTokenGenerator(config)
+    ),
+    transport: piiValidatorApi.createPiiValidatorTransport({
+      baseUrl: config.piiValidatorUrl,
+    }),
+  })
 );
 
 startServer(await createApp(authorizationService), config);

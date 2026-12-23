@@ -4,6 +4,9 @@ import {
   SelfCareClientConfig,
   ApplicationAuditProducerConfig,
   ReadModelSQLDbConfig,
+  FeatureFlagPersonalDataPreventionConfig,
+  PiiValidatorConfig,
+  TokenGenerationConfig,
 } from "pagopa-interop-commons";
 import { z } from "zod";
 
@@ -21,7 +24,10 @@ const AuthorizationConfig = CommonHTTPServiceConfig.and(ReadModelSQLDbConfig)
         maxKeysPerProducerKeychain: c.MAX_KEYS_PER_PRODUCER_KEYCHAIN,
       }))
   )
-  .and(ApplicationAuditProducerConfig);
+  .and(ApplicationAuditProducerConfig)
+  .and(TokenGenerationConfig)
+  .and(FeatureFlagPersonalDataPreventionConfig)
+  .and(PiiValidatorConfig);
 
 type AuthorizationConfig = z.infer<typeof AuthorizationConfig>;
 
