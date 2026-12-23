@@ -105,7 +105,7 @@ describe("API /templates/{templateId}/eservices authorization test", () => {
       expectedStatus: 409,
     },
     {
-      error: documentPrettyNameDuplicate("test", generateId()),
+      error: documentPrettyNameDuplicate(generateId()),
       expectedStatus: 409,
     },
     {

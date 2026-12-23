@@ -139,6 +139,7 @@ export const documentCreateErrorMapper = (
     .with(
       "eServiceAsyncExchangeNotEnabled",
       "asyncExchangeBulkNotAllowedForSoap",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with("templateInstanceNotAllowed", () => HTTP_STATUS_BAD_REQUEST)
@@ -192,6 +193,7 @@ export const documentUpdateErrorMapper = (
     .with(
       "notValidDescriptor",
       "interfaceDocumentNotUpdatable",
+      "personalDataRejected",
       () => HTTP_STATUS_BAD_REQUEST
     )
     .with("documentPrettyNameDuplicate", () => HTTP_STATUS_CONFLICT)

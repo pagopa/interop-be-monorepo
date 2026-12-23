@@ -93,15 +93,14 @@ describe("uploadEServiceTemplateVersionDocument", () => {
     const uuidSimpleRegex = "[a-zA-Z0-9-]+";
     const matchUUID = expect.stringMatching(`^${uuidSimpleRegex}$`);
     const matchExpectedPath = expect.stringMatching(
-      `^${config.eserviceTemplateDocumentsPath}/${uuidSimpleRegex}/${mockFileUpload.file.name}$`
+      `^${config.eserviceTemplateDocumentsPath}/${uuidSimpleRegex}$`
     );
 
     expect(fileManager.storeBytes).toHaveBeenCalledWith(
       {
         bucket: config.eserviceTemplateDocumentsContainer,
         path: config.eserviceTemplateDocumentsPath,
-        resourceId: matchUUID,
-        name: mockFileUpload.file.name,
+        name: matchUUID,
         content: mockFileBuffer,
       },
       expect.any(Object) // Logger instance

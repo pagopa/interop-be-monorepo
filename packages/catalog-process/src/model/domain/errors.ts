@@ -269,11 +269,11 @@ export function riskAnalysisNotValid(): ApiError<ErrorCodes> {
 }
 
 export function documentPrettyNameDuplicate(
-  prettyName: string,
   descriptorId: DescriptorId
 ): ApiError<ErrorCodes> {
+  // The name is left out: it is checked for personal data only after this error.
   return new ApiError({
-    detail: `A document with prettyName ${prettyName} already exists in descriptor ${descriptorId}`,
+    detail: `A document with the same prettyName already exists in descriptor ${descriptorId}`,
     code: "documentPrettyNameDuplicate",
     title: "Duplicated prettyName",
   });
